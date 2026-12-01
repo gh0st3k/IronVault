@@ -1,6 +1,8 @@
 package ghostek.ironvault.account;
 
 import java.math.BigInteger;
+import java.util.Locale;
+import java.util.regex.Pattern;
 
 public final class Iban {
 
@@ -13,6 +15,8 @@ public final class Iban {
 
     // Official weights of the Spanish control digits, one for each of the 10 digits
     private static final int[] CONTROL_WEIGHTS = {1, 2, 4, 8, 5, 10, 9, 7, 3, 6};
+
+    private static final Pattern IBAN_PATTERN = Pattern.compile(COUNTRY + "\\d{22}");
 
     private static final BigInteger NINETY_SEVEN = BigInteger.valueOf(97);
 
@@ -35,6 +39,32 @@ public final class Iban {
         // 98 - remainder is the value that makes the complete number leave remainder 1
         int check = 98 - mod97(bban + "142800");
         return COUNTRY + (check < 10 ? "0" : "") + check + bban;
+    }
+
+    /* Removes spaces and uppercases: "es80 9999 ..." -> "ES809999...". */
+    public static String normalize(String iban) {
+        if (iban == null) {
+            return null;
+        }
+        return iban.replace(" ", "").toUpperCase(Locale.ROOT);
+    }
+
+    /* True only for Spanish IBANs whose check digits and control digits are both right. */
+    public static boolean isValid(String iban) {
+        String normalized = normalize(iban);
+        if (normalized == null || !IBAN_PATTERN.matcher(normalized).matches()) {
+            return false;
+        }
+
+        // The standard moves the first 4 characters to the end and turns letters into numbers.
+        // The pattern only lets ES through, so the letters are always 14 and 28
+        String bban = normalized.substring(4);
+        if (mod97(bban + "1428" + normalized.substring(2, 4)) != 1) {
+            return false;
+        }
+
+        String control = bban.substring(8, 10);
+        return control.equals(controlDigits(bban.substring(0, 8), bban.substring(10)));
     }
 
     // The first digit protects bank and branch, the second one the account number
