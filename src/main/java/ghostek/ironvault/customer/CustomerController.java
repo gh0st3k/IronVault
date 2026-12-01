@@ -1,7 +1,7 @@
 package ghostek.ironvault.customer;
 
-import ghostek.ironvault.customer.dto.CustomerCreateRequest;
-import ghostek.ironvault.customer.dto.CustomerCreateResponse;
+import ghostek.ironvault.customer.dto.CustomerRequest;
+import ghostek.ironvault.customer.dto.CustomerResponse;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,7 +26,7 @@ public class CustomerController {
     // PostMapping maps POST request to /api/customers
     // Content-Type: application/json
     @PostMapping
-    public CustomerCreateResponse createCustomer(@RequestBody CustomerCreateRequest request){ //@RequestBody is used
-        return customerService.registryCustomer(request);
+    public CustomerResponse createCustomer(@RequestBody CustomerRequest request){ //@RequestBody is used
+        return customerService.registerCustomer(request);
     }
 }
