@@ -9,6 +9,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -38,14 +39,16 @@ class CustomerRegistrationTest {
 
     @Test
     void register_validRequest_storesNormalizedCustomerWithHashAndTimestamp() throws Exception {
-        register("12345678-z", "Ana@Example.com", PASSWORD)
-                .andExpect(status().isOk())
+        MvcResult result = register("12345678-z", "Ana@Example.com", PASSWORD)
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.firstName").value("Ana"))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist())
-                .andExpect(jsonPath("$.documentNumber").doesNotExist());
+                .andExpect(jsonPath("$.documentNumber").doesNotExist())
+                .andReturn();
 
         Customer saved = customerRepository.findByEmail("ana@example.com").orElseThrow();
+        assertThat(result.getResponse().getHeader("Location")).endsWith("/api/customers/" + saved.getId());
         assertThat(saved.getDocumentNumber()).isEqualTo("12345678Z");
         assertThat(saved.getPasswordHash()).startsWith("$argon2id$");
         assertThat(saved.getCreatedAt()).isNotNull();
@@ -53,7 +56,7 @@ class CustomerRegistrationTest {
 
     @Test
     void register_sameDocumentTwice_returns409() throws Exception {
-        register("12345678Z", "ana@example.com", PASSWORD).andExpect(status().isOk());
+        register("12345678Z", "ana@example.com", PASSWORD).andExpect(status().isCreated());
 
         register("12345678Z", "other@example.com", PASSWORD)
                 .andExpect(status().isConflict())
@@ -64,7 +67,7 @@ class CustomerRegistrationTest {
 
     @Test
     void register_sameEmailTwice_returns409() throws Exception {
-        register("12345678Z", "ana@example.com", PASSWORD).andExpect(status().isOk());
+        register("12345678Z", "ana@example.com", PASSWORD).andExpect(status().isCreated());
 
         // Different case on purpose: emails are compared lowercased
         register("87654321X", "ANA@example.com", PASSWORD)

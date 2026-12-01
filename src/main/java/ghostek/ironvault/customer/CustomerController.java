@@ -3,12 +3,16 @@ package ghostek.ironvault.customer;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
 import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+import java.net.URI;
 
 // This class will handle incoming HTTP requests (like GET, POST,...)
 
@@ -31,8 +35,19 @@ public class CustomerController {
     // @Valid runs the Bean Validation rules of CustomerRequest first: a broken rule answers 400
     // before the service runs, so it never sees null or blank fields
     @PostMapping
-    public CustomerResponse createCustomer(@Valid @RequestBody CustomerRequest request){ //@RequestBody is used
-        return customerService.registerCustomer(request);
+    public ResponseEntity<CustomerResponse> createCustomer(@Valid @RequestBody CustomerRequest request){ //@RequestBody is used
+        CustomerResponse created = customerService.registerCustomer(request);
+
+        // 201 Created + Location header with the URL of the new customer, e.g. /api/customers/7
+        URI location = ServletUriComponentsBuilder
+                .fromCurrentRequest()
+                .path("/{id}")
+                .buildAndExpand(created.id())
+                .toUri();
+
+        return ResponseEntity
+                .created(location)
+                .body(created);
     }
 
     // GET /api/customers/{id}: 200 with the public fields, or 404 as ProblemDetail
