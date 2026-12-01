@@ -48,4 +48,23 @@ class DocumentValidatorTest {
         assertThrows(InvalidInputException.class,
                 () -> DocumentValidator.validate(DocumentType.NIE, "ES", number));
     }
+
+    // Passports have no check digit we can compute, only the length and the characters are checked
+    @ParameterizedTest
+    @ValueSource(strings = {"AB123", "PA1234567", "A1B2C3D4E5F6G7H8I9J0"})
+    void validate_passportFrom5To20LettersAndDigits_passes(String number) {
+        assertDoesNotThrow(() -> DocumentValidator.validate(DocumentType.PASSPORT, "US", number));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "AB12",                     // 4 characters
+            "A1B2C3D4E5F6G7H8I9J0K",    // 21 characters
+            "PA.123456",                // symbol
+            "pa1234567"                 // lowercase: the service normalizes before validating
+    })
+    void validate_wrongPassport_throws(String number) {
+        assertThrows(InvalidInputException.class,
+                () -> DocumentValidator.validate(DocumentType.PASSPORT, "US", number));
+    }
 }
