@@ -101,13 +101,7 @@ public class CardService {
 
     //ACTIVATION
 
-    public CardActivationResponse activateCard(CardActivationRequest request){
-        if(request == null || request.lastFourCard() == null){
-            throw new IllegalArgumentException("Los últimos cuatro dígitos de la tarjeta son obligatorios");
-        }
 
-        Card card = findCardForUpdate;
-    }
 
     //RENOVATION
 

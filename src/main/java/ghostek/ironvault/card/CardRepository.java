@@ -19,5 +19,5 @@ public interface CardRepository extends JpaRepository<Card, UUID> {
     Optional<Card> findByIdForUpdate(@Param("id") UUID id);
 
     //returns true when another card was issued to replace the card with this id
-    boolean existsByReplacedCardId(UUID replacedCardId);
+    /*boolean existsByReplacedCardId(UUID replacedCardId);*/
 }

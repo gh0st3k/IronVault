@@ -44,13 +44,13 @@ public class CardController {
 
     //CARD LIFE MANAGEMENT
 
-    @PostMapping("/{id}/activate")
+    /*@PostMapping("/{id}/activate")
     public CardActivationResponse activateCard(@PathVariable UUID id, @RequestBody CardActivationRequest request){
         return cardService.activateCard(id, request);
-    }
+    }*/
 
-    @PostMapping("/{id}/renew")
+    /*@PostMapping("/{id}/renew")
     public CardRenewResponse renewCard(@PathVariable UUID id){
         return cardService.renewCard(id);
-    }
+    }*/
 }
