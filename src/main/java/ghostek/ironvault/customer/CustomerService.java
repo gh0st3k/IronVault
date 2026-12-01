@@ -10,11 +10,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
 public class CustomerService {
+
+    private static final int MINIMUM_AGE = 18;
 
     private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
@@ -33,6 +36,10 @@ public class CustomerService {
         // Password confirmation
         if (!request.password().equals(request.confirmPassword()))
             throw new InvalidInputException("Passwords do not match");
+
+        // A bank only takes adults: 18 or older on the day they register
+        if (request.birthDate().plusYears(MINIMUM_AGE).isAfter(LocalDate.now()))
+            throw new InvalidInputException("Customers must be at least 18 years old");
 
         // Uniqueness (db)
         if (customerRepository.existsByDocumentTypeAndDocumentCountryAndDocumentNumber(

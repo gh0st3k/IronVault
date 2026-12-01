@@ -53,5 +53,23 @@ Content-Type: application/json
   "birthDate": "1985-02-01"
 }
 
+### Under 18: 400 Bad Request
+POST http://localhost:8080/api/customers
+Content-Type: application/json
+
+{
+  "documentType": "NIE",
+  "documentCountry": "ES",
+  "documentNumber": "X1234567L",
+  "password": "CorrectHorse42!",
+  "confirmPassword": "CorrectHorse42!",
+  "firstName": "Lucía",
+  "firstSurname": "Pérez",
+  "email": "lucia@example.com",
+  "phone": "+34 611 000 000",
+  "address": "Rúa Nova 5, Santiago",
+  "birthDate": "2015-06-01"
+}
+
 ### Read a customer: 200, or 404 as ProblemDetail for an unknown id
 GET http://localhost:8080/api/customers/1

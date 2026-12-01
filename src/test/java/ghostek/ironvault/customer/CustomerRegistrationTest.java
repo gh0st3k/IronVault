@@ -12,6 +12,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.time.LocalDate;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -116,12 +118,33 @@ class CustomerRegistrationTest {
     }
 
     @Test
+    void register_turns18Today_returns201() throws Exception {
+        register("12345678Z", "ana@example.com", PASSWORD, LocalDate.now().minusYears(18))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void register_turns18Tomorrow_returns400AndSavesNothing() throws Exception {
+        register("12345678Z", "ana@example.com", PASSWORD, LocalDate.now().minusYears(18).plusDays(1))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Invalid input"))
+                .andExpect(jsonPath("$.detail").value("Customers must be at least 18 years old"));
+
+        assertThat(customerRepository.count()).isZero();
+    }
+
+    @Test
     void register_emptyBody_returns400() throws Exception {
         mockMvc.perform(post("/api/customers").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
     }
 
     private ResultActions register(String documentNumber, String email, String confirmPassword) throws Exception {
+        return register(documentNumber, email, confirmPassword, LocalDate.of(1990, 5, 17));
+    }
+
+    private ResultActions register(String documentNumber, String email, String confirmPassword,
+                                   LocalDate birthDate) throws Exception {
         String body = """
                 {
                   "documentType": "DNI",
@@ -134,9 +157,9 @@ class CustomerRegistrationTest {
                   "email": "%s",
                   "phone": "+34 600 000 000",
                   "address": "Rúa do Vilar 1, Santiago",
-                  "birthDate": "1990-05-17"
+                  "birthDate": "%s"
                 }
-                """.formatted(documentNumber, PASSWORD, confirmPassword, email);
+                """.formatted(documentNumber, PASSWORD, confirmPassword, email, birthDate);
 
         return mockMvc.perform(post("/api/customers")
                 .contentType(MediaType.APPLICATION_JSON)
