@@ -1,5 +1,6 @@
 package ghostek.ironvault.customer;
 
+import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
 import org.junit.jupiter.api.Test;
@@ -14,8 +15,10 @@ import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 // Mockito stands in for the repository and the encoder, so only the service's own logic runs: no Spring, no database
@@ -51,6 +54,27 @@ class CustomerServiceTest {
         assertEquals("Ana", customer.getFirstName());
         assertNull(customer.getSecondSurname());
         assertEquals("Ana", response.firstName());
+    }
+
+    // Wrong input is rejected before any query and before the hash, which is slow on purpose
+    @Test
+    void registerCustomer_passwordsDoNotMatch_throwsWithoutTouchingTheDatabase() {
+        InvalidInputException e = assertThrows(InvalidInputException.class,
+                () -> customerService.registerCustomer(request("Other123!", LocalDate.of(1990, 5, 17))));
+
+        assertEquals("Passwords do not match", e.getMessage());
+        verifyNoInteractions(customerRepository, passwordEncoder);
+    }
+
+    @Test
+    void registerCustomer_under18_throwsWithoutTouchingTheDatabase() {
+        LocalDate turns18Tomorrow = LocalDate.now().minusYears(18).plusDays(1);
+
+        InvalidInputException e = assertThrows(InvalidInputException.class,
+                () -> customerService.registerCustomer(request("Secret123!", turns18Tomorrow)));
+
+        assertEquals("Customers must be at least 18 years old", e.getMessage());
+        verifyNoInteractions(customerRepository, passwordEncoder);
     }
 
     private static CustomerRequest validRequest() {
