@@ -1,15 +1,57 @@
+### Register a customer: 201 Created + Location
 POST http://localhost:8080/api/customers
 Content-Type: application/json
 
 {
-  "DNI": "49269854K",
-  "firstName": "Nicolás",
-  "secondName": "Franco Souto",
-  "email": "juan@example.com",
-  "phone": "837492734",
-  "address": "Rúa Xaquín Lorenzo, 8, 1D",
-  "birthDate": "2007-12-03T10:15:30+01:00[Europe/Paris]"
+  "documentType": "DNI",
+  "documentCountry": "ES",
+  "documentNumber": "12345678Z",
+  "password": "CorrectHorse42!",
+  "confirmPassword": "CorrectHorse42!",
+  "firstName": "Ana",
+  "firstSurname": "García",
+  "secondSurname": "López",
+  "email": "ana@example.com",
+  "phone": "+34 600 000 000",
+  "address": "Rúa do Vilar 1, Santiago",
+  "birthDate": "1990-05-17"
 }
 
-### Listar customers
-GET http://localhost:8080/api/customers
+### Same document again: 409 Conflict
+POST http://localhost:8080/api/customers
+Content-Type: application/json
+
+{
+  "documentType": "DNI",
+  "documentCountry": "ES",
+  "documentNumber": "12345678-z",
+  "password": "CorrectHorse42!",
+  "confirmPassword": "CorrectHorse42!",
+  "firstName": "Ana",
+  "firstSurname": "García",
+  "email": "other@example.com",
+  "phone": "+34 600 000 000",
+  "address": "Rúa do Vilar 1, Santiago",
+  "birthDate": "1990-05-17"
+}
+
+### Passwords do not match: 400 Bad Request
+POST http://localhost:8080/api/customers
+Content-Type: application/json
+
+{
+  "documentType": "PASSPORT",
+  "documentCountry": "PT",
+  "documentNumber": "CB123456",
+  "password": "CorrectHorse42!",
+  "confirmPassword": "Different42!",
+  "firstName": "João",
+  "firstSurname": "Silva",
+  "email": "joao@example.com",
+  "phone": "+351 910 000 000",
+  "address": "Rua Augusta 10, Lisboa",
+  "birthDate": "1985-02-01"
+}
+
+### Read a customer: 200, or 404 as ProblemDetail for an unknown id
+GET http://localhost:8080/api/customers/1
