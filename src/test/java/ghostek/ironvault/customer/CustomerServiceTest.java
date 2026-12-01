@@ -2,6 +2,7 @@ package ghostek.ironvault.customer;
 
 import ghostek.ironvault.common.exception.DuplicateResourceException;
 import ghostek.ironvault.common.exception.InvalidInputException;
+import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
 import org.junit.jupiter.api.Test;
@@ -13,9 +14,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDate;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -99,6 +102,23 @@ class CustomerServiceTest {
 
         verify(customerRepository, never()).save(any());
         verifyNoInteractions(passwordEncoder);
+    }
+
+    // getById is the contract accounts rely on: the entity itself, or a 404
+    @Test
+    void getById_existingCustomer_returnsTheEntity() {
+        Customer customer = new Customer();
+        when(customerRepository.findById(7L)).thenReturn(Optional.of(customer));
+
+        assertSame(customer, customerService.getById(7L));
+    }
+
+    @Test
+    void getById_missingCustomer_throwsNotFound() {
+        when(customerRepository.findById(7L)).thenReturn(Optional.empty());
+
+        ResourceNotFoundException e = assertThrows(ResourceNotFoundException.class, () -> customerService.getById(7L));
+        assertEquals("Customer 7 not found", e.getMessage());
     }
 
     private static CustomerRequest validRequest() {
