@@ -6,14 +6,21 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.ZonedDateTime;
+import java.util.UUID;
 
 @Getter @Setter
 @NoArgsConstructor
 @Entity
 public class Card {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private String cardNumber;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(nullable = false)
+    private String lastFourCard;
+
+    @Column(nullable = false)
+    private int token;
 
     @Column(nullable = false)
     private ZonedDateTime expirationDate;
@@ -23,4 +30,7 @@ public class Card {
 
     @Column(nullable = false)
     private CardType type;
+
+    @Column(nullable = false)
+    private ZonedDateTime createdAt;
 }

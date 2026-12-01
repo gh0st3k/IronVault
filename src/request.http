@@ -1,16 +1,19 @@
-POST http://localhost:8080/api/customers
+POST http://localhost:8080/api/cards
 Content-Type: application/json
 
   {
-    "DNI": "49269854K",
-    "firstName": "Nicolás",
-    "secondName": "Franco Souto",
-    "email": "juan@example.com",
-    "phone": "837492734",
-    "address": "Rúa Xaquín Lorenzo, 8, 1D",
-    "birthDate": "2007-12-03T10:15:30+01:00[Europe/Paris]"
+    "lastFourCard": "1234",
+    "token": "1234",
+    "expirationDate": "2007-12-03T10:15:30+01:00[Europe/Paris]",
+    "status": "ACTIVE",
+    "type": "DEBT",
+    "createdAt": "2004-12-03T10:15:30+01:00[Europe/Paris]"
   }
+
+###Eliminar cards
+
+DELETE http://localhost:8080/api/cards/2fe93b7d-b0a4-44b7-bbac-4aebb25205fe
 
 
 ### Listar customers
-GET http://localhost:8080/api/customers
+GET http://localhost:8080/api/cards
