@@ -82,6 +82,37 @@ class CustomerRegistrationTest {
         assertThat(customerRepository.count()).isZero();
     }
 
+    @Test
+    void register_blankNameAndBadEmail_returns400AndSavesNothing() throws Exception {
+        String body = """
+                {
+                  "documentType": "DNI",
+                  "documentCountry": "ES",
+                  "documentNumber": "12345678Z",
+                  "password": "%s",
+                  "confirmPassword": "%s",
+                  "firstName": " ",
+                  "firstSurname": "García",
+                  "email": "not-an-email",
+                  "phone": "600000000",
+                  "address": "Rúa do Vilar 1",
+                  "birthDate": "1990-05-17"
+                }
+                """.formatted(PASSWORD, PASSWORD);
+
+        mockMvc.perform(post("/api/customers").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        assertThat(customerRepository.count()).isZero();
+    }
+
+    @Test
+    void register_emptyBody_returns400() throws Exception {
+        mockMvc.perform(post("/api/customers").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+    }
+
     private ResultActions register(String documentNumber, String email, String confirmPassword) throws Exception {
         String body = """
                 {

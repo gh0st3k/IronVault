@@ -2,6 +2,7 @@ package ghostek.ironvault.customer;
 
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,8 +26,10 @@ public class CustomerController {
 
     // PostMapping maps POST request to /api/customers
     // Content-Type: application/json
+    // @Valid runs the Bean Validation rules of CustomerRequest first: a broken rule answers 400
+    // before the service runs, so it never sees null or blank fields
     @PostMapping
-    public CustomerResponse createCustomer(@RequestBody CustomerRequest request){ //@RequestBody is used
+    public CustomerResponse createCustomer(@Valid @RequestBody CustomerRequest request){ //@RequestBody is used
         return customerService.registerCustomer(request);
     }
 }
