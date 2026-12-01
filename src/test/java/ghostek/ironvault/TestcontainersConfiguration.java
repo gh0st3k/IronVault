@@ -12,7 +12,8 @@ public class TestcontainersConfiguration {
     @Bean
     @ServiceConnection
     PostgreSQLContainer postgresContainer() {
-        return new PostgreSQLContainer(DockerImageName.parse("postgres:latest"));
+        // Same major version as compose.yaml: "latest" would move to a new PostgreSQL on its own
+        return new PostgreSQLContainer(DockerImageName.parse("postgres:18"));
     }
 
 }
