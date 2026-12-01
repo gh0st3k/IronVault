@@ -1,41 +1,73 @@
 package ghostek.ironvault.customer;
 
-import ghostek.ironvault.customer.dto.CustomerCreateRequest;
-import ghostek.ironvault.customer.dto.CustomerCreateResponse;
+import ghostek.ironvault.common.exception.DuplicateResourceException;
+import ghostek.ironvault.common.exception.InvalidInputException;
+import ghostek.ironvault.common.exception.ResourceNotFoundException;
+import ghostek.ironvault.customer.dto.CustomerRequest;
+import ghostek.ironvault.customer.dto.CustomerResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Locale;
 
 @Service
+@RequiredArgsConstructor
 public class CustomerService {
 
     private final CustomerRepository customerRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public CustomerService(CustomerRepository customerRepository){
-        this.customerRepository = customerRepository;
-    }
+    // Both checks and the insert run in one database transaction: all or nothing
+    @Transactional
+    public CustomerResponse registerCustomer(CustomerRequest request){
+        // Normalize
+        String documentNumber = DocumentValidator.normalize(request.documentNumber());
+        String documentCountry= request.documentCountry().trim().toUpperCase(Locale.ROOT);
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
 
-    public CustomerCreateResponse registryCustomer(CustomerCreateRequest request){
-        Customer customer = createCustomer(request);
+        // Format of the document
+        DocumentValidator.validate(request.documentType(), documentCountry, documentNumber);
 
-        customerRepository.save(customer);
-        return toResponse(customer);
-    }
+        // Password confirmation
+        if (!request.password().equals(request.confirmPassword()))
+            throw new InvalidInputException("Passwords do not match");
 
-    private Customer createCustomer(CustomerCreateRequest request){
+        // Uniqueness (db)
+        if (customerRepository.existsByDocumentTypeAndDocumentCountryAndDocumentNumber(
+                request.documentType(), documentCountry, documentNumber))
+            throw new DuplicateResourceException("A customer with this document already exists");
+        if (customerRepository.existsByEmail(email))
+            throw new DuplicateResourceException("A customer with this email already exists");
+
+        // Build, hash (slow, so last), save
         Customer customer = new Customer();
-        customer.setDNI(request.DNI());
-        customer.setFirstName(request.firstName());
-        customer.setSecondName(request.secondName());
-        customer.setEmail(request.email());
-        customer.setPhone(request.phone());
-        customer.setAddress(request.address());
+        customer.setDocumentType(request.documentType());
+        customer.setDocumentCountry(documentCountry);
+        customer.setDocumentNumber(documentNumber);
+        customer.setEmail(email);
+        customer.setPasswordHash(passwordEncoder.encode(request.password()));
+        customer.setFirstName(request.firstName().trim());
+        customer.setFirstSurname(request.firstSurname().trim());
+        customer.setSecondSurname(trimToNull(request.secondSurname()));
+        customer.setPhone(request.phone().trim());
+        customer.setAddress(request.address().trim());
         customer.setBirthDate(request.birthDate());
+        // createdAt is set by @CreationTimestamp on the entity
 
-        return customer;
+        Customer saved = customerRepository.save(customer);
+        return CustomerResponse.from(saved);
     }
 
-    private CustomerCreateResponse toResponse(Customer customer){
-        return new CustomerCreateResponse(customer.getDNI(), customer.getFirstName(), customer.getSecondName(),
-                customer.getEmail(), customer.getPhone(), customer.getAddress(), customer.getBirthDate());
+    // Returns the entity, not a DTO: other modules (accounts) link to it with @ManyToOne
+    @Transactional(readOnly = true)
+    public Customer getById(Long id) {
+        return customerRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer " + id + " not found"));
     }
 
+    private static String trimToNull(String value) {
+        return (value == null || value.isBlank()) ? null : value.trim();
+    }
 }

@@ -1,28 +1,51 @@
 package ghostek.ironvault.customer;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.CreationTimestamp;
 
-import java.time.ZonedDateTime;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
 
 @Getter @Setter
 @NoArgsConstructor
 @Entity
+@Table(name = "customers")
 public class Customer {
     @Id
-    private String DNI;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id; // Serial since not everybody has DNI, but also NIE, Passport,...
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private DocumentType documentType;
+
+    @Column(nullable = false, length = 2)
+    private String documentCountry;
+
+    @Column(nullable = false, length = 20)
+    private String documentNumber;
+
+    // When the customer registered. Hibernate fills it on insert and never changes it
+    @CreationTimestamp
+    @Column(nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
+
+    @Column(nullable = false)
+    private String passwordHash;
 
     @Column(nullable = false)
     private String firstName;
 
     @Column(nullable = false)
-    private String secondName;
+    private String firstSurname;
 
-    @Column(nullable = false)
-    private String email; //we have to check the format with Regex
+    private String secondSurname;
+
+    @Column(unique = true, nullable = false)
+    private String email;
 
     @Column(nullable = false)
     private String phone;
@@ -31,5 +54,5 @@ public class Customer {
     private String address;
 
     @Column(nullable = false)
-    private ZonedDateTime birthDate;
+    private LocalDate birthDate;
 }
