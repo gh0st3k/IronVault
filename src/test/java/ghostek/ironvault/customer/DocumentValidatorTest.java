@@ -28,4 +28,24 @@ class DocumentValidatorTest {
         assertThrows(InvalidInputException.class,
                 () -> DocumentValidator.validate(DocumentType.DNI, "ES", number));
     }
+
+    // Same digits with each prefix: X, Y and Z count as 0, 1 and 2, so each one needs a different letter
+    @ParameterizedTest
+    @ValueSource(strings = {"X1234567L", "Y1234567X", "Z1234567R"})
+    void validate_nieWithRightLetterForItsPrefix_passes(String number) {
+        assertDoesNotThrow(() -> DocumentValidator.validate(DocumentType.NIE, "ES", number));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "X1234567X",    // the letter of Y1234567
+            "Z1234567L",    // the letter of X1234567
+            "W1234567L",    // W is not a NIE prefix
+            "X123456L",     // 6 digits
+            "12345678Z"     // a valid DNI is still not a NIE
+    })
+    void validate_wrongNie_throws(String number) {
+        assertThrows(InvalidInputException.class,
+                () -> DocumentValidator.validate(DocumentType.NIE, "ES", number));
+    }
 }
