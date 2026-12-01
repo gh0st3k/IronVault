@@ -2,6 +2,7 @@ package ghostek.ironvault.customer;
 
 import ghostek.ironvault.common.exception.DuplicateResourceException;
 import ghostek.ironvault.common.exception.InvalidInputException;
+import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
 import lombok.RequiredArgsConstructor;
@@ -57,6 +58,13 @@ public class CustomerService {
 
         Customer saved = customerRepository.save(customer);
         return CustomerResponse.from(saved);
+    }
+
+    // Returns the entity, not a DTO: other modules (accounts) link to it with @ManyToOne
+    @Transactional(readOnly = true)
+    public Customer getById(Long id) {
+        return customerRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer " + id + " not found"));
     }
 
     private static String trimToNull(String value) {

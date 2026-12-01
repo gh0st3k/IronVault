@@ -3,6 +3,8 @@ package ghostek.ironvault.customer;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
 import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -31,5 +33,11 @@ public class CustomerController {
     @PostMapping
     public CustomerResponse createCustomer(@Valid @RequestBody CustomerRequest request){ //@RequestBody is used
         return customerService.registerCustomer(request);
+    }
+
+    // GET /api/customers/{id}: 200 with the public fields, or 404 as ProblemDetail
+    @GetMapping("/{id}")
+    public CustomerResponse getCustomer(@PathVariable Long id) {
+        return CustomerResponse.from(customerService.getById(id));
     }
 }
