@@ -4,10 +4,10 @@ import ghostek.ironvault.common.exception.DuplicateResourceException;
 import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
 
@@ -18,6 +18,7 @@ public class CustomerService {
     private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
 
+    // Both checks and the insert run in one database transaction: all or nothing
     @Transactional
     public CustomerResponse registerCustomer(CustomerRequest request){
         // Normalize
