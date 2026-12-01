@@ -1,6 +1,9 @@
 package ghostek.ironvault.common.exception;
 
 import ghostek.ironvault.common.security.SecurityConfig;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.junit.jupiter.api.Test;
@@ -19,14 +22,18 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.sql.SQLException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -94,8 +101,26 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.title").value("Concurrent update"));
     }
 
+    @Test
+    void twoBrokenRulesOnOneField_areJoinedInOneMessage() throws Exception {
+        mockMvc.perform(post("/test/validation").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.name", allOf(
+                        containsString("Name is required"),
+                        containsString("Name needs at least 3 letters"))));
+    }
+
+    // An empty name breaks both rules at once
+    record NameRequest(@NotBlank(message = "Name is required")
+                       @Size(min = 3, message = "Name needs at least 3 letters") String name) {
+    }
+
     @RestController
     static class ThrowingController {
+
+        @PostMapping("/test/validation")
+        void validation(@Valid @RequestBody NameRequest request) {
+        }
 
         @GetMapping("/test/business-rule")
         void businessRule() {
