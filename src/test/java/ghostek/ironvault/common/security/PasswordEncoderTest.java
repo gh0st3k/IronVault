@@ -2,10 +2,7 @@ package ghostek.ironvault.common.security;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
-
-import java.security.SecureRandom;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,10 +28,6 @@ class PasswordEncoderTest {
     void givenRawPassword_whenEncoded_thenArgon2idIsUsed() {
         String hash = passwordEncoder.encode("CorrectHorse42!");
 
-        System.out.println("Hash length: " + hash.length());
-
         assertTrue(hash.contains("argon2id"), "Expected an Argon2id hash but got: " + hash);
     }
-
-
 }
