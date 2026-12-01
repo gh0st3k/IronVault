@@ -1,10 +1,13 @@
 package ghostek.ironvault.customer;
 
 import ghostek.ironvault.common.exception.InvalidInputException;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 // Plain JUnit: the validator is pure logic, so no Spring context and no database
@@ -66,5 +69,27 @@ class DocumentValidatorTest {
     void validate_wrongPassport_throws(String number) {
         assertThrows(InvalidInputException.class,
                 () -> DocumentValidator.validate(DocumentType.PASSPORT, "US", number));
+    }
+
+    // The messages are checked too: they show which rule rejected the document, not only that one did
+    @ParameterizedTest
+    @ValueSource(strings = {"XX", "ESP", "es"})
+    void validate_countryNotInIso3166_throws(String country) {
+        InvalidInputException e = assertThrows(InvalidInputException.class,
+                () -> DocumentValidator.validate(DocumentType.PASSPORT, country, "PA1234567"));
+        assertEquals("Unknown country code: " + country, e.getMessage());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"DNI, 12345678Z, PT", "NIE, X1234567L, FR"})
+    void validate_spanishDocumentFromAnotherCountry_throws(DocumentType type, String number, String country) {
+        InvalidInputException e = assertThrows(InvalidInputException.class,
+                () -> DocumentValidator.validate(type, country, number));
+        assertEquals(type + " documents must be issued in ES", e.getMessage());
+    }
+
+    @Test
+    void validate_spanishPassport_passes() {
+        assertDoesNotThrow(() -> DocumentValidator.validate(DocumentType.PASSPORT, "ES", "PA1234567"));
     }
 }
