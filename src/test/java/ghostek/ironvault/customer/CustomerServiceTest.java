@@ -1,5 +1,6 @@
 package ghostek.ironvault.customer;
 
+import ghostek.ironvault.common.exception.DuplicateResourceException;
 import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
@@ -17,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -75,6 +77,28 @@ class CustomerServiceTest {
 
         assertEquals("Customers must be at least 18 years old", e.getMessage());
         verifyNoInteractions(customerRepository, passwordEncoder);
+    }
+
+    // The stubs use the normalized values: with strict stubs, a lookup with the raw input would fail the test
+    @Test
+    void registerCustomer_documentAlreadyRegistered_throwsWithoutHashingOrSaving() {
+        when(customerRepository.existsByDocumentTypeAndDocumentCountryAndDocumentNumber(DocumentType.DNI, "ES", "12345678Z"))
+                .thenReturn(true);
+
+        assertThrows(DuplicateResourceException.class, () -> customerService.registerCustomer(validRequest()));
+
+        verify(customerRepository, never()).save(any());
+        verifyNoInteractions(passwordEncoder);
+    }
+
+    @Test
+    void registerCustomer_emailAlreadyRegistered_throwsWithoutHashingOrSaving() {
+        when(customerRepository.existsByEmail("ana@example.com")).thenReturn(true);
+
+        assertThrows(DuplicateResourceException.class, () -> customerService.registerCustomer(validRequest()));
+
+        verify(customerRepository, never()).save(any());
+        verifyNoInteractions(passwordEncoder);
     }
 
     private static CustomerRequest validRequest() {
