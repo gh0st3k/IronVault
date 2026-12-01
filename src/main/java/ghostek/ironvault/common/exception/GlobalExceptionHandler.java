@@ -1,5 +1,6 @@
 package ghostek.ironvault.common.exception;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -29,6 +30,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleBusinessRuleException(BusinessRuleException e, WebRequest request) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
         problem.setTitle("Business rule violated");
+        return problem;
+    }
+
+    // The database refused the write (a UNIQUE or foreign key constraint), usually because two
+    // requests passed the service checks at the same time. The SQL message stays in the server
+    // log: it would show table and constraint names to the client
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException e, WebRequest request) {
+        logger.warn("Constraint violation: " + e.getMostSpecificCause().getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "The request conflicts with data that already exists");
+        problem.setTitle("Data conflict");
         return problem;
     }
 }
