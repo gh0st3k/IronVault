@@ -12,6 +12,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -85,6 +86,14 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.title").value("Concurrent update"));
     }
 
+    @Test
+    void lockNotAcquired_returns409AskingToRetry() throws Exception {
+        mockMvc.perform(get("/test/lock-not-acquired"))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Concurrent update"));
+    }
+
     @RestController
     static class ThrowingController {
 
@@ -109,6 +118,12 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/optimistic-lock")
         void optimisticLock() {
             throw new ObjectOptimisticLockingFailureException("Account", 1L);
+        }
+
+        // What Spring throws when PostgreSQL detects a deadlock or a lock wait runs out
+        @GetMapping("/test/lock-not-acquired")
+        void lockNotAcquired() {
+            throw new CannotAcquireLockException("deadlock detected");
         }
     }
 }

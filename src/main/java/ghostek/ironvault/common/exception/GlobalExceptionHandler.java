@@ -2,8 +2,8 @@ package ghostek.ironvault.common.exception;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -64,12 +64,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error");
     }
 
-    // Another request changed the same row first (@Version did not match), so this update was
-    // refused instead of silently overwriting it. Sending the request again usually works
-    @ExceptionHandler(OptimisticLockingFailureException.class)
-    public ProblemDetail handleOptimisticLockingFailure(OptimisticLockingFailureException e, WebRequest request) {
+    // Another request got to the same rows first: @Version did not match, or the database found a
+    // deadlock or a lock it could not get in time. Nothing was saved, and sending it again usually works.
+    // ConcurrencyFailureException is the Spring parent of all those cases
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    public ProblemDetail handleConcurrencyFailure(ConcurrencyFailureException e, WebRequest request) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
-                "The resource was changed by another request at the same time, try again");
+                "Another request was changing the same data at the same time, try again");
         problem.setTitle("Concurrent update");
         return problem;
     }
