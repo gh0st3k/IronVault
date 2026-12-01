@@ -1,6 +1,7 @@
 package ghostek.ironvault.common.exception;
 
 import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
@@ -48,12 +49,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     // it would show table and constraint names to the client
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException e, WebRequest request) {
+        ConstraintKind kind = e.getCause() instanceof ConstraintViolationException violation
+                ? violation.getKind() : ConstraintKind.OTHER;
         // Only the constraint name is logged: the database message repeats the values, like a document number
-        logger.warn("Constraint violated: " + constraintName(e));
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
-                "The request conflicts with data that already exists");
-        problem.setTitle("Data conflict");
-        return problem;
+        if (kind == ConstraintKind.UNIQUE || kind == ConstraintKind.FOREIGN_KEY) {
+            logger.warn("Constraint violated: " + constraintName(e));
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                    "The request conflicts with the data already stored");
+            problem.setTitle("Data conflict");
+            return problem;
+        }
+        // NOT NULL or CHECK failing here means our own validation let bad data through: a bug, not a conflict
+        logger.error("Unexpected " + kind + " violation: " + constraintName(e));
+        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error");
     }
 
     // Another request changed the same row first (@Version did not match), so this update was
