@@ -105,7 +105,10 @@ class CustomerRegistrationTest {
 
         mockMvc.perform(post("/api/customers").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errors.firstName").value("First name is required"))
+                .andExpect(jsonPath("$.errors.email").value("Please provide a valid email address"))
+                .andExpect(jsonPath("$.errors.firstSurname").doesNotExist());
 
         assertThat(customerRepository.count()).isZero();
     }

@@ -2,12 +2,20 @@ package ghostek.ironvault.common.exception;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
@@ -54,5 +62,26 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 "The resource was changed by another request at the same time, try again");
         problem.setTitle("Concurrent update");
         return problem;
+    }
+
+    // @Valid failed. The base class already answers 400; like the course, we add an "errors" map
+    // with each wrong field and its message, so a form can show the message next to the field.
+    // TreeMap keeps the fields sorted, and two broken rules on one field are joined
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+                                                                  HttpHeaders headers,
+                                                                  HttpStatusCode status,
+                                                                  WebRequest request) {
+        Map<String, String> errors = new TreeMap<>();
+        ex.getBindingResult().getFieldErrors().forEach(error -> errors.merge(
+                error.getField(),
+                Objects.requireNonNullElse(error.getDefaultMessage(), "is not valid"),
+                (first, second) -> first + "; " + second));
+
+        ProblemDetail problem = ex.getBody();
+        problem.setTitle("Invalid request");
+        problem.setDetail("Some fields are not valid");
+        problem.setProperty("errors", errors);
+        return handleExceptionInternal(ex, problem, headers, status, request);
     }
 }
