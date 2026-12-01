@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 // Plain JUnit: the validator is pure logic, so no Spring context and no database
@@ -91,5 +92,18 @@ class DocumentValidatorTest {
     @Test
     void validate_spanishPassport_passes() {
         assertDoesNotThrow(() -> DocumentValidator.validate(DocumentType.PASSPORT, "ES", "PA1234567"));
+    }
+
+    // Clients type documents the way they read them on the card: lowercase, with spaces or hyphens
+    @Test
+    void normalize_removesSpacesAndHyphensAndUppercases() {
+        assertEquals("12345678Z", DocumentValidator.normalize("12345678-z"));
+        assertEquals("X1234567L", DocumentValidator.normalize(" x 1234567 l "));
+        assertEquals("PA1234567", DocumentValidator.normalize("pa\t1234\n567"));
+    }
+
+    @Test
+    void normalize_null_staysNull() {
+        assertNull(DocumentValidator.normalize(null));
     }
 }
