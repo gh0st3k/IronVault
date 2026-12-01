@@ -50,7 +50,8 @@ class CustomerLookupTest {
         mockMvc.perform(get("/api/customers/{id}", 999_999))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(404));
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.title").value("Resource not found"));
     }
 
     // Saved straight through the repository: these tests are about reading, not registering

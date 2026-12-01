@@ -60,7 +60,8 @@ class CustomerRegistrationTest {
 
         register("12345678Z", "other@example.com", PASSWORD)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.status").value(409));
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.title").value("Already registered"));
 
         assertThat(customerRepository.count()).isEqualTo(1);
     }
@@ -80,7 +81,8 @@ class CustomerRegistrationTest {
     void register_passwordsDoNotMatch_returns400AndSavesNothing() throws Exception {
         register("12345678Z", "ana@example.com", "SomethingElse42!")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title").value("Invalid input"));
 
         assertThat(customerRepository.count()).isZero();
     }
@@ -105,7 +107,10 @@ class CustomerRegistrationTest {
 
         mockMvc.perform(post("/api/customers").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errors.firstName").value("First name is required"))
+                .andExpect(jsonPath("$.errors.email").value("Please provide a valid email address"))
+                .andExpect(jsonPath("$.errors.firstSurname").doesNotExist());
 
         assertThat(customerRepository.count()).isZero();
     }

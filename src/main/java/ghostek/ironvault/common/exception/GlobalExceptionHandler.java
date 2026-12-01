@@ -1,27 +1,109 @@
 package ghostek.ironvault.common.exception;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail handleResourceNotFoundException(ResourceNotFoundException e, WebRequest request) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+        problem.setTitle("Resource not found");
+        return problem;
     }
 
     @ExceptionHandler(InvalidInputException.class)
     public ProblemDetail handleInvalidInputException(InvalidInputException e, WebRequest request) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+        problem.setTitle("Invalid input");
+        return problem;
     }
 
     @ExceptionHandler(DuplicateResourceException.class)
     public ProblemDetail handleDuplicateResourceException(DuplicateResourceException e, WebRequest request) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problem.setTitle("Already registered");
+        return problem;
+    }
+
+    @ExceptionHandler(BusinessRuleException.class)
+    public ProblemDetail handleBusinessRuleException(BusinessRuleException e, WebRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problem.setTitle("Business rule violated");
+        return problem;
+    }
+
+    // The database refused the write (a UNIQUE or foreign key constraint), usually because two
+    // requests passed the service checks at the same time. The SQL message is never sent back:
+    // it would show table and constraint names to the client
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException e, WebRequest request) {
+        ConstraintKind kind = e.getCause() instanceof ConstraintViolationException violation
+                ? violation.getKind() : ConstraintKind.OTHER;
+        // Only the constraint name is logged: the database message repeats the values, like a document number
+        if (kind == ConstraintKind.UNIQUE || kind == ConstraintKind.FOREIGN_KEY) {
+            logger.warn("Constraint violated: " + constraintName(e));
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                    "The request conflicts with the data already stored");
+            problem.setTitle("Data conflict");
+            return problem;
+        }
+        // NOT NULL or CHECK failing here means our own validation let bad data through: a bug, not a conflict
+        logger.error("Unexpected " + kind + " violation: " + constraintName(e));
+        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error");
+    }
+
+    // Another request got to the same rows first: @Version did not match, or the database found a
+    // deadlock or a lock it could not get in time. Nothing was saved, and sending it again usually works.
+    // ConcurrencyFailureException is the Spring parent of all those cases
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    public ProblemDetail handleConcurrencyFailure(ConcurrencyFailureException e, WebRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "Another request was changing the same data at the same time, try again");
+        problem.setTitle("Concurrent update");
+        return problem;
+    }
+
+    // @Valid failed. The base class already answers 400; like the course, we add an "errors" map
+    // with each wrong field and its message, so a form can show the message next to the field.
+    // TreeMap keeps the fields sorted, and two broken rules on one field are joined
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+                                                                  HttpHeaders headers,
+                                                                  HttpStatusCode status,
+                                                                  WebRequest request) {
+        Map<String, String> errors = new TreeMap<>();
+        ex.getBindingResult().getFieldErrors().forEach(error -> errors.merge(
+                error.getField(),
+                Objects.requireNonNullElse(error.getDefaultMessage(), "is not valid"),
+                (first, second) -> first + "; " + second));
+
+        ProblemDetail problem = ex.getBody();
+        problem.setTitle("Invalid request");
+        problem.setDetail("Some fields are not valid");
+        problem.setProperty("errors", errors);
+        return handleExceptionInternal(ex, problem, headers, status, request);
+    }
+
+    // Spring wraps Hibernate's exception, which knows the constraint name without the values
+    private static String constraintName(DataIntegrityViolationException e) {
+        return e.getCause() instanceof ConstraintViolationException violation ? violation.getConstraintName() : "unknown";
     }
 }
