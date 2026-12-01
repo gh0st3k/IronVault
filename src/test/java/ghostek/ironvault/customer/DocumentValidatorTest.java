@@ -94,6 +94,15 @@ class DocumentValidatorTest {
         assertDoesNotThrow(() -> DocumentValidator.validate(DocumentType.PASSPORT, "ES", "PA1234567"));
     }
 
+    // @Valid should stop these before the service, but the validator must not fail with a NullPointerException
+    @ParameterizedTest
+    @CsvSource({", ES, 12345678Z", "DNI, , 12345678Z", "DNI, ES, "})
+    void validate_missingValue_throws(DocumentType type, String country, String number) {
+        InvalidInputException e = assertThrows(InvalidInputException.class,
+                () -> DocumentValidator.validate(type, country, number));
+        assertEquals("Document type, country and number are required", e.getMessage());
+    }
+
     // Clients type documents the way they read them on the card: lowercase, with spaces or hyphens
     @Test
     void normalize_removesSpacesAndHyphensAndUppercases() {
