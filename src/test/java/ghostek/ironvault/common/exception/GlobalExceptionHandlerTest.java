@@ -1,8 +1,13 @@
 package ghostek.ironvault.common.exception;
 
 import ghostek.ironvault.common.security.SecurityConfig;
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -12,6 +17,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.sql.SQLException;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -23,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // the HTTP answer the handler builds from it. No database needed.
 @WebMvcTest(controllers = GlobalExceptionHandlerTest.ThrowingController.class)
 @Import({GlobalExceptionHandlerTest.ThrowingController.class, SecurityConfig.class})
+@ExtendWith(OutputCaptureExtension.class)
 class GlobalExceptionHandlerTest {
 
     @Autowired
@@ -48,6 +57,13 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void dataIntegrityViolation_logsConstraintNameButNotTheValues(CapturedOutput output) throws Exception {
+        mockMvc.perform(get("/test/data-integrity")).andExpect(status().isConflict());
+
+        assertThat(output).contains("uq_customers_document").doesNotContain("12345678Z");
+    }
+
+    @Test
     void optimisticLockingFailure_returns409AskingToRetry() throws Exception {
         mockMvc.perform(get("/test/optimistic-lock"))
                 .andExpect(status().isConflict())
@@ -63,11 +79,16 @@ class GlobalExceptionHandlerTest {
             throw new BusinessRuleException("The card is cancelled");
         }
 
-        // What PostgreSQL reports when two registrations with the same document race
+        // Two registrations with the same document race. Same chain as on PostgreSQL: Spring wraps
+        // Hibernate's exception, which wraps the driver's, and the driver message repeats the values
         @GetMapping("/test/data-integrity")
         void dataIntegrity() {
-            throw new DataIntegrityViolationException(
-                    "duplicate key value violates unique constraint \"uq_customers_document\"");
+            SQLException driver = new SQLException("""
+                    ERROR: duplicate key value violates unique constraint "uq_customers_document"
+                      Detail: Key (document_number)=(12345678Z) already exists.""", "23505");
+            throw new DataIntegrityViolationException("could not execute statement",
+                    new ConstraintViolationException("could not execute statement", driver,
+                            ConstraintKind.UNIQUE, "uq_customers_document"));
         }
 
         // What Hibernate throws when two transactions update the same @Version row

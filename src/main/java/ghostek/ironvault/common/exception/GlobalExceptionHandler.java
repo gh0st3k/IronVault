@@ -1,5 +1,6 @@
 package ghostek.ironvault.common.exception;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
@@ -43,11 +44,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     // The database refused the write (a UNIQUE or foreign key constraint), usually because two
-    // requests passed the service checks at the same time. The SQL message stays in the server
-    // log: it would show table and constraint names to the client
+    // requests passed the service checks at the same time. The SQL message is never sent back:
+    // it would show table and constraint names to the client
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException e, WebRequest request) {
-        logger.warn("Constraint violation: " + e.getMostSpecificCause().getMessage());
+        // Only the constraint name is logged: the database message repeats the values, like a document number
+        logger.warn("Constraint violated: " + constraintName(e));
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "The request conflicts with data that already exists");
         problem.setTitle("Data conflict");
@@ -83,5 +85,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setDetail("Some fields are not valid");
         problem.setProperty("errors", errors);
         return handleExceptionInternal(ex, problem, headers, status, request);
+    }
+
+    // Spring wraps Hibernate's exception, which knows the constraint name without the values
+    private static String constraintName(DataIntegrityViolationException e) {
+        return e.getCause() instanceof ConstraintViolationException violation ? violation.getConstraintName() : "unknown";
     }
 }
