@@ -7,6 +7,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -46,6 +47,14 @@ class GlobalExceptionHandlerTest {
                 .andExpect(content().string(not(containsString("uq_customers_document"))));
     }
 
+    @Test
+    void optimisticLockingFailure_returns409AskingToRetry() throws Exception {
+        mockMvc.perform(get("/test/optimistic-lock"))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Concurrent update"));
+    }
+
     @RestController
     static class ThrowingController {
 
@@ -59,6 +68,12 @@ class GlobalExceptionHandlerTest {
         void dataIntegrity() {
             throw new DataIntegrityViolationException(
                     "duplicate key value violates unique constraint \"uq_customers_document\"");
+        }
+
+        // What Hibernate throws when two transactions update the same @Version row
+        @GetMapping("/test/optimistic-lock")
+        void optimisticLock() {
+            throw new ObjectOptimisticLockingFailureException("Account", 1L);
         }
     }
 }
