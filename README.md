@@ -1,0 +1,66 @@
+# IronVault
+
+A simulated online banking REST API built with Spring Boot, for the course Enxeñaría de Servizos
+(Universidade de Santiago de Compostela, 2026/27).
+
+Work in progress: customer registration is done. Accounts, cards, transfers and authentication come next.
+
+## Stack
+
+- Java 25, Spring Boot 4.1 (Spring MVC, Spring Data JPA with Hibernate 7, Bean Validation, Spring Security)
+- PostgreSQL 18 with Flyway migrations
+- Argon2id password hashing (Bouncy Castle)
+- Tests with JUnit 5, MockMvc and Testcontainers
+- GitHub Actions builds and tests every pull request
+
+## Run it
+
+You need JDK 25 and Docker running.
+
+```
+./gradlew bootRun
+```
+
+Spring Boot starts the PostgreSQL container from `compose.yaml` by itself, applies the migrations and serves
+the API on http://localhost:8080. Stopping the app stops the container too.
+
+- Example requests: `src/request.http` (IntelliJ HTTP client)
+- API docs: http://localhost:8080/swagger-ui.html
+- Health: http://localhost:8080/actuator/health
+
+## Test it
+
+```
+./gradlew build
+```
+
+Docker must be running: the integration tests start their own PostgreSQL 18 with Testcontainers.
+
+## API so far
+
+| Method | Path | Answers |
+|---|---|---|
+| `POST` | `/api/customers` | `201 Created` + `Location`, `400` invalid data or under 18, `409` document or email already registered |
+| `GET` | `/api/customers/{id}` | `200`, or `404` |
+
+Errors follow RFC 9457 (`application/problem+json`). Validation errors list each wrong field in `errors`.
+
+## Project layout
+
+Packages are split by feature, each with its own controller, service, repository and DTOs:
+
+```
+src/main/java/ghostek/ironvault/
+├── customer/   registration and lookup
+├── common/     error handling and security configuration
+└── ...         account, card, transaction, auth, notification (coming)
+```
+
+## Team
+
+| | Modules |
+|---|---|
+| Hugo ([@gh0st3k](https://github.com/gh0st3k)) | customers, authentication, notifications, exchange rates |
+| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, transfers, transaction history |
+
+Every change reaches `main` through a pull request with a green build.
