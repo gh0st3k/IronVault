@@ -1,7 +1,45 @@
 package ghostek.ironvault.account;
 
+import ghostek.ironvault.account.dto.AccountRequest;
+import ghostek.ironvault.account.dto.AccountResponse;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.net.URI;
+
+// @RestController = @Controller + @ResponseBody: what each method returns is written as JSON
 @RestController
+// "/api" only: accounts are created under their customer but read by IBAN, two different paths
+@RequestMapping("/api")
+@RequiredArgsConstructor
 public class AccountController {
+
+    private final AccountService accountService;
+
+    // POST /api/customers/{customerId}/accounts: the account belongs to that customer.
+    // @Valid answers 400 before the service runs if type or currency is missing
+    @PostMapping("/customers/{customerId}/accounts")
+    public ResponseEntity<AccountResponse> open(@PathVariable Long customerId,
+                                                @Valid @RequestBody AccountRequest request) {
+        AccountResponse created = accountService.open(customerId, request);
+
+        // 201 Created + Location. The new account lives at /api/accounts/{iban}, not under the request URL,
+        // so we start from the context path instead of fromCurrentRequest()
+        URI location = ServletUriComponentsBuilder
+                .fromCurrentContextPath()
+                .path("/api/accounts/{iban}")
+                .buildAndExpand(created.iban())
+                .toUri();
+
+        return ResponseEntity
+                .created(location)
+                .body(created);
+    }
 }

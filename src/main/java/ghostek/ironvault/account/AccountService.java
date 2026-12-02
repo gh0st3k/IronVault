@@ -1,10 +1,43 @@
 package ghostek.ironvault.account;
 
+import ghostek.ironvault.account.dto.AccountRequest;
+import ghostek.ironvault.account.dto.AccountResponse;
+import ghostek.ironvault.common.exception.BusinessRuleException;
+import ghostek.ironvault.customer.Customer;
+import ghostek.ironvault.customer.CustomerService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
 
 @Service
+@RequiredArgsConstructor
 public class AccountService {
 
-    
+    private final AccountRepository accountRepository;
+    // Customers belong to another module: we ask its service, never its repository
+    private final CustomerService customerService;
 
+    // The customer lookup and the insert run in one transaction. The sequence is the exception: PostgreSQL
+    // never gives a number back, so a failed insert only leaves a gap in the account numbers
+    @Transactional
+    public AccountResponse open(Long customerId, AccountRequest request) {
+        Customer customer = customerService.getById(customerId);
+        // A closed customer keeps its row, so getById still finds it: the request is understood but breaks a rule
+        if (customer.isClosed()) {
+            throw new BusinessRuleException("Customer " + customerId + " is closed and cannot open accounts");
+        }
+
+        Account account = new Account();
+        account.setIban(Iban.generate(accountRepository.nextAccountNumber()));
+        account.setCustomer(customer);
+        account.setType(request.type());
+        account.setCurrency(request.currency());
+        account.setBalance(BigDecimal.ZERO);
+        account.setStatus(AccountStatus.ACTIVE);
+        // createdAt is set by @CreationTimestamp, version by Hibernate
+
+        return AccountResponse.from(accountRepository.save(account));
+    }
 }

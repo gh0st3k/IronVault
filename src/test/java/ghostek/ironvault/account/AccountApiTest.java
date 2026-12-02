@@ -1,0 +1,167 @@
+package ghostek.ironvault.account;
+
+import com.jayway.jsonpath.JsonPath;
+import ghostek.ironvault.TestcontainersConfiguration;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+
+import java.util.Locale;
+import java.util.UUID;
+
+import static ghostek.ironvault.common.security.TestTokens.asCustomer;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// Whole flow against a real PostgreSQL in Docker: customers are registered through the API,
+// so the accounts table, its foreign key and its sequence are tested too.
+// Every endpoint needs a token: requests go as the customer in the URL
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class AccountApiTest {
+
+    private static final long UNKNOWN_CUSTOMER = Long.MAX_VALUE;
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private AccountRepository accountRepository;
+
+    // The customer tests delete every customer before each test; an account left here would block
+    // that delete through the foreign key
+    @AfterEach
+    void deleteAccounts() {
+        accountRepository.deleteAll();
+    }
+
+    @Test
+    void open_validRequest_returns201WithLocationAndNewAccount() throws Exception {
+        long customerId = registerCustomer();
+
+        MvcResult result = open(customerId, "CHECKING", "EUR")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value("CHECKING"))
+                .andExpect(jsonPath("$.currency").value("EUR"))
+                .andExpect(jsonPath("$.balance").value(0))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.id").doesNotExist())
+                .andExpect(jsonPath("$.version").doesNotExist())
+                .andExpect(jsonPath("$.customer").doesNotExist())
+                .andReturn();
+
+        String iban = ibanOf(result);
+        assertThat(Iban.isValid(iban)).isTrue();
+        assertThat(result.getResponse().getHeader("Location")).endsWith("/api/accounts/" + iban);
+    }
+
+    @Test
+    void open_twoAccounts_getDifferentIbans() throws Exception {
+        long customerId = registerCustomer();
+
+        String first = ibanOf(open(customerId, "CHECKING", "EUR").andExpect(status().isCreated()).andReturn());
+        String second = ibanOf(open(customerId, "SAVINGS", "USD").andExpect(status().isCreated()).andReturn());
+
+        assertThat(first).isNotEqualTo(second);
+    }
+
+    @Test
+    void open_unknownCustomer_returns404AndSavesNothing() throws Exception {
+        open(UNKNOWN_CUSTOMER, "CHECKING", "EUR")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+
+        assertThat(accountRepository.count()).isZero();
+    }
+
+    @Test
+    void open_closedCustomer_returns409AndSavesNothing() throws Exception {
+        long customerId = registerCustomer();
+        mockMvc.perform(delete("/api/customers/{id}", customerId).with(asCustomer(customerId)))
+                .andExpect(status().isNoContent());
+
+        open(customerId, "CHECKING", "EUR")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.title").value("Business rule violated"));
+
+        assertThat(accountRepository.count()).isZero();
+    }
+
+    @Test
+    void open_missingType_returns400WithFieldError() throws Exception {
+        long customerId = registerCustomer();
+
+        mockMvc.perform(post("/api/customers/{customerId}/accounts", customerId)
+                        .with(asCustomer(customerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currency\": \"EUR\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.type").value("Account type is required"));
+
+        assertThat(accountRepository.count()).isZero();
+    }
+
+    @Test
+    void open_unknownCurrency_returns400() throws Exception {
+        long customerId = registerCustomer();
+
+        open(customerId, "CHECKING", "JPY")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        assertThat(accountRepository.count()).isZero();
+    }
+
+    private ResultActions open(long customerId, String type, String currency) throws Exception {
+        String body = """
+                {"type": "%s", "currency": "%s"}
+                """.formatted(type, currency);
+        return mockMvc.perform(post("/api/customers/{customerId}/accounts", customerId)
+                .with(asCustomer(customerId))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    private static String ibanOf(MvcResult result) throws Exception {
+        return JsonPath.read(result.getResponse().getContentAsString(), "$.iban");
+    }
+
+    // A passport number and email that no other test uses, so customers never collide
+    private long registerCustomer() throws Exception {
+        String unique = UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
+        String body = """
+                {
+                  "documentType": "PASSPORT",
+                  "documentCountry": "PT",
+                  "documentNumber": "%s",
+                  "password": "CorrectHorse42!",
+                  "confirmPassword": "CorrectHorse42!",
+                  "firstName": "Ana",
+                  "firstSurname": "Silva",
+                  "email": "%s@example.com",
+                  "phone": "+351 910 000 000",
+                  "address": "Rua Augusta 10, Lisboa",
+                  "birthDate": "1990-05-17"
+                }
+                """.formatted(unique, unique.toLowerCase(Locale.ROOT));
+        MvcResult result = mockMvc.perform(post("/api/customers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
+    }
+}
