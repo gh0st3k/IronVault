@@ -11,9 +11,15 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -119,6 +125,31 @@ class CustomerServiceTest {
 
         ResourceNotFoundException e = assertThrows(ResourceNotFoundException.class, () -> customerService.getById(7L));
         assertEquals("Customer 7 not found", e.getMessage());
+    }
+
+    // The client chooses the page and its size, never the order
+    @Test
+    void listCustomers_sortAskedByTheClient_queriesThatPageOrderedById() {
+        when(customerRepository.findAll(any(Pageable.class))).thenReturn(Page.empty());
+
+        customerService.listCustomers(PageRequest.of(2, 10, Sort.by("passwordHash")));
+
+        verify(customerRepository).findAll(PageRequest.of(2, 10, Sort.by("id")));
+    }
+
+    @Test
+    void listCustomers_mapsEachCustomerToItsPublicFields() {
+        Customer ana = new Customer();
+        ana.setId(1L);
+        ana.setFirstName("Ana");
+        ana.setPasswordHash("$argon2id$fake");
+        when(customerRepository.findAll(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(ana), PageRequest.of(0, 20, Sort.by("id")), 1));
+
+        Page<CustomerResponse> page = customerService.listCustomers(PageRequest.of(0, 20));
+
+        assertEquals(List.of(new CustomerResponse(1L, "Ana")), page.getContent());
+        assertEquals(1, page.getTotalElements());
     }
 
     private static CustomerRequest validRequest() {

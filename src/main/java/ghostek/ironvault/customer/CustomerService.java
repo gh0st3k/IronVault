@@ -6,6 +6,10 @@ import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -72,6 +76,14 @@ public class CustomerService {
     public Customer getById(Long id) {
         return customerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer " + id + " not found"));
+    }
+
+    // The client picks the page and its size. The order is always by id: a sort chosen by the client
+    // could order customers by any column, the password hash included
+    @Transactional(readOnly = true)
+    public Page<CustomerResponse> listCustomers(Pageable pageable) {
+        Pageable byId = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id"));
+        return customerRepository.findAll(byId).map(CustomerResponse::from);
     }
 
     private static String trimToNull(String value) {
