@@ -47,7 +47,11 @@ session logs live in `../curso-notas/` too.
 | New endpoint or API change | the course page for the topic (table below), then `api-design` |
 | Entities, relations, queries, migrations, locking | `jpa-patterns` |
 | Writing or fixing tests | `testing-patterns` |
-| A bug or failing test | `systematic-debugging` if installed, otherwise: reproduce, read the full error, one hypothesis at a time |
+| Any new behaviour or bug fix, backend or frontend | `test-driven-development` |
+| A bug, failing test or red build | `systematic-debugging` |
+| Anything in `frontend/` | `ironvault-frontend` with `angular-developer` |
+| Creating the Angular app (lead, once) | `angular-new-app`, then `ironvault-frontend` |
+| Designing or restyling a page or the theme | `frontend-design`, inside the lines of `ironvault-frontend` |
 
 ## Never guess an API
 

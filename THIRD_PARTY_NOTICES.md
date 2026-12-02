@@ -1,7 +1,8 @@
 # Third-party notices
 
-Some of the agent skills in `.claude/skills/` are adapted from open-source projects. They were trimmed and
-changed for IronVault; each file names its source on its first lines.
+Some of the agent skills in `.claude/skills/` come from open-source projects. The adapted ones were trimmed
+and changed for IronVault and name their source on their first lines; the ones marked "unchanged" are copied
+as published, with their own license field or file.
 
 | Skill | Source | License |
 |---|---|---|
@@ -10,6 +11,11 @@ changed for IronVault; each file names its source on its first lines.
 | `testing-patterns` | https://github.com/piomin/claude-ai-spring-boot | Apache License 2.0 |
 | `receiving-code-review` | https://github.com/obra/superpowers, Copyright (c) 2025 Jesse Vincent | MIT |
 | `verification-before-completion` | https://github.com/obra/superpowers, Copyright (c) 2025 Jesse Vincent | MIT |
+| `test-driven-development` | https://github.com/obra/superpowers, Copyright (c) 2025 Jesse Vincent | MIT |
+| `systematic-debugging` | https://github.com/obra/superpowers, Copyright (c) 2025 Jesse Vincent | MIT |
+| `angular-developer` | https://github.com/angular/skills (commit d934700), Copyright 2026 Google LLC, unchanged | MIT |
+| `angular-new-app` | https://github.com/angular/skills (commit d934700), Angular Team @ Google, unchanged | MIT |
+| `frontend-design` | https://github.com/anthropics/skills (commit 41bbe19), unchanged, license text in its folder | Apache License 2.0 |
 
 ## MIT License
 
@@ -32,7 +38,8 @@ DEALINGS IN THE SOFTWARE.
 
 ## Apache License 2.0
 
-`jpa-patterns` and `testing-patterns` are licensed under the Apache License, Version 2.0. You may obtain a
+`jpa-patterns`, `testing-patterns` and `frontend-design` are licensed under the Apache License, Version 2.0
+(the full text is in `.claude/skills/frontend-design/LICENSE.txt`). You may obtain a
 copy of the License at https://www.apache.org/licenses/LICENSE-2.0. Distributed on an "AS IS" basis, without
-warranties or conditions of any kind. Changes made for IronVault: content trimmed, and `testing-patterns` uses
-Gradle instead of Maven.
+warranties or conditions of any kind. Changes made for IronVault to `jpa-patterns` and `testing-patterns`:
+content trimmed, and `testing-patterns` uses Gradle instead of Maven. `frontend-design` is unchanged.
