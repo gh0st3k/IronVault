@@ -28,6 +28,12 @@ The key that signs the access tokens comes from the `JWT_SECRET` environment var
 `bootRun` and the tests set a development key themselves; anything else, an IDE run configuration or the
 packaged jar, needs `JWT_SECRET` set or the application refuses to start.
 
+The administrator is not a customer: its login comes from `ADMIN_EMAIL` and `ADMIN_PASSWORD`, set the same way
+(`bootRun` and the tests use `admin@ironvault.example` / `development-only-admin-password` unless the
+variables are already set). A blank email or a password under 12 characters stops the application at startup.
+Nobody can register or change their email to the admin's; pick one no customer already has, because the admin
+is checked first and that customer could no longer log in.
+
 - Example requests: `src/request.http` (IntelliJ HTTP client)
 - API docs: http://localhost:8080/swagger-ui.html
 - Health: http://localhost:8080/actuator/health
@@ -49,7 +55,7 @@ Docker must be running: the integration tests start their own PostgreSQL 18 with
 | `GET` | `/api/customers/{id}` | The customer themselves or an admin. `200` (with `closedAt`, null while active), or `404` |
 | `PATCH` | `/api/customers/{id}` | The customer themselves or an admin. JSON Patch (`application/json-patch+json`) on `/email`, `/phone`, `/address`: `204`, `400` malformed patch, `404`, `409` failed `test`, email of another customer or closed customer, `415` other media type, `422` other path or invalid result |
 | `DELETE` | `/api/customers/{id}` | The customer themselves or an admin. `204`, also when already closed (the first closing date is kept); the customer stays as a record with `closedAt`, and its document and email stay taken, so registering them again is `409`; `404` |
-| `POST` | `/api/auth/login` | `{email, password}` → `200` with `{accessToken, tokenType: "Bearer", expiresIn: 900}` (JWT: `sub` = customer id, `roles`); `401` wrong email or password or closed customer (one message for all); `400` blank field |
+| `POST` | `/api/auth/login` | `{email, password}` → `200` with `{accessToken, tokenType: "Bearer", expiresIn: 900}` (JWT: `sub` = customer id, or `admin` for the administrator, and `roles`); `401` wrong email or password or closed customer (one message for all); `400` blank field |
 
 Errors follow RFC 9457 (`application/problem+json`). Validation errors list each wrong field in `errors`.
 

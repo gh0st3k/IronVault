@@ -4,6 +4,7 @@ import ghostek.ironvault.TestcontainersConfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -13,6 +14,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.LocalDate;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -33,6 +35,9 @@ class CustomerRegistrationTest {
 
     @Autowired
     private CustomerRepository customerRepository;
+
+    @Value("${app.admin.email}")
+    private String adminEmail;
 
     @BeforeEach
     void cleanDatabase() {
@@ -66,6 +71,16 @@ class CustomerRegistrationTest {
                 .andExpect(jsonPath("$.title").value("Already registered"));
 
         assertThat(customerRepository.count()).isEqualTo(1);
+    }
+
+    // The admin is not a customer, but its email still means one person: nobody can register with it
+    @Test
+    void register_adminEmail_returns409() throws Exception {
+        register("12345678Z", adminEmail.toUpperCase(Locale.ROOT), PASSWORD)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("A customer with this email already exists"));
+
+        assertThat(customerRepository.count()).isZero();
     }
 
     @Test

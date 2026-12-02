@@ -6,6 +6,7 @@ import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.common.exception.InvalidPatchException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.common.patch.JsonPatchOperation;
+import ghostek.ironvault.common.security.AdminAccount;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,12 +47,15 @@ class CustomerServicePatchTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private AdminAccount adminAccount;
+
     private CustomerService customerService;
     private Customer ana;
 
     @BeforeEach
     void setUp() {
-        customerService = new CustomerService(customerRepository, passwordEncoder, VALIDATOR, JSON);
+        customerService = new CustomerService(customerRepository, passwordEncoder, VALIDATOR, JSON, adminAccount);
         ana = new Customer();
         ana.setId(1L);
         ana.setEmail("ana@example.com");
@@ -137,6 +141,18 @@ class CustomerServicePatchTest {
 
         assertThrows(DuplicateResourceException.class, () -> customerService.patchContact(1L, operations("""
                 [{"op": "replace", "path": "/email", "value": "Bea@example.com"}]
+                """)));
+        assertEquals("ana@example.com", ana.getEmail());
+    }
+
+    // The admin's email cannot become a customer's either, with the same answer as a taken one
+    @Test
+    void patchContact_adminEmail_throwsConflict() {
+        when(customerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(ana));
+        when(adminAccount.hasEmail("admin@ironvault.example")).thenReturn(true);
+
+        assertThrows(DuplicateResourceException.class, () -> customerService.patchContact(1L, operations("""
+                [{"op": "replace", "path": "/email", "value": "admin@ironvault.example"}]
                 """)));
         assertEquals("ana@example.com", ana.getEmail());
     }
