@@ -45,10 +45,12 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health/**", "/error").permitAll()
                         .anyRequest().authenticated())
                 // Spring's resource server checks the Bearer token of each request with our JwtDecoder bean. Its entry
-                // point answers both a bad token and no token at all
+                // point answers both a bad token and no token at all (401), its access denied handler a valid token
+                // that may not do something (403)
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
-                        .authenticationEntryPoint(problemHandler));
+                        .authenticationEntryPoint(problemHandler)
+                        .accessDeniedHandler(problemHandler));
         return http.build();
     }
 
