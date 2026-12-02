@@ -103,3 +103,6 @@ PATCH http://localhost:8080/api/customers/1
 Content-Type: application/json-patch+json
 
 [{"op": "replace", "path": "/firstName", "value": "Eva"}]
+
+### Close customer 1: 204, and again 204 (DELETE is idempotent). GET then shows closedAt
+DELETE http://localhost:8080/api/customers/1
