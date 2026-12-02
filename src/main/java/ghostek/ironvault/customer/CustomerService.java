@@ -7,6 +7,7 @@ import ghostek.ironvault.common.exception.InvalidPatchException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.common.patch.JsonPatch;
 import ghostek.ironvault.common.patch.JsonPatchOperation;
+import ghostek.ironvault.common.security.AdminAccount;
 import ghostek.ironvault.customer.dto.ContactDetails;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
@@ -45,6 +46,7 @@ public class CustomerService {
     private final PasswordEncoder passwordEncoder;
     private final Validator validator;
     private final JsonMapper jsonMapper;
+    private final AdminAccount adminAccount;
 
     // Both checks and the insert run in one database transaction: all or nothing
     @Transactional
@@ -69,7 +71,8 @@ public class CustomerService {
         if (customerRepository.existsByDocumentTypeAndDocumentCountryAndDocumentNumber(
                 request.documentType(), documentCountry, documentNumber))
             throw new DuplicateResourceException("A customer with this document already exists");
-        if (customerRepository.existsByEmail(email))
+        // The admin's email is taken too. Same message as for a customer's: the answer does not tell whose it is
+        if (adminAccount.hasEmail(email) || customerRepository.existsByEmail(email))
             throw new DuplicateResourceException("A customer with this email already exists");
 
         // Build, hash (slow, so last), save

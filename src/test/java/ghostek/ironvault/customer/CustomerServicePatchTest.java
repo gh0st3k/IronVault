@@ -6,6 +6,7 @@ import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.common.exception.InvalidPatchException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.common.patch.JsonPatchOperation;
+import ghostek.ironvault.common.security.AdminAccount;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,12 +47,15 @@ class CustomerServicePatchTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private AdminAccount adminAccount;
+
     private CustomerService customerService;
     private Customer ana;
 
     @BeforeEach
     void setUp() {
-        customerService = new CustomerService(customerRepository, passwordEncoder, VALIDATOR, JSON);
+        customerService = new CustomerService(customerRepository, passwordEncoder, VALIDATOR, JSON, adminAccount);
         ana = new Customer();
         ana.setId(1L);
         ana.setEmail("ana@example.com");
