@@ -80,6 +80,14 @@ class IbanTest {
     }
 
     @Test
+    void givenTabsAndNewlines_whenNormalized_thenTheyAreRemoved() {
+        String normalized = Iban.normalize("es91\t2100\n0418 4502 0005 1332");
+
+        assertEquals("ES9121000418450200051332", normalized);
+        assertTrue(Iban.isValid(normalized));
+    }
+
+    @Test
     void givenNull_whenNormalized_thenStaysNull() {
         assertNull(Iban.normalize(null));
     }

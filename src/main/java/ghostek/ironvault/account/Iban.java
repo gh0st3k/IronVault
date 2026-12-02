@@ -41,12 +41,13 @@ public final class Iban {
         return COUNTRY + (check < 10 ? "0" : "") + check + bban;
     }
 
-    /* Removes spaces and uppercases: "es80 9999 ..." -> "ES809999...". */
+    /* Removes any whitespace (spaces, tabs, newlines) and uppercases: "es80 9999 ..." -> "ES809999...". */
     public static String normalize(String iban) {
         if (iban == null) {
             return null;
         }
-        return iban.replace(" ", "").toUpperCase(Locale.ROOT);
+        // A pasted IBAN can bring tabs or newlines; \s matches them all, like in DocumentValidator.normalize
+        return iban.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
     }
 
     /* True only for Spanish IBANs whose check digits (02 to 98) and control digits are both right. */
