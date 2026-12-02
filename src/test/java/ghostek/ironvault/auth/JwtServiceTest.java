@@ -1,0 +1,48 @@
+package ghostek.ironvault.auth;
+
+import ghostek.ironvault.common.security.SecurityConfig;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
+
+import java.time.Duration;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+// The real encoder and decoder beans of SecurityConfig, built without Spring
+class JwtServiceTest {
+
+    private static final String SECRET = "a-test-secret-that-is-long-enough-for-hs256";
+
+    private final SecurityConfig securityConfig = new SecurityConfig();
+    private final JwtService jwtService = new JwtService(securityConfig.jwtEncoder(SECRET));
+    private final JwtDecoder jwtDecoder = securityConfig.jwtDecoder(SECRET);
+
+    @Test
+    void generateToken_carriesTheCustomerIdRolesAndAShortLife() {
+        Jwt jwt = jwtDecoder.decode(jwtService.generateToken("7", List.of("CUSTOMER")));
+
+        assertEquals("7", jwt.getSubject());
+        assertEquals(List.of("CUSTOMER"), jwt.getClaimAsStringList("roles"));
+        assertEquals("ironvault", jwt.getClaimAsString("iss"));
+        assertEquals(Duration.ofMinutes(15), Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt()));
+    }
+
+    // A token signed with any other key is refused: the signature is what makes the claims trustworthy
+    @Test
+    void decode_tokenSignedWithAnotherKey_isRefused() {
+        JwtService otherIssuer = new JwtService(securityConfig.jwtEncoder("another-secret-that-is-also-long-enough-x"));
+        String forged = otherIssuer.generateToken("7", List.of("ADMIN"));
+
+        assertThrows(JwtException.class, () -> jwtDecoder.decode(forged));
+    }
+
+    // HS256 needs a key of at least 256 bits: a shorter secret stops the application at start-up
+    @Test
+    void jwtEncoder_secretShorterThan32Bytes_failsAtStartUp() {
+        assertThrows(IllegalStateException.class, () -> securityConfig.jwtEncoder("too-short"));
+    }
+}
