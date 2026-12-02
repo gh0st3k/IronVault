@@ -24,6 +24,10 @@ You need JDK 25 and Docker running.
 Spring Boot starts the PostgreSQL container from `compose.yaml` by itself, applies the migrations and serves
 the API on http://localhost:8080. Stopping the app stops the container too.
 
+The key that signs the access tokens comes from the `JWT_SECRET` environment variable (at least 32 bytes).
+`bootRun` and the tests set a development key themselves; anything else, an IDE run configuration or the
+packaged jar, needs `JWT_SECRET` set or the application refuses to start.
+
 - Example requests: `src/request.http` (IntelliJ HTTP client)
 - API docs: http://localhost:8080/swagger-ui.html
 - Health: http://localhost:8080/actuator/health
