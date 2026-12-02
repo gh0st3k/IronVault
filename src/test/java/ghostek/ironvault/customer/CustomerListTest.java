@@ -68,6 +68,14 @@ class CustomerListTest {
                 .andExpect(jsonPath("$.page.totalElements").value(0));
     }
 
+    // A bigger size is lowered to the maximum instead of loading the whole table in one answer
+    @Test
+    void list_sizeAboveTheMaximum_isLoweredTo100() throws Exception {
+        mockMvc.perform(get("/api/customers").param("size", "1000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.size").value(100));
+    }
+
     @Test
     void list_sortAskedByTheClient_isIgnored() throws Exception {
         saveAnaBeaAndCarla();
