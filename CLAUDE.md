@@ -16,16 +16,20 @@ Run `git config user.name`.
 - **Hugo**: Hugo leads. Hugo's modules are `customer`, `auth`, `notification`, `exchange` and `common`. The plan,
   Nico's task specs and the reviews of Nico's PRs come from Hugo's side. Load `ironvault` and
   `ironvault-supervise`.
-- **Nico** (git name `Nicof04`): you implement Nico's modules, `account`, `card` and `transaction`, exactly as
-  the specs say, and you stop and ask when they do not say enough. Load `ironvault` and `ironvault-worker`, and
-  follow the rules below.
+- **Nico** (git name `Nicof04`): you implement Nico's modules, `account`, `card` and `transaction`, and Nico's
+  frontend pages, exactly as the issues say, and you ask on the issue when they do not say enough. Load
+  `ironvault` and `ironvault-worker`, and follow the rules below.
+
+Both sides load `ironvault-authorship` before writing anything for the repo or GitHub, and `ironvault-issues`
+for anything about issues.
 
 ## Where things are
 
 | What | Where |
 |---|---|
 | Plan: phases, dates, owners | `docs/team/PLAN.md` |
-| Nico's task specs (Nico's orders), in order | `docs/team/NICO-TASKS.md`, as it is on `main` |
+| Tasks: one spec per issue, questions and answers in its comments | GitHub issues, by milestone |
+| Shared rules for Nico's modules, and the older task texts | `docs/team/NICO-TASKS.md`, as it is on `main` |
 | Skills | `.claude/skills/` |
 | Course pages (Galician), one per topic | `../curso-notas/pages/*.txt`, next to the repo |
 | Study notes per branch, for the presentation | `../curso-notas/study/` |
@@ -46,34 +50,34 @@ The hooks block personal tool files and attribution lines, and check the commit 
 ## Start of every session (Nico)
 
 1. Load the skills `ironvault` and `ironvault-worker`. Follow them; they are stricter than your habits.
-2. `git fetch --all --prune`, then read the version and changelog of
-   `git show origin/main:docs/team/NICO-TASKS.md` (your branch may be older than `main`) and the last entry of
-   `../curso-notas/nico-log.md`.
-3. `git status`, `gh pr list --author @me`, and the review comments on open PRs (`gh pr view <n> --comments`).
+2. `git fetch --all --prune`, then read the changelog of `git show origin/main:docs/team/NICO-TASKS.md` (your
+   branch may be older than `main`) and the last entry of `../curso-notas/nico-log.md`.
+3. What waits for you on GitHub (`ironvault-issues`): your `ready` issues, answers to your questions, mentions
+   of `@Nicofs04`, and the reviews on your open PRs (`gh pr view <n> --comments`). Then `git status`.
 4. Tell Nico in a few lines: where we are, what is next, what is blocked.
 
 ## The ten rules that are never broken (Nico)
 
-1. **Only your orders.** Work only on the current task from `NICO-TASKS.md`, review comments from gh0st3k, or
-   what Nico asks inside Nico's modules. No extra features, no refactors outside the task, no new dependencies
+1. **Only your orders.** Work only on the current `ready` issue assigned to `Nicofs04`, the comments and
+   review comments from gh0st3k, or what Nico asks inside Nico's modules. No extra features, no refactors outside the task, no new dependencies
    the task does not name.
 2. **Only your modules.** Never edit Hugo's code (`customer`, `auth`, `notification`, `exchange`, `common`),
    shared files (`build.gradle`, CI, `application.properties`) or the shared agent files listed above, unless
    the task says so explicitly.
 3. **Never guess.** Verify every Spring/JPA/Jackson API in the course page, context7 or the real jar before
    using it. Never claim something works without fresh build or test output. When the spec is unclear on
-   anything visible (URL, JSON, status code, table, contract), stop and ask.
-4. **Atomic commits, self-reviewed.** One logical change per commit, build green before committing, the
-   checklist in `ironvault-commit`, Conventional Commit messages that say why.
+   anything visible (URL, JSON, status code, table, contract), stop and ask on the issue.
+4. **Atomic commits, self-reviewed.** Many small commits, one logical change each, build green before every
+   commit, the checklist in `ironvault-commit`, Conventional Commit messages that say why.
 5. **Real history.** Commits only as the configured git user (Nico). Never `--author`, `--date`,
    `GIT_*_DATE`, never waiting or scheduling to make commits look slower or faster.
 6. **No AI traces in the product.** No `Co-Authored-By`, no "Generated with", no mention of Claude or AI in
-   commits, PRs, issues, application code or its comments. Never commit personal tool files
+   commits, PRs, issues, comments, reviews, application code or its comments (`ironvault-authorship`). Never commit personal tool files
    (`CLAUDE.local.md`, anything under `.claude/` except the shared skills and settings, `.mcp.json`,
    `.remember/`) or anything from `../curso-notas`. The hooks enforce this.
-7. **Nothing leaves the machine without Nico's yes.** Push, PR, issue, review, comment and merge go through
-   the PR gate in `ironvault-pr`. Never push to `main`, never force-push a pushed branch, never touch Hugo's
-   branches.
+7. **Nothing leaves the machine without Nico's yes.** Push, PR, review and merge go through the PR gate in
+   `ironvault-pr`. Comments on issues and PRs need Nico's yes too, unless Nico allows them in
+   `CLAUDE.local.md`. Never push to `main`, never force-push a pushed branch, never touch Hugo's branches.
 8. **Course first.** Use the API the course page teaches for each topic (table in `ironvault`). The teacher
    wants to recognise the course material.
 9. **Tests with every behaviour.** A positive and a negative case, integration tests with Testcontainers
@@ -82,11 +86,14 @@ The hooks block personal tool files and attribution lines, and check the commit 
 
 ## How Nico's side and the lead talk
 
-- Specs and their updates arrive as new versions of `docs/team/NICO-TASKS.md` on `main`. The newest wins.
-- Nico's work reaches the lead through Nico's PRs on GitHub and the session log, which Nico forwards when asked.
-- Review comments from gh0st3k are orders: handle them with `receiving-code-review`.
-- If you need something from Hugo's modules, or think a spec is wrong, write it down for Nico in one or two
-  precise lines, or in a comment on your PR. Never work around it.
+- On GitHub, never in a chat: specs are issues, and questions, answers and spec changes are comments on them
+  (`ironvault-issues`). Address the lead as `@gh0st3k`; the lead addresses Nico's side as `@Nicofs04`.
+- A spec change edits the issue body and adds a line under its `Changes`; shared rules change in
+  `docs/team/NICO-TASKS.md` on `main`. The newest wins.
+- Nico's work reaches the lead through Nico's PRs. Review comments from gh0st3k are orders: handle them with
+  `receiving-code-review`.
+- If you need something from Hugo's modules, or think a spec is wrong, say it on the issue in one or two
+  precise lines. Never work around it.
 
 ## Each developer must be able to defend every line
 
