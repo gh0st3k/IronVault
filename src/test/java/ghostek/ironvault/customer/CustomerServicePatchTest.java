@@ -1,5 +1,6 @@
 package ghostek.ironvault.customer;
 
+import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.DuplicateResourceException;
 import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.common.exception.InvalidPatchException;
@@ -19,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -150,6 +152,21 @@ class CustomerServicePatchTest {
 
         verify(customerRepository, never()).existsByEmail(anyString());
         assertEquals("ana@example.com", ana.getEmail());
+    }
+
+    // A closed customer is kept as a record, not as someone whose data still changes
+    @Test
+    void patchContact_closedCustomer_throwsConflict() {
+        ana.setClosedAt(OffsetDateTime.parse("2026-11-30T10:00:00+01:00"));
+        when(customerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(ana));
+
+        BusinessRuleException e = assertThrows(BusinessRuleException.class,
+                () -> customerService.patchContact(1L, operations("""
+                        [{"op": "replace", "path": "/phone", "value": "611111111"}]
+                        """)));
+
+        assertEquals("Customer 1 is closed", e.getMessage());
+        assertEquals("600000000", ana.getPhone());
     }
 
     @Test

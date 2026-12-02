@@ -1,5 +1,6 @@
 package ghostek.ironvault.customer;
 
+import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.DuplicateResourceException;
 import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.common.exception.InvalidPatchException;
@@ -109,6 +110,9 @@ public class CustomerService {
     @Transactional
     public void patchContact(Long id, List<JsonPatchOperation> operations) {
         Customer customer = findForUpdate(id);
+        if (customer.isClosed()) {
+            throw new BusinessRuleException("Customer " + id + " is closed");
+        }
         refuseOtherPaths(operations);
         JsonNode current = jsonMapper.valueToTree(ContactDetails.from(customer));
         ContactDetails patched = normalize(readContact(JsonPatch.apply(operations, current)));
