@@ -151,7 +151,7 @@ class CustomerServiceTest {
 
         Page<CustomerResponse> page = customerService.listCustomers(PageRequest.of(0, 20));
 
-        assertEquals(List.of(new CustomerResponse(1L, "Ana")), page.getContent());
+        assertEquals(List.of(new CustomerResponse(1L, "Ana", null)), page.getContent());
         assertEquals(1, page.getTotalElements());
     }
 
