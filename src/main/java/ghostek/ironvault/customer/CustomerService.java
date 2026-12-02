@@ -16,6 +16,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -105,8 +106,10 @@ public class CustomerService {
     }
 
     // The client picks the page and its size. The order is always by id: a sort chosen by the client
-    // could order customers by any column, the password hash included
+    // could order customers by any column, the password hash included.
+    // @PreAuthorize: only an admin sees every customer; anyone else gets 403 before the method runs
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
     public Page<CustomerResponse> listCustomers(Pageable pageable) {
         Pageable byId = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id"));
         return customerRepository.findAll(byId).map(CustomerResponse::from);
