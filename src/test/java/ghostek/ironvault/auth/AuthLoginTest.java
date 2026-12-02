@@ -100,6 +100,14 @@ class AuthLoginTest {
                 .andExpect(jsonPath("$.detail").value("Invalid email or password"));
     }
 
+    // The same limit as at registration: a huge text never reaches the database query
+    @Test
+    void login_emailLongerThanAnyRegisteredOne_returns400() throws Exception {
+        login("a".repeat(321), PASSWORD)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.email").value("Email must be at most 320 characters"));
+    }
+
     @Test
     void login_blankPassword_returns400BeforeAnyCheck() throws Exception {
         login("ana@example.com", "")
