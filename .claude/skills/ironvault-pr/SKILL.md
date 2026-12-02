@@ -10,22 +10,22 @@ teammate. Hugo is `gh0st3k`, Nico is `Nicofs04`. One task = one issue = one bran
 closes it.
 
 Everything visible on GitHub (issue, push, PR, review, comment, merge) is an outward action: show it to the
-developer and do it only after an explicit yes.
+developer and do it only after an explicit yes, unless a standing permission below or in the developer's
+`CLAUDE.local.md` covers it. Everything written there follows `ironvault-authorship`.
 
 ## Start a task
 
+The lead creates the issues for both sides, with the spec in the body (`ironvault-issues`). Take the next
+`ready` one assigned to you:
+
 ```
-gh issue list --assignee @me                       # is there one already?
+gh issue list --assignee @me --label ready --state open
 git switch main && git pull --ff-only
-git switch -c <type>/<module>-<short-thing>        # feat/account-iban, fix/customer-validation
+git switch -c <branch from the issue>              # feat/account-iban, fix/customer-validation
 ```
 
-Issues: Nico's are written in `docs/team/NICO-TASKS.md` with their exact title and body. At the start
-of a phase, show the developer the list of issues you will create and create them all after one yes:
-
-```
-gh issue create --title "<title from the task>" --body "<body from the task>" --assignee @me
-```
+Work that has no issue yet gets one before the first commit: the lead creates it; Nico's side asks for it in a
+comment on the closest issue.
 
 Branch types match commit types: `feat`, `fix`, `test`, `refactor`, `docs`, `chore`, `ci`.
 
