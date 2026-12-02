@@ -53,6 +53,12 @@ Docker must be running: the integration tests start their own PostgreSQL 18 with
 
 Errors follow RFC 9457 (`application/problem+json`). Validation errors list each wrong field in `errors`.
 
+Every endpoint needs the access token from `POST /api/auth/login` in an `Authorization: Bearer <accessToken>`
+header, except registering (`POST /api/customers`), logging in, the API docs and `/actuator/health`. Without a
+valid token (missing, expired, tampered with or issued by someone else) the answer is a `401` problem with a
+`WWW-Authenticate: Bearer` header. In Swagger UI (http://localhost:8080/swagger-ui.html), paste the token
+with the Authorize button.
+
 ## Project layout
 
 Packages are split by feature, each with its own controller, service, repository and DTOs:
