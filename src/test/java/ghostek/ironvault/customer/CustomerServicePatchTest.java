@@ -1,6 +1,7 @@
 package ghostek.ironvault.customer;
 
 import ghostek.ironvault.common.exception.DuplicateResourceException;
+import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.common.exception.InvalidPatchException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.common.patch.JsonPatchOperation;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -91,6 +93,18 @@ class CustomerServicePatchTest {
         assertEquals(Map.of(path, "Only /email, /phone and /address can be patched"),
                 e.getBody().getProperties().get("errors"));
         assertEquals("600000000", ana.getPhone());
+    }
+
+    // An empty path or one without the leading / is not a JSON Pointer: a malformed patch (400), not a
+    // well formed one that touches the wrong data (422)
+    @ParameterizedTest
+    @ValueSource(strings = {"", "email"})
+    void patchContact_malformedPath_isTheClientsMistake(String path) {
+        when(customerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(ana));
+
+        assertThrows(InvalidInputException.class, () -> customerService.patchContact(1L, operations("""
+                [{"op": "replace", "path": "%s", "value": "x"}]
+                """.formatted(path))));
     }
 
     // The result follows the same rules as a registration; if it breaks one, nothing changes

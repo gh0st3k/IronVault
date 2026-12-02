@@ -127,11 +127,13 @@ public class CustomerService {
     }
 
     // Checked before anything is applied, so the whole patch is refused (422, RFC 5789). A missing
-    // operation or path is left to JsonPatch, which answers 400 for it
+    // operation, or a path that is not a JSON Pointer (none, empty, no leading /), is left to JsonPatch,
+    // which answers 400 for it
     private static void refuseOtherPaths(List<JsonPatchOperation> operations) {
         Map<String, String> errors = new TreeMap<>();
         for (JsonPatchOperation operation : operations) {
-            if (operation != null && operation.path() != null && !CONTACT_PATHS.contains(operation.path())) {
+            if (operation != null && operation.path() != null && operation.path().startsWith("/")
+                    && !CONTACT_PATHS.contains(operation.path())) {
                 errors.put(operation.path(), "Only /email, /phone and /address can be patched");
             }
         }
