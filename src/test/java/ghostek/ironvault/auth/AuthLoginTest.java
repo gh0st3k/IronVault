@@ -9,9 +9,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -25,6 +27,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -52,6 +55,13 @@ class AuthLoginTest {
 
     @Autowired
     private JsonMapper jsonMapper;
+
+    // The admin's login as configured (build.gradle gives the tests development values)
+    @Value("${app.admin.email}")
+    private String adminEmail;
+
+    @Value("${app.admin.password}")
+    private String adminPassword;
 
     private Customer ana;
 
@@ -87,6 +97,30 @@ class AuthLoginTest {
         login(email, password)
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Invalid email or password"));
+    }
+
+    // The admin has no customer row: the token's subject is "admin" and its role ADMIN, which the
+    // admin-only endpoints ask for
+    @Test
+    void login_configuredAdmin_returnsAnAdminTokenThatListsCustomers() throws Exception {
+        String body = login(adminEmail, adminPassword)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        String token = jsonMapper.readTree(body).get("accessToken").asString();
+        Jwt jwt = jwtDecoder.decode(token);
+        assertEquals("admin", jwt.getSubject());
+        assertEquals(List.of("ADMIN"), jwt.getClaimAsStringList("roles"));
+
+        mockMvc.perform(get("/api/customers").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void login_adminWithWrongPassword_returnsTheUsual401() throws Exception {
+        login(adminEmail, "not-the-admin-password")
+                .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.detail").value("Invalid email or password"));
     }
 

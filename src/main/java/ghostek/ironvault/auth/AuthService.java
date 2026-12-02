@@ -36,7 +36,7 @@ public class AuthService {
                 .map(authority -> authority.substring("ROLE_".length()))
                 .toList();
 
-        // auth.getName() is the customer id (see LoginUserDetailsService)
+        // auth.getName() is the customer id, or "admin" for the admin (see LoginUserDetailsService)
         String token = jwtService.generateToken(auth.getName(), roles);
         return new TokenResponse(token, "Bearer", JwtService.ACCESS_TOKEN_TTL.toSeconds());
     }
