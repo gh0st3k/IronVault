@@ -2,6 +2,7 @@ package ghostek.ironvault.account;
 
 import com.jayway.jsonpath.JsonPath;
 import ghostek.ironvault.TestcontainersConfiguration;
+import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,28 +17,36 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.util.Locale;
 import java.util.UUID;
 
+import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // Whole flow against a real PostgreSQL in Docker: customers are registered through the API,
 // so the accounts table, its foreign key and its sequence are tested too.
-// Every endpoint needs a token: requests go as the customer in the URL
+// Every endpoint needs a token: requests go as the customer who owns the data, or as an admin when there is none
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class AccountApiTest {
 
     private static final long UNKNOWN_CUSTOMER = Long.MAX_VALUE;
+    // Valid IBAN with our bank code, but the sequence is far from reaching this account number
+    private static final String UNKNOWN_IBAN = Iban.generate(9_999_999_999L);
 
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
     private AccountRepository accountRepository;
+
+    @Autowired
+    private AccountService accountService;
 
     // The customer tests delete every customer before each test; an account left here would block
     // that delete through the foreign key
@@ -123,6 +132,56 @@ class AccountApiTest {
                 .andExpect(jsonPath("$.status").value(400));
 
         assertThat(accountRepository.count()).isZero();
+    }
+
+    @Test
+    void getByIban_existingAccount_returns200() throws Exception {
+        long customerId = registerCustomer();
+        String iban = openAccount(customerId);
+
+        mockMvc.perform(get("/api/accounts/{iban}", iban).with(asCustomer(customerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.iban").value(iban))
+                .andExpect(jsonPath("$.type").value("CHECKING"))
+                .andExpect(jsonPath("$.balance").value(0))
+                .andExpect(jsonPath("$.customer").doesNotExist());
+    }
+
+    @Test
+    void getByIban_spacesAndLowercase_findsTheSameAccount() throws Exception {
+        long customerId = registerCustomer();
+        String iban = openAccount(customerId);
+        String written = iban.substring(0, 4).toLowerCase(Locale.ROOT) + " " + iban.substring(4, 8) + " "
+                + iban.substring(8);
+
+        mockMvc.perform(get("/api/accounts/{iban}", written).with(asCustomer(customerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.iban").value(iban));
+    }
+
+    @Test
+    void getByIban_unknownIban_returns404() throws Exception {
+        mockMvc.perform(get("/api/accounts/{iban}", UNKNOWN_IBAN).with(asAdmin()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.title").value("Resource not found"));
+    }
+
+    @Test
+    void getEntityByIban_existingAccount_returnsTheEntity() throws Exception {
+        String iban = openAccount(registerCustomer());
+
+        assertThat(accountService.getEntityByIban(iban).getIban()).isEqualTo(iban);
+    }
+
+    @Test
+    void getEntityByIban_unknownIban_throwsNotFound() {
+        assertThatThrownBy(() -> accountService.getEntityByIban(UNKNOWN_IBAN))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    private String openAccount(long customerId) throws Exception {
+        return ibanOf(open(customerId, "CHECKING", "EUR").andExpect(status().isCreated()).andReturn());
     }
 
     private ResultActions open(long customerId, String type, String currency) throws Exception {

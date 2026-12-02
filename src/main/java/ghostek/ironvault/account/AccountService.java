@@ -3,6 +3,7 @@ package ghostek.ironvault.account;
 import ghostek.ironvault.account.dto.AccountRequest;
 import ghostek.ironvault.account.dto.AccountResponse;
 import ghostek.ironvault.common.exception.BusinessRuleException;
+import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.customer.Customer;
 import ghostek.ironvault.customer.CustomerService;
 import lombok.RequiredArgsConstructor;
@@ -39,5 +40,20 @@ public class AccountService {
         // createdAt is set by @CreationTimestamp, version by Hibernate
 
         return AccountResponse.from(accountRepository.save(account));
+    }
+
+    // readOnly: no dirty checking, Hibernate does not keep copies of the loaded entities to compare on exit
+    @Transactional(readOnly = true)
+    public AccountResponse getByIban(String iban) {
+        return AccountResponse.from(getEntityByIban(iban));
+    }
+
+    // Returns the entity for the other services of our modules (cards, transactions), which change it inside
+    // their own transaction. No readOnly here: it would be the caller's transaction that decides
+    public Account getEntityByIban(String iban) {
+        // Clients may write the IBAN with spaces or in lowercase; it is stored in one form only
+        String normalized = Iban.normalize(iban);
+        return accountRepository.findByIban(normalized)
+                .orElseThrow(() -> new ResourceNotFoundException("Account " + normalized + " not found"));
     }
 }
