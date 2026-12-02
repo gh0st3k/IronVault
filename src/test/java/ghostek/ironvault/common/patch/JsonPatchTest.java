@@ -1,8 +1,15 @@
 package ghostek.ironvault.common.patch;
 
+import ghostek.ironvault.common.exception.InvalidInputException;
+import ghostek.ironvault.common.exception.JsonPatchFailedException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.HttpStatus;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
@@ -40,7 +47,87 @@ class JsonPatchTest {
                 """));
     }
 
+    @Test
+    void replace_existingProperty_changesOnlyThatProperty() {
+        JsonNode patched = JsonPatch.apply(read("""
+                [{"op": "replace", "path": "/email", "value": "new@example.com"}]
+                """), json("{\"email\": \"ana@example.com\", \"phone\": \"600000000\"}"));
+
+        assertEquals(json("{\"email\": \"new@example.com\", \"phone\": \"600000000\"}"), patched);
+    }
+
+    @Test
+    void replace_nestedProperty_followsThePath() {
+        JsonNode patched = JsonPatch.apply(read("""
+                [{"op": "replace", "path": "/address/city", "value": "Lugo"}]
+                """), json("{\"address\": {\"city\": \"Santiago\"}}"));
+
+        assertEquals("Lugo", patched.at("/address/city").asString());
+    }
+
+    // In a path "/" separates levels, so a "/" inside a name is written ~1 (RFC 6901)
+    @Test
+    void replace_escapedSlashInThePath_isOneProperty() {
+        JsonNode patched = JsonPatch.apply(read("""
+                [{"op": "replace", "path": "/a~1b", "value": 2}]
+                """), json("{\"a/b\": 1}"));
+
+        assertEquals(json("{\"a/b\": 2}"), patched);
+    }
+
+    @Test
+    void apply_neverChangesTheDocumentPassedIn() {
+        JsonNode original = json("{\"email\": \"ana@example.com\"}");
+
+        JsonPatch.apply(read("""
+                [{"op": "replace", "path": "/email", "value": "new@example.com"}]
+                """), original);
+
+        assertEquals(json("{\"email\": \"ana@example.com\"}"), original);
+    }
+
+    // RFC 5789: a valid operation that does not fit the current document is a conflict
+    @ParameterizedTest
+    @ValueSource(strings = {"/phone", "/address/city"})
+    void replace_pathThatDoesNotExist_failsWith409(String path) {
+        List<JsonPatchOperation> operations =
+                List.of(new JsonPatchOperation(JsonPatchOperationType.REPLACE, path, json("\"x\"")));
+
+        JsonPatchFailedException e = assertThrows(JsonPatchFailedException.class,
+                () -> JsonPatch.apply(operations, json("{\"email\": \"ana@example.com\"}")));
+        assertEquals(HttpStatus.CONFLICT, e.getStatusCode());
+    }
+
+    // A malformed operation is the client's mistake: 400
+    @ParameterizedTest
+    @CsvSource(nullValues = "null", value = {
+            "null,    /email, 'Every patch operation needs an op'",
+            "REPLACE, email,  'Invalid patch path: email'",
+            "REPLACE, '',     'Every patch operation needs a path to a property'",
+            "REPLACE, null,   'Every patch operation needs a path to a property'"
+    })
+    void apply_malformedOperation_failsWith400(JsonPatchOperationType op, String path, String message) {
+        List<JsonPatchOperation> operations = List.of(new JsonPatchOperation(op, path, json("\"x\"")));
+
+        InvalidInputException e = assertThrows(InvalidInputException.class,
+                () -> JsonPatch.apply(operations, json("{\"email\": \"ana@example.com\"}")));
+        assertEquals(message, e.getMessage());
+    }
+
+    @Test
+    void replace_withoutValue_failsWith400() {
+        List<JsonPatchOperation> operations = List.of(new JsonPatchOperation(JsonPatchOperationType.REPLACE, "/email", null));
+
+        InvalidInputException e = assertThrows(InvalidInputException.class,
+                () -> JsonPatch.apply(operations, json("{\"email\": \"ana@example.com\"}")));
+        assertEquals("The operation on /email needs a value", e.getMessage());
+    }
+
     private List<JsonPatchOperation> read(String json) {
         return mapper.readValue(json, new TypeReference<>() {});
+    }
+
+    private JsonNode json(String json) {
+        return mapper.readTree(json);
     }
 }
