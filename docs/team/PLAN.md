@@ -14,7 +14,7 @@ teacher's material).
   - **completeness**: does it look like a complete v1?
   - **correctness**: does the design follow service oriented principles?
 - The teacher also reviews the repo: everything pushed to GitHub by 16 Dec.
-- The talk must be balanced: each of us presents his own modules.
+- The talk must be balanced: each of us presents our own modules.
 
 ## Decisions
 
@@ -28,7 +28,7 @@ teacher's material).
 | Frontend | Small SPA at the end (13-15 Dec), only once the backend v1 is done. AI built is fine. |
 | main | Protected: PR + green `build` check + 1 approval, no direct pushes. Nico's PRs merge after gh0st3k approves. Hugo's PRs go through the code review and the gate on his machine and are merged by Hugo as admin once CI is green (decided 1 Dec). |
 | Working mode (1 Dec) | Each agent session self-reviews and commits locally; the developer reviews the whole branch with a study note at the PR gate before anything is pushed. Every outward action needs the developer's yes. |
-| Coordination | Hugo is the lead: Nico's specs in `NICO-TASKS.md` and the reviews of Nico's PRs come from him (`ironvault-supervise`). Nico's sessions implement them (`ironvault-worker`) and open their issues under Nicofs04. Since 2 Dec both read this folder (`docs/team/`), the skills and `CLAUDE.md` from `main`. |
+| Coordination | Hugo is the lead: the specs and the reviews of Nico's PRs come from Hugo's side (`ironvault-supervise`). Since 2 Dec every task is a GitHub issue whose body is its spec, assigned to whoever builds it; questions and answers are comments on it (`ironvault-issues`). Nico's sessions build theirs (`ironvault-worker`). Both read this folder (`docs/team/`), the skills and `CLAUDE.md` from `main`. |
 
 ## Who owns what
 
@@ -125,7 +125,7 @@ Nico
 
 ### Phase 4 — wrap up (Sun 13 - Tue 15 Dec)
 - [ ] Feature freeze Sun 14 evening
-- [ ] SPA: login, accounts, transfer, live notifications (each builds the pages for his own modules)
+- [ ] SPA: login, accounts, transfer, live notifications (each builds the pages for their own modules)
 - [ ] README: architecture diagram, how to run, decisions
 - [ ] Slides split 50/50, backup demo video
 - [ ] Tag `v1.0.0`, everything pushed by Tue 15
@@ -133,12 +133,13 @@ Nico
 ## How we work
 
 - Branches: `feat/<module>-<thing>`, `fix/...`, `test/...`, `docs/...`, `chore/...`
-- Commits: Conventional Commits (`feat:`, `fix:`, `test:`, `refactor:`, `docs:`, `chore:`, `ci:`), imperative subject under 50 chars, body says why. One logical change per commit, and every commit builds.
+- Tasks: one GitHub issue each, written from the lead's side, `ready` when its spec is complete, in a milestone per phase. Questions go in its comments, never in chat.
+- Commits: Conventional Commits (`feat:`, `fix:`, `test:`, `refactor:`, `docs:`, `chore:`, `ci:`), imperative subject under 50 chars, body says why. Many small commits, one logical change each, every commit green, about 200 lines at most.
 - PRs: `Closes #N`, under ~300 lines, green CI, reviewed by the other person, merged without squash so the commits stay visible. Delete the branch after.
 - Comments: short sentences that say why, not what the line already says. No numbered lists.
 - Tests: plain unit tests for logic, `@WebMvcTest` for controllers, Testcontainers for repositories and full flows.
 - REST (Tema 3): lowercase plural nouns, no verbs in URLs, 201 + Location, 204 without body, RFC 7807 errors, no `{data: ...}` wrapper.
-- Never commit local tooling (`.claude/`, `CLAUDE.md`, notes). It goes in `.git/info/exclude`, not `.gitignore`. Local git hooks block it and reject AI trailers.
+- Shared agent files are committed (`CLAUDE.md`, `.claude/skills/`, `.claude/settings.json`, `.githooks/`, `docs/team/`); personal ones (`CLAUDE.local.md`, local settings, notes) stay out through `.gitignore` and the hooks in `.githooks/`, which also reject AI trailers. No AI mention anywhere (`ironvault-authorship`).
 - Real history: commits as yourself, at their real time. No fake dates, no artificial waits.
 
 ## Course topic -> where it shows up
