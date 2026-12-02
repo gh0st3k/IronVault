@@ -2,6 +2,7 @@ package ghostek.ironvault.auth;
 
 import ghostek.ironvault.auth.dto.LoginRequest;
 import ghostek.ironvault.auth.dto.TokenResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -23,8 +24,10 @@ public class AuthController {
     }
 
     // POST /api/auth/login: 200 with the access token, 401 for a wrong email or password or a closed
-    // customer, 400 for a blank field. Nothing is created, so 200 and not 201
+    // customer, 400 for a blank field. Nothing is created, so 200 and not 201. No token needed, so the API docs
+    // show it without the lock (an empty @SecurityRequirements)
     @PostMapping("/login")
+    @SecurityRequirements
     public TokenResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
     }

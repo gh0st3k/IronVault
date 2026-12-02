@@ -71,17 +71,36 @@ Content-Type: application/json
   "birthDate": "2015-06-01"
 }
 
+### Log in as Ana: 200 with the access token (15 minutes), 401 with one message for any wrong credential
+# The handler keeps the token; the requests below send it as "Authorization: Bearer ..."
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "ana@example.com",
+  "password": "CorrectHorse42!"
+}
+
+> {% client.global.set("token", response.body.accessToken); %}
+
+### Without a token: 401 as ProblemDetail, with a WWW-Authenticate: Bearer header
+GET http://localhost:8080/api/customers/1
+
 ### Read a customer: 200, or 404 as ProblemDetail for an unknown id
 GET http://localhost:8080/api/customers/1
+Authorization: Bearer {{token}}
 
 ### List customers: first page, 20 per page, ordered by id
 GET http://localhost:8080/api/customers
+Authorization: Bearer {{token}}
 
 ### Second page of 5
 GET http://localhost:8080/api/customers?page=1&size=5
+Authorization: Bearer {{token}}
 
 ### Change the phone and address of customer 1: 204 No Content
 PATCH http://localhost:8080/api/customers/1
+Authorization: Bearer {{token}}
 Content-Type: application/json-patch+json
 
 [
@@ -91,6 +110,7 @@ Content-Type: application/json-patch+json
 
 ### Change the email only if it is still the old one: 409 if the test fails
 PATCH http://localhost:8080/api/customers/1
+Authorization: Bearer {{token}}
 Content-Type: application/json-patch+json
 
 [
@@ -100,18 +120,11 @@ Content-Type: application/json-patch+json
 
 ### The name cannot be patched: 422 with the path in errors
 PATCH http://localhost:8080/api/customers/1
+Authorization: Bearer {{token}}
 Content-Type: application/json-patch+json
 
 [{"op": "replace", "path": "/firstName", "value": "Eva"}]
 
 ### Close customer 1: 204, and again 204 (DELETE is idempotent). GET then shows closedAt
 DELETE http://localhost:8080/api/customers/1
-
-### Log in: 200 with the access token (15 minutes), 401 with one message for any wrong credential
-POST http://localhost:8080/api/auth/login
-Content-Type: application/json
-
-{
-  "email": "ana@example.com",
-  "password": "CorrectHorse42!"
-}
+Authorization: Bearer {{token}}

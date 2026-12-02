@@ -19,7 +19,8 @@ public class JwtService {
     // A short life: a stolen token is only useful for 15 minutes
     public static final Duration ACCESS_TOKEN_TTL = Duration.ofMinutes(15);
 
-    private static final String ISSUER = "ironvault";
+    // Who issued the token. The decoder refuses tokens from anyone else
+    public static final String ISSUER = "ironvault";
 
     private final JwtEncoder jwtEncoder;
 

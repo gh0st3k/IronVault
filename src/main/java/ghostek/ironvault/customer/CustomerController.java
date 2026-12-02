@@ -3,6 +3,7 @@ package ghostek.ironvault.customer;
 import ghostek.ironvault.common.patch.JsonPatchOperation;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -44,7 +45,9 @@ public class CustomerController {
     // Content-Type: application/json
     // @Valid runs the Bean Validation rules of CustomerRequest first: a broken rule answers 400
     // before the service runs, so it never sees null or blank fields
+    // @SecurityRequirements with nothing inside: the API docs show registration without the token lock
     @PostMapping
+    @SecurityRequirements
     public ResponseEntity<CustomerResponse> createCustomer(@Valid @RequestBody CustomerRequest request){ //@RequestBody is used
         CustomerResponse created = customerService.registerCustomer(request);
 
@@ -76,7 +79,7 @@ public class CustomerController {
 
     // PATCH /api/customers/{id} with a JSON Patch, e.g. [{"op": "replace", "path": "/phone", "value": "611111111"}].
     // consumes: any other Content-Type is 415. Changes email, phone or address only (see the service).
-    // 204 with no body: until authentication exists every endpoint is open, so the answer shows nobody's data
+    // 204 with no body: the client knows what it changed, and GET /api/customers/{id} shows the result
     @PatchMapping(path = "/{id}", consumes = JSON_PATCH)
     public ResponseEntity<Void> patchCustomer(@PathVariable Long id, @RequestBody List<JsonPatchOperation> operations) {
         customerService.patchContact(id, operations);

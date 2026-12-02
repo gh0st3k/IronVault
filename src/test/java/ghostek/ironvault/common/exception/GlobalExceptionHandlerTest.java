@@ -19,6 +19,7 @@ import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,6 +42,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 // Only the web layer starts: a fake controller throws each exception and we check
 // the HTTP answer the handler builds from it. No database needed.
+// The test controller sits behind the same security as the API. A mock user gets past it: the errors are what
+// we test here, the tokens are tested in ApiSecurityTest
+@WithMockUser
 @WebMvcTest(controllers = GlobalExceptionHandlerTest.ThrowingController.class)
 @Import({GlobalExceptionHandlerTest.ThrowingController.class, SecurityConfig.class})
 @ExtendWith(OutputCaptureExtension.class)
