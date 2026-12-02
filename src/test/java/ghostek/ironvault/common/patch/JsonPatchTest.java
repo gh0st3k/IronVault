@@ -5,6 +5,7 @@ import ghostek.ironvault.common.exception.JsonPatchFailedException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 import tools.jackson.core.JacksonException;
@@ -114,9 +115,40 @@ class JsonPatchTest {
         assertEquals(message, e.getMessage());
     }
 
+    // RFC 6902: add on a property that exists replaces its value
     @Test
-    void replace_withoutValue_failsWith400() {
-        List<JsonPatchOperation> operations = List.of(new JsonPatchOperation(JsonPatchOperationType.REPLACE, "/email", null));
+    void add_newAndExistingProperties_setsBoth() {
+        JsonNode patched = JsonPatch.apply(read("""
+                [
+                  {"op": "add", "path": "/secondSurname", "value": "López"},
+                  {"op": "add", "path": "/phone", "value": "611111111"}
+                ]
+                """), json("{\"phone\": \"600000000\"}"));
+
+        assertEquals(json("{\"phone\": \"611111111\", \"secondSurname\": \"López\"}"), patched);
+    }
+
+    @Test
+    void remove_existingProperty_deletesIt() {
+        JsonNode patched = JsonPatch.apply(read("""
+                [{"op": "remove", "path": "/secondSurname"}]
+                """), json("{\"email\": \"ana@example.com\", \"secondSurname\": \"López\"}"));
+
+        assertEquals(json("{\"email\": \"ana@example.com\"}"), patched);
+    }
+
+    @Test
+    void remove_propertyThatDoesNotExist_failsWith409() {
+        List<JsonPatchOperation> operations = List.of(new JsonPatchOperation(JsonPatchOperationType.REMOVE, "/phone", null));
+
+        assertThrows(JsonPatchFailedException.class,
+                () -> JsonPatch.apply(operations, json("{\"email\": \"ana@example.com\"}")));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = JsonPatchOperationType.class, names = {"ADD", "REPLACE"})
+    void operationWithoutValue_failsWith400(JsonPatchOperationType op) {
+        List<JsonPatchOperation> operations = List.of(new JsonPatchOperation(op, "/email", null));
 
         InvalidInputException e = assertThrows(InvalidInputException.class,
                 () -> JsonPatch.apply(operations, json("{\"email\": \"ana@example.com\"}")));

@@ -35,6 +35,12 @@ public final class JsonPatch {
         String property = pointer.last().getMatchingProperty();
 
         switch (operation.op()) {
+            // add creates the property, or replaces its value if it is already there (RFC 6902, section 4.1)
+            case ADD -> parent.set(property, valueOf(operation));
+            case REMOVE -> {
+                requireProperty(parent, property, operation.path());
+                parent.remove(property);
+            }
             case REPLACE -> {
                 requireProperty(parent, property, operation.path());
                 parent.set(property, valueOf(operation));
