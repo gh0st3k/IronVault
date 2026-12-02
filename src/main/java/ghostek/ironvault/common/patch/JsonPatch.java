@@ -82,10 +82,12 @@ public final class JsonPatch {
         }
     }
 
+    // A copy, so the patched document never shares a node with the operation: a later operation that changes
+    // the document must not change the patch itself
     private static JsonNode valueOf(JsonPatchOperation operation) {
         if (operation.value() == null) {
             throw new InvalidInputException("The operation on " + operation.path() + " needs a value");
         }
-        return operation.value();
+        return operation.value().deepCopy();
     }
 }

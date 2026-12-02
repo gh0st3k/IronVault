@@ -87,6 +87,22 @@ class JsonPatchTest {
         assertEquals(json("{\"email\": \"ana@example.com\"}"), original);
     }
 
+    // The values are copied into the document: changing the result must never change the operations
+    @Test
+    void apply_laterOperationOnAnAddedObject_leavesTheOperationsAsTheyWere() {
+        List<JsonPatchOperation> operations = read("""
+                [
+                  {"op": "add", "path": "/address", "value": {"city": "Santiago"}},
+                  {"op": "replace", "path": "/address/city", "value": "Lugo"}
+                ]
+                """);
+
+        JsonNode patched = JsonPatch.apply(operations, json("{}"));
+
+        assertEquals("Lugo", patched.at("/address/city").asString());
+        assertEquals(json("{\"city\": \"Santiago\"}"), operations.get(0).value());
+    }
+
     // RFC 5789: a valid operation that does not fit the current document is a conflict
     @ParameterizedTest
     @ValueSource(strings = {"/phone", "/address/city"})
