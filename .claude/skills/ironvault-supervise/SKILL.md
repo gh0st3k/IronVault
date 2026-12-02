@@ -1,29 +1,43 @@
 ---
 name: ironvault-supervise
-description: Use on Hugo's machine at the start of every IronVault session, when Hugo says "check Nico", or before reviewing any PR from Nicofs04 - the lead's check of Nico's Claude against NICO-TASKS.md: what moved on GitHub, is it on schedule, does each PR match its spec and the rules, and what feedback or spec update to send back.
+description: Use on Hugo's machine at the start of every IronVault session, when Hugo says "check Nico", or before reviewing any PR from Nicofs04 - the lead's routine: answer the questions waiting on issues, check Nico's progress against the issues and the plan, review each PR against its spec, keep the backlog of issues ready ahead of both sides, and update specs on the issue itself.
 ---
 
-# Supervising Nico's work (lead side)
+# Leading the work (Hugo's side)
 
-Hugo leads; Nico's sessions implement `docs/team/NICO-TASKS.md`. This check finds out what they
-did, compares it with the spec, and prepares feedback. It never pushes to Nico's branches and never posts
-anything without Hugo's yes.
+Hugo leads; Nico's sessions implement the GitHub issues assigned to `Nicofs04`. The lead side keeps enough
+`ready` issues ahead of both developers, answers questions quickly, reviews Nico's PRs against their spec,
+and never pushes to Nico's branches.
 
-## 1. What moved
+Standing permission from Hugo (2 Dec): on GitHub the lead side creates issues, answers questions, edits specs
+and posts reviews on Nico's PRs without asking each time, and tells Hugo what it posted. Pushing and merging
+Hugo's own work follows `ironvault-pr`.
+
+## 1. Questions first
+
+```
+gh issue list --label question --state open
+gh search issues --repo gh0st3k/IronVault --mentions gh0st3k --state open --sort updated
+gh pr list --author Nicofs04 --state open
+```
+
+Every open question gets an answer in its thread this session, following `ironvault-issues`. If the answer
+needs Hugo's decision (scope, grading, anything visible in the presentation), ask Hugo first and leave one line
+on the issue saying it is with Hugo. Then remove the `question` label.
+
+## 2. What moved and is it on time
 
 ```
 git fetch --all --prune
+gh issue list --assignee Nicofs04 --state all --limit 40
 gh pr list --author Nicofs04 --state all --limit 20
-gh issue list --assignee Nicofs04 --state all --limit 30
-git log --oneline --all --author=Nico --since="3 days ago"
 git branch -r --no-merged origin/main
 ```
 
-## 2. On schedule?
-
-Map each task in NICO-TASKS.md to its state: not started, branch only, PR open, changes requested, merged.
-Compare with the phase dates in `docs/team/PLAN.md`. A task that should be merged and has no PR is late.
-Report late tasks first, with the date they were due.
+Map each issue to its state: not started, branch only, PR open, changes requested, merged. Compare with the
+milestone dates and `docs/team/PLAN.md`. Report late tasks first, with the date they were due. Keep at least
+the next two issues of each side labelled `ready`; turn `needs-spec` issues into full specs before their
+milestone starts.
 
 ## 3. Review each open PR against its spec
 
@@ -36,7 +50,7 @@ git worktree add <scratchpad>/pr-<n> pr-<n>
 git worktree remove --force <scratchpad>/pr-<n> && git branch -D pr-<n>
 ```
 
-Then read `gh pr diff <n>` against the task's acceptance checklist, point by point. Also check:
+Then read `gh pr diff <n>` against the issue's acceptance checklist, point by point. Also check:
 
 - scope: only files the task allows; no new dependency, contract or endpoint the spec does not name
 - contracts: URLs, JSON fields, status codes, table and column names exactly as specified
@@ -44,31 +58,33 @@ Then read `gh pr diff <n>` against the task's acceptance checklist, point by poi
 - money `BigDecimal`/`NUMERIC(19,2)`, times `OffsetDateTime`, `@Version` where the spec asks
 - tests: positive and negative per behaviour; integration tests use `TestcontainersConfiguration`
 - migrations: next free number, never an edit of a migration already on `main`
-- commits: atomic, Conventional, body says why, no trailers or AI mentions:
+- commits: atomic, Conventional, body says why, and `ironvault-authorship` holds:
   `gh pr view <n> --json commits --jq '.commits[].messageBody' | grep -iE "co-authored|claude|anthropic|generated with"` prints nothing
 - no tooling files in the diff; comments plain and short
+- frontend PRs: `ironvault-frontend` rules, `npm run build` and the tests green, every state of each page
+  (loading, empty, error) handled
 
 Use the `code-review` skill on the PR for a second look when it is available; report only findings you
-checked yourself.
+checked yourself. Post the review (`gh pr review <n> --approve|--request-changes --body ...`): short,
+specific, written plainly, like a teammate. Then tell Hugo in a few lines.
 
-## 4. Report to Hugo
+## 4. Updating a spec
 
-Short, in this shape:
+A spec lives in its issue. When it was wrong or unclear, or the plan changes:
+
+- edit the issue body (`gh issue edit <n> --body-file ...`) and add a line at its end under `Changes`:
+  `<date>: <what changed>`;
+- comment on the issue with the same line and `@Nicofs04`, so Nico's side sees it;
+- if the change touches the shared rules, update `docs/team/NICO-TASKS.md` in a small `docs:` PR.
+
+Never change a finished task silently: a change to merged work is a new issue.
+
+## 5. Report to Hugo
 
 ```
-Nico status <date>
-| Task | State | On time? |
-Findings on PR #n: <file:line - problem - fix>, most important first
-Verdict: approve / request changes
-Spec changes needed: <none / what>
+Status <date>
+| Issue | Owner | State | On time? |
+Answered: <issue - one line each>
+Reviews posted: <PR - verdict - main finding>
+Needs Hugo: <decisions only Hugo can make>
 ```
-
-Then draft the review (`gh pr review <n> --approve|--request-changes --body ...`) and post it only after
-Hugo's yes. Reviews are short, specific and written plainly, like a teammate.
-
-## 5. Updating the orders
-
-When the spec was wrong, unclear, or the plan changes: edit `docs/team/NICO-TASKS.md`, bump its version and add
-a line to its changelog, in a small `docs:` PR of Hugo's (same gate and merge as his other PRs). Nico's sessions
-read it from `main`. Tell Hugo what changed in one or two lines, so Nico knows to pull.
-Never change a task Nico's Claude already finished without saying so in the changelog.

@@ -1,17 +1,20 @@
 ---
 name: ironvault-commit
-description: Use whenever you are about to commit in the IronVault repository - the atomic commit flow where Claude self-reviews each commit against a checklist, proves the build is green, and commits locally; the developer reviews the whole branch before any push. Covers splitting work into atomic commits, staging, the self-review checklist, Conventional Commit messages and what never goes into a commit.
+description: Use whenever you are about to commit in the IronVault repository - the atomic commit flow where the agent self-reviews each commit against a checklist, proves the build is green, and commits locally; the developer reviews the whole branch before any push. Covers splitting work into atomic commits, staging, the self-review checklist, Conventional Commit messages and what never goes into a commit.
 ---
 
 # Committing in IronVault
 
-One commit = one logical change that builds on its own. Claude reviews and commits locally; the developer
+One commit = one logical change that builds on its own. The agent reviews and commits locally; the developer
 reviews the whole branch at the PR gate (`ironvault-pr`) before anything leaves the machine.
 
 ## 1. Is it one change?
 
-A commit does one thing: one function, one test, one config line, one migration, one rename. If the working
-tree mixes several, commit them separately, smallest first. Split by file with `git add <path>`; interactive
+Commits are many and small. A commit does one thing that makes sense on its own: one function, one test, one
+config line, one migration, one rename, one documentation page. Every commit leaves the repo green (it builds
+and its tests pass), and stays under about 200 changed lines unless it is a test or a document that cannot be
+split. No filler commits: each one is useful on its own. If the working tree mixes several changes, commit them
+separately, smallest first. Split by file with `git add <path>`; interactive
 `git add -p` is not available, so plan the work so each change lives in its own files, or stash the
 unrelated part (`git stash push -- <path>`) while you verify.
 
