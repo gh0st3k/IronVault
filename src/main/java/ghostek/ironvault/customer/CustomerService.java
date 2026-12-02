@@ -113,6 +113,12 @@ public class CustomerService {
         ContactDetails patched = normalize(readContact(JsonPatch.apply(operations, current)));
         validate(patched);
 
+        // The email is unique. A new one must not belong to another customer; an unchanged one needs no
+        // query. Two patches racing for the same email are stopped by the UNIQUE constraint (also 409)
+        if (!patched.email().equals(customer.getEmail()) && customerRepository.existsByEmail(patched.email())) {
+            throw new DuplicateResourceException("A customer with this email already exists");
+        }
+
         customer.setEmail(patched.email());
         customer.setPhone(patched.phone());
         customer.setAddress(patched.address());

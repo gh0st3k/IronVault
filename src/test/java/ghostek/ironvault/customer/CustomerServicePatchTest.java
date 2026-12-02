@@ -1,5 +1,6 @@
 package ghostek.ironvault.customer;
 
+import ghostek.ironvault.common.exception.DuplicateResourceException;
 import ghostek.ironvault.common.exception.InvalidPatchException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.common.patch.JsonPatchOperation;
@@ -22,6 +23,9 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 // PATCH /api/customers/{id} at service level: the database is a mock, the JSON conversion and the
@@ -106,6 +110,30 @@ class CustomerServicePatchTest {
         assertEquals(Map.of(field, message), e.getBody().getProperties().get("errors"));
         assertEquals("ana@example.com", ana.getEmail());
         assertEquals("600000000", ana.getPhone());
+    }
+
+    @Test
+    void patchContact_emailOfAnotherCustomer_throwsConflict() {
+        when(customerRepository.findById(1L)).thenReturn(Optional.of(ana));
+        when(customerRepository.existsByEmail("bea@example.com")).thenReturn(true);
+
+        assertThrows(DuplicateResourceException.class, () -> customerService.patchContact(1L, operations("""
+                [{"op": "replace", "path": "/email", "value": "Bea@example.com"}]
+                """)));
+        assertEquals("ana@example.com", ana.getEmail());
+    }
+
+    // Her own email, written in capitals, is still hers: no query, no conflict
+    @Test
+    void patchContact_sameEmailInCapitals_doesNotLookForDuplicates() {
+        when(customerRepository.findById(1L)).thenReturn(Optional.of(ana));
+
+        customerService.patchContact(1L, operations("""
+                [{"op": "replace", "path": "/email", "value": "ANA@example.com"}]
+                """));
+
+        verify(customerRepository, never()).existsByEmail(anyString());
+        assertEquals("ana@example.com", ana.getEmail());
     }
 
     @Test
