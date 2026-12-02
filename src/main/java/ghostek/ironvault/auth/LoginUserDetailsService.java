@@ -13,11 +13,11 @@ import org.springframework.stereotype.Service;
 // the name Spring keeps for them is the customer id, because the token's subject is the id (sub = customer id
 // is the contract the other modules use in @PreAuthorize)
 @Service
-public class CustomerUserDetailsService implements UserDetailsService {
+public class LoginUserDetailsService implements UserDetailsService {
 
     private final CustomerService customerService;
 
-    public CustomerUserDetailsService(CustomerService customerService) {
+    public LoginUserDetailsService(CustomerService customerService) {
         this.customerService = customerService;
     }
 

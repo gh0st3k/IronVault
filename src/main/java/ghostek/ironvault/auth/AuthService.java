@@ -22,7 +22,7 @@ public class AuthService {
         this.jwtService = jwtService;
     }
 
-    // As in course page 26: the AuthenticationManager calls CustomerUserDetailsService, checks the Argon2id
+    // As in course page 26: the AuthenticationManager calls LoginUserDetailsService, checks the Argon2id
     // hash and refuses a disabled (closed) customer. Any failure is an AuthenticationException, answered 401
     public TokenResponse login(LoginRequest request) {
         Authentication auth = authenticate(request);
@@ -36,7 +36,7 @@ public class AuthService {
                 .map(authority -> authority.substring("ROLE_".length()))
                 .toList();
 
-        // auth.getName() is the customer id (see CustomerUserDetailsService)
+        // auth.getName() is the customer id (see LoginUserDetailsService)
         String token = jwtService.generateToken(auth.getName(), roles);
         return new TokenResponse(token, "Bearer", JwtService.ACCESS_TOKEN_TTL.toSeconds());
     }

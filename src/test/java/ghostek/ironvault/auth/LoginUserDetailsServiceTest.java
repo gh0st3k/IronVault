@@ -21,13 +21,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class CustomerUserDetailsServiceTest {
+class LoginUserDetailsServiceTest {
 
     @Mock
     private CustomerService customerService;
 
     @InjectMocks
-    private CustomerUserDetailsService userDetailsService;
+    private LoginUserDetailsService userDetailsService;
 
     // Logged in by email, known to Spring by id: the id is what the token carries as its subject
     @Test
