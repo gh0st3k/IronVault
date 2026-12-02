@@ -145,6 +145,18 @@ class CustomerServicePatchTest {
         assertEquals("ana@example.com", ana.getEmail());
     }
 
+    // The admin's email cannot become a customer's either, with the same answer as a taken one
+    @Test
+    void patchContact_adminEmail_throwsConflict() {
+        when(customerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(ana));
+        when(adminAccount.hasEmail("admin@ironvault.example")).thenReturn(true);
+
+        assertThrows(DuplicateResourceException.class, () -> customerService.patchContact(1L, operations("""
+                [{"op": "replace", "path": "/email", "value": "admin@ironvault.example"}]
+                """)));
+        assertEquals("ana@example.com", ana.getEmail());
+    }
+
     // Her own email, written in capitals, is still hers: no query, no conflict
     @Test
     void patchContact_sameEmailInCapitals_doesNotLookForDuplicates() {
