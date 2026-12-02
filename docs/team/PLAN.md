@@ -90,7 +90,7 @@ Hugo
 - [x] `POST /api/auth/login` (Argon2id check, JWT with roles claim via `NimbusJwtEncoder`); a closed customer cannot log in (#31)
 - [x] Resource server config (stateless, roles claim → `ROLE_`, 401 problem, issuer check), Swagger bearer scheme (#33)
 - [x] `@EnableMethodSecurity`, `@PreAuthorize` ownership on customers, 403 problem, `TestTokens` (#35)
-- [ ] ADMIN login from configuration (#56)
+- [x] ADMIN login from configuration (#56, merged in #81 on 2 Dec)
 - [ ] Refresh tokens with rotation in an httpOnly cookie, logout revokes (#57)
 - [ ] Closing a customer with open accounts is 409, once N2 is merged (#58)
 - [ ] Web app: Angular 22 + Material, theme and shell (#59), CI job (#60), log in and out (#61)

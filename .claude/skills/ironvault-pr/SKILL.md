@@ -116,6 +116,16 @@ git switch main && git pull --ff-only
 
 Never merge without the approval, never push to `main`, never force-push `main`.
 
+A PR based on another PR's branch (stacked) is retargeted before the lower one merges:
+
+```
+gh pr edit <upper> --base main                    # first, while the lower branch still exists
+gh pr merge <lower> --merge --delete-branch
+```
+
+`--delete-branch` deletes the lower branch through the API, and GitHub then closes every PR based on it
+instead of retargeting it. A PR closed that way reopens only once its base branch exists again.
+
 Exception decided by Hugo on 1 Dec: Hugo's own PRs go through the gate above on his machine (with the
 `code-review` skill) instead of waiting for Nico. Once CI is green and Hugo has said yes, Hugo merges them as
 repository admin: `gh pr merge <n> --merge --delete-branch --admin`. Only after `gh pr checks <n>` shows every
