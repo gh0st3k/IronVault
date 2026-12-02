@@ -79,3 +79,27 @@ GET http://localhost:8080/api/customers
 
 ### Second page of 5
 GET http://localhost:8080/api/customers?page=1&size=5
+
+### Change the phone and address of customer 1: 204 No Content
+PATCH http://localhost:8080/api/customers/1
+Content-Type: application/json-patch+json
+
+[
+  {"op": "replace", "path": "/phone", "value": "611111111"},
+  {"op": "replace", "path": "/address", "value": "Rúa Nova 2, Santiago"}
+]
+
+### Change the email only if it is still the old one: 409 if the test fails
+PATCH http://localhost:8080/api/customers/1
+Content-Type: application/json-patch+json
+
+[
+  {"op": "test", "path": "/email", "value": "ana@example.com"},
+  {"op": "replace", "path": "/email", "value": "ana.lopez@example.com"}
+]
+
+### The name cannot be patched: 422 with the path in errors
+PATCH http://localhost:8080/api/customers/1
+Content-Type: application/json-patch+json
+
+[{"op": "replace", "path": "/firstName", "value": "Eva"}]
