@@ -58,6 +58,16 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.detail").value("The card is cancelled"));
     }
 
+    // No @ExceptionHandler of ours: the exception carries its ProblemDetail and the base handler sends it
+    @Test
+    void jsonPatchFailed_returns409WithItsOwnTitle() throws Exception {
+        mockMvc.perform(get("/test/json-patch"))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Patch cannot be applied"))
+                .andExpect(jsonPath("$.detail").value("Nothing to patch at /phone"));
+    }
+
     @Test
     void dataIntegrityViolation_returns409WithoutSqlDetails() throws Exception {
         mockMvc.perform(get("/test/constraint/UNIQUE"))
@@ -125,6 +135,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/business-rule")
         void businessRule() {
             throw new BusinessRuleException("The card is cancelled");
+        }
+
+        @GetMapping("/test/json-patch")
+        void jsonPatch() {
+            throw new JsonPatchFailedException("Nothing to patch at /phone");
         }
 
         // Same chain as on PostgreSQL: Spring wraps Hibernate's exception, which wraps the driver's,
