@@ -41,6 +41,7 @@ Docker must be running: the integration tests start their own PostgreSQL 18 with
 | Method | Path | Answers |
 |---|---|---|
 | `POST` | `/api/customers` | `201 Created` + `Location`, `400` invalid data or under 18, `409` document or email already registered |
+| `GET` | `/api/customers?page=0&size=20` | `200` with one page ordered by id (`content` + `page` totals), at most 100 per page; a `sort` parameter is ignored |
 | `GET` | `/api/customers/{id}` | `200`, or `404` |
 
 Errors follow RFC 9457 (`application/problem+json`). Validation errors list each wrong field in `errors`.
