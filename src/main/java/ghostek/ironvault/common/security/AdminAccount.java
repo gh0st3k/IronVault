@@ -18,11 +18,22 @@ public class AdminAccount {
     private final String email;
     private final String passwordHash;
 
+    // Longer than a customer's minimum (8): this login reaches every customer's data
+    static final int MINIMUM_PASSWORD_LENGTH = 12;
+
     // The password is hashed once, at startup, with the same Argon2id encoder as customers' passwords, so
     // login checks it the same way and the plain text is not kept after this constructor
     public AdminAccount(@Value("${app.admin.email}") String email,
                         @Value("${app.admin.password}") String password,
                         PasswordEncoder passwordEncoder) {
+        // Spring stops when a variable is missing, but not when it is set and empty: stop here too, at startup,
+        // instead of running with an admin nobody meant to configure
+        if (email == null || email.isBlank())
+            throw new IllegalStateException("ADMIN_EMAIL must not be blank");
+        if (password == null || password.length() < MINIMUM_PASSWORD_LENGTH)
+            throw new IllegalStateException(
+                    "ADMIN_PASSWORD must be at least " + MINIMUM_PASSWORD_LENGTH + " characters");
+
         this.email = normalize(email);
         this.passwordHash = passwordEncoder.encode(password);
     }
