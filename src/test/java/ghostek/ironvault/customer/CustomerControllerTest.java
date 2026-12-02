@@ -3,6 +3,8 @@ package ghostek.ironvault.customer;
 import ghostek.ironvault.common.security.SecurityConfig;
 import ghostek.ironvault.customer.dto.CustomerResponse;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -11,8 +13,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -56,5 +61,28 @@ class CustomerControllerTest {
                 .andExpect(header().string("Location", "http://localhost/api/customers/7"))
                 .andExpect(jsonPath("$.id").value(7))
                 .andExpect(jsonPath("$.firstName").value("Ana"));
+    }
+
+    // A rejected body must never reach the service: no query, no Argon2 hash
+    @Test
+    void createCustomer_blankFirstName_returns400AndNeverCallsTheService() throws Exception {
+        String body = VALID_BODY.replace("\"firstName\": \"Ana\"", "\"firstName\": \" \"");
+
+        mockMvc.perform(post("/api/customers").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.firstName").value("First name is required"));
+
+        verify(customerService, never()).registerCustomer(any());
+    }
+
+    // Broken JSON and an unknown document type fail while Jackson reads the body, before @Valid even runs
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"documentType\": ", "{\"documentType\": \"LICENSE\"}"})
+    void createCustomer_unreadableBody_returns400ProblemAndNeverCallsTheService(String body) throws Exception {
+        mockMvc.perform(post("/api/customers").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+
+        verify(customerService, never()).registerCustomer(any());
     }
 }
