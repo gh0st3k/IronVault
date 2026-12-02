@@ -129,6 +129,15 @@ class ApiSecurityTest {
                 .andExpect(jsonPath("$.security[0].bearer").isArray());
     }
 
+    // ...but not for the two operations that work without one
+    @Test
+    void apiDocs_loginAndRegistrationNeedNoToken() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/api/auth/login'].post.security").isEmpty())
+                .andExpect(jsonPath("$.paths['/api/customers'].post.security").isEmpty())
+                .andExpect(jsonPath("$.paths['/api/customers'].get.security").doesNotExist());
+    }
+
     // When a public request fails, Spring forwards it to /error. If /error needed a token, a failed login
     // would come back as 401 instead of its real error
     @Test

@@ -3,6 +3,7 @@ package ghostek.ironvault.customer;
 import ghostek.ironvault.common.patch.JsonPatchOperation;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -44,7 +45,9 @@ public class CustomerController {
     // Content-Type: application/json
     // @Valid runs the Bean Validation rules of CustomerRequest first: a broken rule answers 400
     // before the service runs, so it never sees null or blank fields
+    // @SecurityRequirements with nothing inside: the API docs show registration without the token lock
     @PostMapping
+    @SecurityRequirements
     public ResponseEntity<CustomerResponse> createCustomer(@Valid @RequestBody CustomerRequest request){ //@RequestBody is used
         CustomerResponse created = customerService.registerCustomer(request);
 
