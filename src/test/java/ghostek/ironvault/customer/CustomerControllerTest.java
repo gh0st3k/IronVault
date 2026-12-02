@@ -1,6 +1,8 @@
 package ghostek.ironvault.customer;
 
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
+import ghostek.ironvault.common.patch.JsonPatchOperation;
+import ghostek.ironvault.common.patch.JsonPatchOperationType;
 import ghostek.ironvault.common.security.SecurityConfig;
 import ghostek.ironvault.customer.dto.CustomerResponse;
 import org.junit.jupiter.api.Test;
@@ -12,12 +14,18 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.node.StringNode;
+
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -124,5 +132,46 @@ class CustomerControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
 
         verify(customerService, never()).getById(any());
+    }
+
+    @Test
+    void patchCustomer_jsonPatchBody_returns204AndPassesTheOperations() throws Exception {
+        mockMvc.perform(patch("/api/customers/7")
+                        .contentType("application/json-patch+json")
+                        .content("""
+                                [{"op": "replace", "path": "/phone", "value": "611111111"}]
+                                """))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(customerService).patchContact(7L, List.of(new JsonPatchOperation(
+                JsonPatchOperationType.REPLACE, "/phone", StringNode.valueOf("611111111"))));
+    }
+
+    // A JSON Patch is a list of instructions, not the new data: plain JSON is the wrong media type
+    @Test
+    void patchCustomer_plainJsonBody_returns415AndNeverCallsTheService() throws Exception {
+        mockMvc.perform(patch("/api/customers/7")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                [{"op": "replace", "path": "/phone", "value": "611111111"}]
+                                """))
+                .andExpect(status().isUnsupportedMediaType());
+
+        verify(customerService, never()).patchContact(anyLong(), anyList());
+    }
+
+    // move is valid JSON Patch, but not one of the operations we support: the body cannot be read
+    @Test
+    void patchCustomer_unsupportedOperation_returns400AndNeverCallsTheService() throws Exception {
+        mockMvc.perform(patch("/api/customers/7")
+                        .contentType("application/json-patch+json")
+                        .content("""
+                                [{"op": "move", "from": "/phone", "path": "/address"}]
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+
+        verify(customerService, never()).patchContact(anyLong(), anyList());
     }
 }

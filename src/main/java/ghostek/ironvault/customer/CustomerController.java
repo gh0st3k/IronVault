@@ -1,5 +1,6 @@
 package ghostek.ironvault.customer;
 
+import ghostek.ironvault.common.patch.JsonPatchOperation;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
 import jakarta.validation.Valid;
@@ -8,6 +9,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.util.List;
 
 // This class will handle incoming HTTP requests (like GET, POST,...)
 
@@ -27,6 +30,9 @@ import java.net.URI;
 // RequestMapping supports all HTTP methods, whereas GetMapping only GET
 @RequestMapping("/api/customers")
 public class CustomerController {
+    // The media type of a JSON Patch (RFC 6902). Spring has no constant for it
+    private static final String JSON_PATCH = "application/json-patch+json";
+
     private final CustomerService customerService;
 
     public CustomerController(CustomerService customerService){
@@ -65,5 +71,14 @@ public class CustomerController {
     @GetMapping("/{id}")
     public CustomerResponse getCustomer(@PathVariable Long id) {
         return CustomerResponse.from(customerService.getById(id));
+    }
+
+    // PATCH /api/customers/{id} with a JSON Patch, e.g. [{"op": "replace", "path": "/phone", "value": "611111111"}].
+    // consumes: any other Content-Type is 415. Changes email, phone or address only (see the service).
+    // 204 with no body: until authentication exists every endpoint is open, so the answer shows nobody's data
+    @PatchMapping(path = "/{id}", consumes = JSON_PATCH)
+    public ResponseEntity<Void> patchCustomer(@PathVariable Long id, @RequestBody List<JsonPatchOperation> operations) {
+        customerService.patchContact(id, operations);
+        return ResponseEntity.noContent().build();
     }
 }
