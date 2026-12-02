@@ -1,0 +1,29 @@
+#!/bin/sh
+# Shared guard for both clones (git config core.hooksPath .githooks, once per clone).
+# Conventional Commit subject and no attribution trailers.
+
+msg=$(grep -v '^#' "$1")
+subject=$(printf '%s\n' "$msg" | head -n 1)
+
+case "$subject" in
+  Merge*|Revert*) ;;
+  *)
+    if ! printf '%s' "$subject" | grep -qE '^(feat|fix|test|refactor|docs|chore|ci|build|perf|style)(\([a-z0-9-]+\))?: [^ ]'; then
+      echo "commit-msg: the subject must be '<type>: <imperative subject>'" >&2
+      echo "  types: feat fix test refactor docs chore ci build perf style" >&2
+      echo "  got:   $subject" >&2
+      exit 1
+    fi
+    if [ "${#subject}" -gt 72 ]; then
+      echo "commit-msg: the subject is ${#subject} characters, keep it under 50 (72 at most)" >&2
+      exit 1
+    fi
+    ;;
+esac
+
+if printf '%s\n' "$msg" | grep -qiE 'co-authored-by|generated with|claude|anthropic|noreply@'; then
+  echo "commit-msg: no AI trailers or mentions in commit messages" >&2
+  exit 1
+fi
+
+exit 0

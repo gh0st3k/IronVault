@@ -1,0 +1,22 @@
+#!/bin/sh
+# Shared guard for both clones (git config core.hooksPath .githooks, once per clone).
+# Keeps personal tool files and notes out of commits, and attribution lines out of the code.
+
+blocked=$(git diff --cached --name-only --diff-filter=ACMR \
+  | grep -E '^(\.claude/|CLAUDE\.local\.md$|\.mcp\.json$|\.remember/|curso-notas/|nico-pack/)' \
+  | grep -vE '^\.claude/(skills/|settings\.json$)')
+if [ -n "$blocked" ]; then
+  echo "pre-commit: these files must never be committed:" >&2
+  echo "$blocked" >&2
+  echo "unstage them with: git restore --staged <path>" >&2
+  exit 1
+fi
+
+# The agent instructions quote these words in their own rules, so they are not checked
+if git diff --cached -U0 -- . ':(exclude).claude/skills' ':(exclude).githooks' ':(exclude)CLAUDE.md' \
+  | grep -E '^\+' | grep -qiE 'co-authored-by|generated with \[?claude|noreply@anthropic\.com'; then
+  echo "pre-commit: the staged changes contain an attribution line, remove it" >&2
+  exit 1
+fi
+
+exit 0
