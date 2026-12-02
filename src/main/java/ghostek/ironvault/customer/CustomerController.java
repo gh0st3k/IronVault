@@ -8,6 +8,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -79,6 +80,14 @@ public class CustomerController {
     @PatchMapping(path = "/{id}", consumes = JSON_PATCH)
     public ResponseEntity<Void> patchCustomer(@PathVariable Long id, @RequestBody List<JsonPatchOperation> operations) {
         customerService.patchContact(id, operations);
+        return ResponseEntity.noContent().build();
+    }
+
+    // DELETE /api/customers/{id}: closes the customer and keeps the record. 204 also when it was already
+    // closed (DELETE is idempotent); 404 for an unknown id
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> closeCustomer(@PathVariable Long id) {
+        customerService.closeCustomer(id);
         return ResponseEntity.noContent().build();
     }
 }

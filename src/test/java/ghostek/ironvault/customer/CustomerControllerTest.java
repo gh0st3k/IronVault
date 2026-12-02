@@ -21,9 +21,11 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -173,5 +175,24 @@ class CustomerControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
 
         verify(customerService, never()).patchContact(anyLong(), anyList());
+    }
+
+    @Test
+    void closeCustomer_returns204WithoutBody() throws Exception {
+        mockMvc.perform(delete("/api/customers/7"))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(customerService).closeCustomer(7L);
+    }
+
+    @Test
+    void closeCustomer_unknown_returns404Problem() throws Exception {
+        doThrow(new ResourceNotFoundException("Customer 7 not found")).when(customerService).closeCustomer(7L);
+
+        mockMvc.perform(delete("/api/customers/7"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Customer 7 not found"));
     }
 }
