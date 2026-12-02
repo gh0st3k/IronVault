@@ -19,7 +19,10 @@ class IbanTest {
             "1, ES8099990001450000000001",
             "42, ES8399990001490000000042",
             "1000000000, ES1999990001411000000000",   // the control digit comes out as 10 and becomes 1
-            "9999999999, ES9199990001409999999999"
+            "9999999999, ES9199990001409999999999",
+            "85, ES9799990001410000000085",           // highest check digits the standard allows
+            "259, ES9899990001450000000259",
+            "46, ES0299990001470000000046"            // lowest check digits the standard allows
     })
     void givenAccountNumber_whenGenerated_thenIbanHasTheRightDigits(long accountNumber, String expected) {
         assertEquals(expected, Iban.generate(accountNumber));
@@ -40,7 +43,7 @@ class IbanTest {
     }
 
     @ParameterizedTest
-    @ValueSource(longs = {0, 1, 7, 42, 999, 1234567890L, 9999999999L})
+    @ValueSource(longs = {0, 1, 7, 42, 46, 85, 259, 999, 1234567890L, 9999999999L})
     void givenGeneratedIban_whenValidated_thenItIsValid(long accountNumber) {
         assertTrue(Iban.isValid(Iban.generate(accountNumber)));
     }
@@ -62,7 +65,10 @@ class IbanTest {
             "FR1420041010050500013M02606",  // French
             "ES912100041845020005133",      // 23 characters
             "ES91210004184502000513320",    // 25 characters
-            "ES91210004184502000513A2"      // letter inside the number
+            "ES91210004184502000513A2",     // letter inside the number
+            "ES0099990001410000000085",     // 00 is 97 modulo 97, but check digits go from 02 to 98
+            "ES0199990001450000000259",     // 01 is 98 modulo 97
+            "ES9999990001470000000046"      // 99 is 02 modulo 97
     })
     void givenWrongIban_whenValidated_thenItIsNotValid(String iban) {
         assertFalse(Iban.isValid(iban));
