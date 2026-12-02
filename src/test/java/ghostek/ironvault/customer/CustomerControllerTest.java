@@ -1,5 +1,6 @@
 package ghostek.ironvault.customer;
 
+import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.common.security.SecurityConfig;
 import ghostek.ironvault.customer.dto.CustomerResponse;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -84,5 +86,43 @@ class CustomerControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
 
         verify(customerService, never()).registerCustomer(any());
+    }
+
+    // The service hands over the whole entity: the controller must only show the public fields
+    @Test
+    void getCustomer_existing_returns200WithoutPrivateFields() throws Exception {
+        Customer customer = new Customer();
+        customer.setId(7L);
+        customer.setFirstName("Ana");
+        customer.setEmail("ana@example.com");
+        customer.setPasswordHash("$argon2id$fake");
+        when(customerService.getById(7L)).thenReturn(customer);
+
+        mockMvc.perform(get("/api/customers/7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.firstName").value("Ana"))
+                .andExpect(jsonPath("$.email").doesNotExist())
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+    }
+
+    @Test
+    void getCustomer_missing_returns404Problem() throws Exception {
+        when(customerService.getById(7L)).thenThrow(new ResourceNotFoundException("Customer 7 not found"));
+
+        mockMvc.perform(get("/api/customers/7"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Customer 7 not found"));
+    }
+
+    // The id is a Long: anything else is the client's mistake, answered before the service runs
+    @Test
+    void getCustomer_idNotANumber_returns400AndNeverCallsTheService() throws Exception {
+        mockMvc.perform(get("/api/customers/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+
+        verify(customerService, never()).getById(any());
     }
 }
