@@ -16,14 +16,17 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.node.StringNode;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -64,7 +67,7 @@ class CustomerControllerTest {
 
     @Test
     void createCustomer_validBody_returns201WithLocationOfTheNewId() throws Exception {
-        when(customerService.registerCustomer(any())).thenReturn(new CustomerResponse(7L, "Ana"));
+        when(customerService.registerCustomer(any())).thenReturn(new CustomerResponse(7L, "Ana", null));
 
         mockMvc.perform(post("/api/customers").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isCreated())
@@ -111,7 +114,22 @@ class CustomerControllerTest {
                 .andExpect(jsonPath("$.id").value(7))
                 .andExpect(jsonPath("$.firstName").value("Ana"))
                 .andExpect(jsonPath("$.email").doesNotExist())
-                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+                .andExpect(jsonPath("$.passwordHash").doesNotExist())
+                .andExpect(jsonPath("$.closedAt").isEmpty());
+    }
+
+    // A closed customer is still there, with the time it was closed (ISO 8601)
+    @Test
+    void getCustomer_closed_showsWhenItWasClosed() throws Exception {
+        Customer customer = new Customer();
+        customer.setId(7L);
+        customer.setFirstName("Ana");
+        customer.setClosedAt(OffsetDateTime.parse("2026-11-30T09:00:00Z"));
+        when(customerService.getById(7L)).thenReturn(customer);
+
+        mockMvc.perform(get("/api/customers/7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.closedAt").value("2026-11-30T09:00:00Z"));
     }
 
     @Test
@@ -173,5 +191,24 @@ class CustomerControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
 
         verify(customerService, never()).patchContact(anyLong(), anyList());
+    }
+
+    @Test
+    void closeCustomer_returns204WithoutBody() throws Exception {
+        mockMvc.perform(delete("/api/customers/7"))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(customerService).closeCustomer(7L);
+    }
+
+    @Test
+    void closeCustomer_unknown_returns404Problem() throws Exception {
+        doThrow(new ResourceNotFoundException("Customer 7 not found")).when(customerService).closeCustomer(7L);
+
+        mockMvc.perform(delete("/api/customers/7"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Customer 7 not found"));
     }
 }

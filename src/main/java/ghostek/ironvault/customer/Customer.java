@@ -55,4 +55,11 @@ public class Customer {
 
     @Column(nullable = false)
     private LocalDate birthDate;
+
+    // When the customer was closed (DELETE /api/customers/{id}); null while active
+    private OffsetDateTime closedAt;
+
+    public boolean isClosed() {
+        return closedAt != null;
+    }
 }

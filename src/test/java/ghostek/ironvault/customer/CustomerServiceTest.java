@@ -19,10 +19,13 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -148,8 +151,40 @@ class CustomerServiceTest {
 
         Page<CustomerResponse> page = customerService.listCustomers(PageRequest.of(0, 20));
 
-        assertEquals(List.of(new CustomerResponse(1L, "Ana")), page.getContent());
+        assertEquals(List.of(new CustomerResponse(1L, "Ana", null)), page.getContent());
         assertEquals(1, page.getTotalElements());
+    }
+
+    @Test
+    void closeCustomer_activeCustomer_recordsWhenItWasClosed() {
+        Customer ana = new Customer();
+        when(customerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(ana));
+        OffsetDateTime before = OffsetDateTime.now();
+
+        customerService.closeCustomer(1L);
+
+        assertNotNull(ana.getClosedAt());
+        assertFalse(ana.getClosedAt().isBefore(before));
+    }
+
+    // DELETE is idempotent: closing a closed customer changes nothing and keeps the first date
+    @Test
+    void closeCustomer_alreadyClosed_keepsTheFirstDate() {
+        OffsetDateTime firstClose = OffsetDateTime.parse("2026-11-30T10:00:00+01:00");
+        Customer ana = new Customer();
+        ana.setClosedAt(firstClose);
+        when(customerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(ana));
+
+        customerService.closeCustomer(1L);
+
+        assertEquals(firstClose, ana.getClosedAt());
+    }
+
+    @Test
+    void closeCustomer_unknownCustomer_throwsNotFound() {
+        when(customerRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> customerService.closeCustomer(99L));
     }
 
     private static CustomerRequest validRequest() {
