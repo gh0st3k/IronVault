@@ -18,7 +18,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -141,16 +140,19 @@ public class CustomerService {
         }
     }
 
-    // A value of the wrong kind, like an object where the address should be text, cannot be read back.
-    // The exception's path names the field
+    // Every value must be a JSON string. Jackson would turn 612345678 or true into text by itself, so the
+    // kind is checked on the JSON first. A null or removed value is left to the validation (required)
     private ContactDetails readContact(JsonNode patched) {
-        try {
-            return jsonMapper.treeToValue(patched, ContactDetails.class);
-        } catch (JacksonException e) {
-            String field = e.getPath().isEmpty() ? "value" : e.getPath().getLast().getPropertyName();
-            throw new InvalidPatchException("The patch gives a field a value of the wrong type",
-                    Map.of(field, "Must be text"));
+        Map<String, String> errors = new TreeMap<>();
+        patched.properties().forEach(field -> {
+            if (!field.getValue().isString() && !field.getValue().isNull()) {
+                errors.put(field.getKey(), "Must be text");
+            }
+        });
+        if (!errors.isEmpty()) {
+            throw new InvalidPatchException("The patch gives a field a value of the wrong type", errors);
         }
+        return jsonMapper.treeToValue(patched, ContactDetails.class);
     }
 
     // Same normalization as at registration, done before the checks so " Ana@Example.COM " is accepted

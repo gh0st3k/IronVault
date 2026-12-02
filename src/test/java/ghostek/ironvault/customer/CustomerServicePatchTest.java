@@ -100,6 +100,8 @@ class CustomerServicePatchTest {
             {"op": "remove", "path": "/phone"}                                 | phone   | Phone number is required
             {"op": "replace", "path": "/address", "value": "   "}              | address | Address is required
             {"op": "replace", "path": "/address", "value": {"street": "Nova"}} | address | Must be text
+            {"op": "replace", "path": "/phone", "value": 612345678}            | phone   | Must be text
+            {"op": "replace", "path": "/address", "value": true}               | address | Must be text
             """)
     void patchContact_resultBreaksARule_isRefusedWithTheErrors(String operation, String field, String message) {
         when(customerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(ana));
