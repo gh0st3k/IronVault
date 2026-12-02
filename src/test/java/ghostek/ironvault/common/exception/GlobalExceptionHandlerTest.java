@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.sql.SQLException;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.allOf;
@@ -66,6 +67,16 @@ class GlobalExceptionHandlerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.title").value("Patch cannot be applied"))
                 .andExpect(jsonPath("$.detail").value("Nothing to patch at /phone"));
+    }
+
+    // RFC 5789: a patch that would leave the resource invalid is 422, with the same errors map as a 400
+    @Test
+    void invalidPatch_returns422WithTheErrors() throws Exception {
+        mockMvc.perform(get("/test/invalid-patch"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Invalid patch"))
+                .andExpect(jsonPath("$.errors.email").value("Please provide a valid email address"));
     }
 
     @Test
@@ -140,6 +151,12 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/json-patch")
         void jsonPatch() {
             throw new JsonPatchFailedException("Nothing to patch at /phone");
+        }
+
+        @GetMapping("/test/invalid-patch")
+        void invalidPatch() {
+            throw new InvalidPatchException("The patch would leave the customer with invalid data",
+                    Map.of("email", "Please provide a valid email address"));
         }
 
         // Same chain as on PostgreSQL: Spring wraps Hibernate's exception, which wraps the driver's,
