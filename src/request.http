@@ -86,15 +86,15 @@ Content-Type: application/json
 ### Without a token: 401 as ProblemDetail, with a WWW-Authenticate: Bearer header
 GET http://localhost:8080/api/customers/1
 
-### Read a customer: 200, or 404 as ProblemDetail for an unknown id
+### Read Ana's own record: 200. Another customer's id, or one that does not exist: 403 as ProblemDetail
 GET http://localhost:8080/api/customers/1
 Authorization: Bearer {{token}}
 
-### List customers: first page, 20 per page, ordered by id
+### List customers: admin only, so Ana's token gets 403 as ProblemDetail
 GET http://localhost:8080/api/customers
 Authorization: Bearer {{token}}
 
-### Second page of 5
+### Second page of 5 (admin only too)
 GET http://localhost:8080/api/customers?page=1&size=5
 Authorization: Bearer {{token}}
 

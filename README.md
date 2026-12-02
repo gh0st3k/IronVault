@@ -45,10 +45,10 @@ Docker must be running: the integration tests start their own PostgreSQL 18 with
 | Method | Path | Answers |
 |---|---|---|
 | `POST` | `/api/customers` | `201 Created` + `Location`, `400` invalid data or under 18, `409` document or email already registered |
-| `GET` | `/api/customers?page=0&size=20` | `200` with one page ordered by id (`content` + `page` totals), at most 100 per page; a `sort` parameter is ignored |
-| `GET` | `/api/customers/{id}` | `200` (with `closedAt`, null while active), or `404` |
-| `PATCH` | `/api/customers/{id}` | JSON Patch (`application/json-patch+json`) on `/email`, `/phone`, `/address`: `204`, `400` malformed patch, `404`, `409` failed `test`, email of another customer or closed customer, `415` other media type, `422` other path or invalid result |
-| `DELETE` | `/api/customers/{id}` | `204`, also when already closed (the first closing date is kept); the customer stays as a record with `closedAt`, and its document and email stay taken, so registering them again is `409`; `404` |
+| `GET` | `/api/customers?page=0&size=20` | Admin only (`403` for a customer). `200` with one page ordered by id (`content` + `page` totals), at most 100 per page; a `sort` parameter is ignored |
+| `GET` | `/api/customers/{id}` | The customer themselves or an admin. `200` (with `closedAt`, null while active), or `404` |
+| `PATCH` | `/api/customers/{id}` | The customer themselves or an admin. JSON Patch (`application/json-patch+json`) on `/email`, `/phone`, `/address`: `204`, `400` malformed patch, `404`, `409` failed `test`, email of another customer or closed customer, `415` other media type, `422` other path or invalid result |
+| `DELETE` | `/api/customers/{id}` | The customer themselves or an admin. `204`, also when already closed (the first closing date is kept); the customer stays as a record with `closedAt`, and its document and email stay taken, so registering them again is `409`; `404` |
 | `POST` | `/api/auth/login` | `{email, password}` → `200` with `{accessToken, tokenType: "Bearer", expiresIn: 900}` (JWT: `sub` = customer id, `roles`); `401` wrong email or password or closed customer (one message for all); `400` blank field |
 
 Errors follow RFC 9457 (`application/problem+json`). Validation errors list each wrong field in `errors`.
@@ -56,7 +56,9 @@ Errors follow RFC 9457 (`application/problem+json`). Validation errors list each
 Every endpoint needs the access token from `POST /api/auth/login` in an `Authorization: Bearer <accessToken>`
 header, except registering (`POST /api/customers`), logging in, the API docs and `/actuator/health`. Without a
 valid token (missing, expired, tampered with or issued by someone else) the answer is a `401` problem with a
-`WWW-Authenticate: Bearer` header. In Swagger UI (http://localhost:8080/swagger-ui.html), paste the token
+`WWW-Authenticate: Bearer` header. A valid token that may not do something gets a `403` problem: a customer
+reaches only their own record (the token's `sub` is the customer id), even an id that does not exist is `403`
+for them, and only an admin lists customers or reaches any record. In Swagger UI (http://localhost:8080/swagger-ui.html), paste the token
 with the Authorize button.
 
 ## Project layout

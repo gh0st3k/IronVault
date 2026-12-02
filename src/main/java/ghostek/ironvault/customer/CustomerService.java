@@ -16,6 +16,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -90,11 +91,21 @@ public class CustomerService {
         return CustomerResponse.from(saved);
     }
 
-    // Returns the entity, not a DTO: other modules (accounts) link to it with @ManyToOne
+    // Returns the entity, not a DTO: other modules (accounts) link to it with @ManyToOne. No access rule here:
+    // it is for our own code, which has already decided who may do what
     @Transactional(readOnly = true)
     public Customer getById(Long id) {
         return customerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer " + id + " not found"));
+    }
+
+    // The same customer, for GET /api/customers/{id}: only the customer themselves (the token's subject is the
+    // customer id) or an admin. Anyone else gets 403, even for an id that does not exist, so the answer does not
+    // tell which ids exist. #id is the parameter, authentication the caller
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or #id.toString() == authentication.name")
+    public Customer getCustomer(Long id) {
+        return getById(id);
     }
 
     // For login: the email as the customer typed it, normalized like at registration. Optional, because
@@ -105,8 +116,10 @@ public class CustomerService {
     }
 
     // The client picks the page and its size. The order is always by id: a sort chosen by the client
-    // could order customers by any column, the password hash included
+    // could order customers by any column, the password hash included.
+    // @PreAuthorize: only an admin sees every customer; anyone else gets 403 before the method runs
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
     public Page<CustomerResponse> listCustomers(Pageable pageable) {
         Pageable byId = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id"));
         return customerRepository.findAll(byId).map(CustomerResponse::from);
@@ -114,8 +127,10 @@ public class CustomerService {
 
     // PATCH: the operations run on the customer's contact data as JSON, then the result is read back.
     // The row is locked from the read to the commit, so two patches of one customer run one after the
-    // other: a test operation sees the current data and no change overwrites another
+    // other: a test operation sees the current data and no change overwrites another.
+    // Only the customer themselves or an admin, as for reading
     @Transactional
+    @PreAuthorize("hasRole('ADMIN') or #id.toString() == authentication.name")
     public void patchContact(Long id, List<JsonPatchOperation> operations) {
         Customer customer = findForUpdate(id);
         if (customer.isClosed()) {
@@ -139,8 +154,10 @@ public class CustomerService {
     }
 
     // DELETE: closing keeps the row and records when. Idempotent: a closed customer stays closed with its
-    // first date. Same row lock as patchContact, so a close and a patch of one customer never overlap
+    // first date. Same row lock as patchContact, so a close and a patch of one customer never overlap.
+    // Only the customer themselves or an admin
     @Transactional
+    @PreAuthorize("hasRole('ADMIN') or #id.toString() == authentication.name")
     public void closeCustomer(Long id) {
         Customer customer = findForUpdate(id);
         if (!customer.isClosed()) {

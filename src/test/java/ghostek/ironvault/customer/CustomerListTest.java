@@ -12,7 +12,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDate;
 import java.util.Locale;
 
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -37,7 +37,7 @@ class CustomerListTest {
     void list_firstPageOfTwo_returnsTheFirstTwoByIdAndTheTotals() throws Exception {
         saveAnaBeaAndCarla();
 
-        mockMvc.perform(get("/api/customers").with(jwt()).param("size", "2"))
+        mockMvc.perform(get("/api/customers").with(asAdmin()).param("size", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.content[0].firstName").value("Ana"))
@@ -54,7 +54,7 @@ class CustomerListTest {
     void list_secondPage_returnsTheRest() throws Exception {
         saveAnaBeaAndCarla();
 
-        mockMvc.perform(get("/api/customers").with(jwt()).param("page", "1").param("size", "2"))
+        mockMvc.perform(get("/api/customers").with(asAdmin()).param("page", "1").param("size", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.content[0].firstName").value("Carla"));
@@ -63,7 +63,7 @@ class CustomerListTest {
     // Tema 3: an empty collection is 200 with no items, not 404
     @Test
     void list_noCustomers_returns200WithAnEmptyPage() throws Exception {
-        mockMvc.perform(get("/api/customers").with(jwt()))
+        mockMvc.perform(get("/api/customers").with(asAdmin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isEmpty())
                 .andExpect(jsonPath("$.page.totalElements").value(0));
@@ -72,7 +72,7 @@ class CustomerListTest {
     // A bigger size is lowered to the maximum instead of loading the whole table in one answer
     @Test
     void list_sizeAboveTheMaximum_isLoweredTo100() throws Exception {
-        mockMvc.perform(get("/api/customers").with(jwt()).param("size", "1000"))
+        mockMvc.perform(get("/api/customers").with(asAdmin()).param("size", "1000"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page.size").value(100));
     }
@@ -81,7 +81,7 @@ class CustomerListTest {
     void list_sortAskedByTheClient_isIgnored() throws Exception {
         saveAnaBeaAndCarla();
 
-        mockMvc.perform(get("/api/customers").with(jwt()).param("sort", "firstName,desc"))
+        mockMvc.perform(get("/api/customers").with(asAdmin()).param("sort", "firstName,desc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].firstName").value("Ana"));
     }

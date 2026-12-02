@@ -15,7 +15,8 @@ import java.time.LocalDate;
 import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static ghostek.ironvault.common.security.TestTokens.asAdmin;
+import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -97,7 +98,7 @@ class CustomerPatchTest {
 
     @Test
     void patch_unknownCustomer_returns404() throws Exception {
-        mockMvc.perform(patch("/api/customers/{id}", anaId + 1000).with(jwt())
+        mockMvc.perform(patch("/api/customers/{id}", anaId + 1000).with(asAdmin())
                         .contentType("application/json-patch+json")
                         .content("""
                                 [{"op": "replace", "path": "/phone", "value": "611111111"}]
@@ -106,7 +107,7 @@ class CustomerPatchTest {
     }
 
     private ResultActions patchAna(String body) throws Exception {
-        return mockMvc.perform(patch("/api/customers/{id}", anaId).with(jwt())
+        return mockMvc.perform(patch("/api/customers/{id}", anaId).with(asCustomer(anaId))
                 .contentType("application/json-patch+json")
                 .content(body));
     }

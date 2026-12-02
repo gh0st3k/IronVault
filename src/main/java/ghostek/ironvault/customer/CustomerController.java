@@ -71,10 +71,11 @@ public class CustomerController {
         return new PagedModel<>(customerService.listCustomers(pageable));
     }
 
-    // GET /api/customers/{id}: 200 with the public fields, or 404 as ProblemDetail
+    // GET /api/customers/{id}: 200 with the public fields, 403 for anyone but the customer or an admin, or 404 as
+    // ProblemDetail
     @GetMapping("/{id}")
     public CustomerResponse getCustomer(@PathVariable Long id) {
-        return CustomerResponse.from(customerService.getById(id));
+        return CustomerResponse.from(customerService.getCustomer(id));
     }
 
     // PATCH /api/customers/{id} with a JSON Patch, e.g. [{"op": "replace", "path": "/phone", "value": "611111111"}].
