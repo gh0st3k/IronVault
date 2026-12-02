@@ -18,6 +18,11 @@ repositories {
     mavenCentral()
 }
 
+configurations {
+    // Holds only Mockito's jar, to hand it to the test JVM as a Java agent
+    mockitoAgent
+}
+
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
@@ -61,8 +66,16 @@ dependencies {
 
     // Argon2 Hashing via Bouncy Castle
     implementation 'org.bouncycastle:bcprov-jdk18on:1.86'
+
+    // Same Mockito version the test starters bring, managed by Spring Boot; the agent needs only this jar
+    mockitoAgent('org.mockito:mockito-core') {
+        transitive = false
+    }
 }
 
 tasks.named('test') {
     useJUnitPlatform()
+    // On JDK 21+ Mockito attaching itself at runtime prints a warning, and a future JDK will refuse it.
+    // Loading it as an agent when the JVM starts is the setup Mockito's documentation asks for
+    jvmArgs "-javaagent:${configurations.mockitoAgent.asPath}"
 }
