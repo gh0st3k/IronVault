@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -153,6 +154,22 @@ class CustomerServiceTest {
 
         assertEquals(List.of(new CustomerResponse(1L, "Ana", null)), page.getContent());
         assertEquals(1, page.getTotalElements());
+    }
+
+    // Login looks the customer up by the email as it was typed: same normalization as at registration
+    @Test
+    void findByEmail_typedWithCapitalsAndSpaces_findsTheCustomer() {
+        Customer ana = new Customer();
+        when(customerRepository.findByEmail("ana@example.com")).thenReturn(Optional.of(ana));
+
+        assertSame(ana, customerService.findByEmail(" Ana@Example.COM ").orElseThrow());
+    }
+
+    @Test
+    void findByEmail_unknownEmail_isEmpty() {
+        when(customerRepository.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
+
+        assertTrue(customerService.findByEmail("nobody@example.com").isEmpty());
     }
 
     @Test

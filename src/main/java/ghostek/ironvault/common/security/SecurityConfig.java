@@ -1,11 +1,22 @@
 package ghostek.ironvault.common.security;
 
+import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
 
 @Configuration
 public class SecurityConfig {
@@ -35,5 +46,28 @@ public class SecurityConfig {
                 memory,
                 iterations
         );
+    }
+
+    // Signs the access tokens at login (course page 26): HS256 with a key only this application knows
+    @Bean
+    public JwtEncoder jwtEncoder(@Value("${app.jwt.secret}") String secret) {
+        return new NimbusJwtEncoder(new ImmutableSecret<>(secretKey(secret)));
+    }
+
+    // Checks the signature and the expiry of the token on each request. Only HS256 is accepted, so a token
+    // that names another algorithm in its header is refused
+    @Bean
+    public JwtDecoder jwtDecoder(@Value("${app.jwt.secret}") String secret) {
+        return NimbusJwtDecoder.withSecretKey(secretKey(secret)).macAlgorithm(MacAlgorithm.HS256).build();
+    }
+
+    // HS256 needs a key of at least 256 bits (32 bytes). A shorter one stops the application at start-up
+    // instead of failing at the first login
+    private static SecretKey secretKey(String secret) {
+        byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length < 32) {
+            throw new IllegalStateException("app.jwt.secret must be at least 32 bytes long");
+        }
+        return new SecretKeySpec(bytes, "HmacSHA256");
     }
 }

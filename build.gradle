@@ -73,9 +73,18 @@ dependencies {
     }
 }
 
+// Key that signs the access tokens while developing (bootRun) and in the tests. The packaged application has
+// no key of its own: it refuses to start until JWT_SECRET is set. A JWT_SECRET already set wins here too
+def devJwtSecret = System.getenv('JWT_SECRET') ?: 'ironvault-development-only-secret-0123456789'
+
+tasks.named('bootRun') {
+    environment 'JWT_SECRET', devJwtSecret
+}
+
 tasks.named('test') {
     useJUnitPlatform()
     // On JDK 21+ Mockito attaching itself at runtime prints a warning, and a future JDK will refuse it.
     // Loading it as an agent when the JVM starts is the setup Mockito's documentation asks for
     jvmArgs "-javaagent:${configurations.mockitoAgent.asPath}"
+    environment 'JWT_SECRET', devJwtSecret
 }

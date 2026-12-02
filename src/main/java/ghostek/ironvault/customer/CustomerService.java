@@ -27,6 +27,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -94,6 +95,13 @@ public class CustomerService {
     public Customer getById(Long id) {
         return customerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer " + id + " not found"));
+    }
+
+    // For login: the email as the customer typed it, normalized like at registration. Optional, because
+    // an unknown email is a failed login, not a 404
+    @Transactional(readOnly = true)
+    public Optional<Customer> findByEmail(String email) {
+        return customerRepository.findByEmail(email.trim().toLowerCase(Locale.ROOT));
     }
 
     // The client picks the page and its size. The order is always by id: a sort chosen by the client
