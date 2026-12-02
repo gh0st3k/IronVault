@@ -9,6 +9,7 @@ import ghostek.ironvault.common.patch.JsonPatchOperation;
 import ghostek.ironvault.customer.dto.ContactDetails;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
+import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -17,6 +18,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -38,6 +40,7 @@ public class CustomerService {
 
     private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
+    private final Validator validator;
     private final JsonMapper jsonMapper;
 
     // Both checks and the insert run in one database transaction: all or nothing
@@ -107,12 +110,12 @@ public class CustomerService {
         Customer customer = getById(id);
         refuseOtherPaths(operations);
         JsonNode current = jsonMapper.valueToTree(ContactDetails.from(customer));
-        ContactDetails patched = jsonMapper.treeToValue(JsonPatch.apply(operations, current), ContactDetails.class);
+        ContactDetails patched = normalize(readContact(JsonPatch.apply(operations, current)));
+        validate(patched);
 
-        // Same normalization as at registration
-        customer.setEmail(patched.email().trim().toLowerCase(Locale.ROOT));
-        customer.setPhone(patched.phone().trim());
-        customer.setAddress(patched.address().trim());
+        customer.setEmail(patched.email());
+        customer.setPhone(patched.phone());
+        customer.setAddress(patched.address());
         // No save(): the customer was loaded in this transaction, so Hibernate writes the changes at commit
     }
 
@@ -127,6 +130,37 @@ public class CustomerService {
         }
         if (!errors.isEmpty()) {
             throw new InvalidPatchException("The patch touches data that cannot be changed", errors);
+        }
+    }
+
+    // A value of the wrong kind, like an object where the address should be text, cannot be read back.
+    // The exception's path names the field
+    private ContactDetails readContact(JsonNode patched) {
+        try {
+            return jsonMapper.treeToValue(patched, ContactDetails.class);
+        } catch (JacksonException e) {
+            String field = e.getPath().isEmpty() ? "value" : e.getPath().getLast().getPropertyName();
+            throw new InvalidPatchException("The patch gives a field a value of the wrong type",
+                    Map.of(field, "Must be text"));
+        }
+    }
+
+    // Same normalization as at registration, done before the checks so " Ana@Example.COM " is accepted
+    // as ana@example.com. A blank value becomes null and fails @NotBlank
+    private static ContactDetails normalize(ContactDetails contact) {
+        String email = trimToNull(contact.email());
+        return new ContactDetails(email == null ? null : email.toLowerCase(Locale.ROOT),
+                trimToNull(contact.phone()), trimToNull(contact.address()));
+    }
+
+    // The rules of ContactDetails on the patched data: a broken one refuses the patch with 422 and the
+    // same errors map a 400 has. Two broken rules on one field are joined, as in GlobalExceptionHandler
+    private void validate(ContactDetails contact) {
+        Map<String, String> errors = new TreeMap<>();
+        validator.validate(contact).forEach(violation -> errors.merge(
+                violation.getPropertyPath().toString(), violation.getMessage(), (first, second) -> first + "; " + second));
+        if (!errors.isEmpty()) {
+            throw new InvalidPatchException("The patch would leave the contact data invalid", errors);
         }
     }
 

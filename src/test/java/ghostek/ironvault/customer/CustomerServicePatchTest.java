@@ -3,6 +3,8 @@ package ghostek.ironvault.customer;
 import ghostek.ironvault.common.exception.InvalidPatchException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.common.patch.JsonPatchOperation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,11 +24,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
-// PATCH /api/customers/{id} at service level: the database is a mock, the JSON conversion is the real one
+// PATCH /api/customers/{id} at service level: the database is a mock, the JSON conversion and the
+// validation rules are the real ones
 @ExtendWith(MockitoExtension.class)
 class CustomerServicePatchTest {
 
     private static final JsonMapper JSON = new JsonMapper();
+    private static final Validator VALIDATOR = Validation.buildDefaultValidatorFactory().getValidator();
 
     @Mock
     private CustomerRepository customerRepository;
@@ -39,7 +43,7 @@ class CustomerServicePatchTest {
 
     @BeforeEach
     void setUp() {
-        customerService = new CustomerService(customerRepository, passwordEncoder, JSON);
+        customerService = new CustomerService(customerRepository, passwordEncoder, VALIDATOR, JSON);
         ana = new Customer();
         ana.setId(1L);
         ana.setEmail("ana@example.com");
@@ -82,6 +86,25 @@ class CustomerServicePatchTest {
 
         assertEquals(Map.of(path, "Only /email, /phone and /address can be patched"),
                 e.getBody().getProperties().get("errors"));
+        assertEquals("600000000", ana.getPhone());
+    }
+
+    // The result follows the same rules as a registration; if it breaks one, nothing changes
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            {"op": "replace", "path": "/email", "value": "not-an-email"}       | email   | Please provide a valid email address
+            {"op": "remove", "path": "/phone"}                                 | phone   | Phone number is required
+            {"op": "replace", "path": "/address", "value": "   "}              | address | Address is required
+            {"op": "replace", "path": "/address", "value": {"street": "Nova"}} | address | Must be text
+            """)
+    void patchContact_resultBreaksARule_isRefusedWithTheErrors(String operation, String field, String message) {
+        when(customerRepository.findById(1L)).thenReturn(Optional.of(ana));
+
+        InvalidPatchException e = assertThrows(InvalidPatchException.class,
+                () -> customerService.patchContact(1L, operations("[" + operation + "]")));
+
+        assertEquals(Map.of(field, message), e.getBody().getProperties().get("errors"));
+        assertEquals("ana@example.com", ana.getEmail());
         assertEquals("600000000", ana.getPhone());
     }
 
