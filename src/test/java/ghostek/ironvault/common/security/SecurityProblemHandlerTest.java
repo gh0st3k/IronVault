@@ -12,10 +12,10 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class ProblemAuthenticationEntryPointTest {
+class SecurityProblemHandlerTest {
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
-    private final ProblemAuthenticationEntryPoint entryPoint = new ProblemAuthenticationEntryPoint(jsonMapper);
+    private final SecurityProblemHandler handler = new SecurityProblemHandler(jsonMapper);
 
     // No Authorization header at all: 401, the Bearer challenge and a problem body like any other error
     @Test
@@ -47,7 +47,7 @@ class ProblemAuthenticationEntryPointTest {
             throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/customers");
         MockHttpServletResponse response = new MockHttpServletResponse();
-        entryPoint.commence(request, response, e);
+        handler.commence(request, response, e);
         return response;
     }
 }

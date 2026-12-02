@@ -18,12 +18,12 @@ import java.util.Map;
 // Spring's BearerTokenAuthenticationEntryPoint sets the status (401, or 400 for a malformed header) and the
 // WWW-Authenticate header that says why (RFC 6750), but writes no body. We add a Problem Details body, like
 // every other error of the API. The filter runs before any controller, so @RestControllerAdvice never sees it
-public class ProblemAuthenticationEntryPoint implements AuthenticationEntryPoint {
+public class SecurityProblemHandler implements AuthenticationEntryPoint {
 
     private final AuthenticationEntryPoint bearerEntryPoint = new BearerTokenAuthenticationEntryPoint();
     private final JsonMapper jsonMapper;
 
-    public ProblemAuthenticationEntryPoint(JsonMapper jsonMapper) {
+    public SecurityProblemHandler(JsonMapper jsonMapper) {
         this.jsonMapper = jsonMapper;
     }
 
