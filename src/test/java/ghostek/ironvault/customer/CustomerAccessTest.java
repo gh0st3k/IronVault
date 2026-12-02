@@ -16,6 +16,9 @@ import java.time.LocalDate;
 import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -107,6 +110,22 @@ class CustomerAccessTest {
                 .andExpect(status().isNoContent());
 
         assertEquals("bea.new@example.com", customerRepository.findById(beaId).orElseThrow().getEmail());
+    }
+
+    @Test
+    void delete_anotherCustomer_asCustomer_returns403AndKeepsItOpen() throws Exception {
+        mockMvc.perform(delete("/api/customers/{id}", beaId).with(asCustomer(anaId)))
+                .andExpect(status().isForbidden());
+
+        assertFalse(customerRepository.findById(beaId).orElseThrow().isClosed());
+    }
+
+    @Test
+    void delete_anyCustomer_asAdmin_returns204() throws Exception {
+        mockMvc.perform(delete("/api/customers/{id}", beaId).with(asAdmin()))
+                .andExpect(status().isNoContent());
+
+        assertTrue(customerRepository.findById(beaId).orElseThrow().isClosed());
     }
 
     private static MockHttpServletRequestBuilder patchEmail(Long id, String email) {

@@ -14,8 +14,8 @@ import java.time.OffsetDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -45,7 +45,7 @@ class CustomerCloseTest {
     // The row stays: GET still answers 200 and shows when the customer was closed
     @Test
     void close_keepsTheCustomerAndShowsWhenItWasClosed() throws Exception {
-        mockMvc.perform(delete("/api/customers/{id}", anaId).with(jwt()))
+        mockMvc.perform(delete("/api/customers/{id}", anaId).with(asCustomer(anaId)))
                 .andExpect(status().isNoContent());
 
         assertNotNull(customerRepository.findById(anaId).orElseThrow().getClosedAt());
@@ -56,17 +56,17 @@ class CustomerCloseTest {
 
     @Test
     void close_twice_answers204AgainAndKeepsTheFirstDate() throws Exception {
-        mockMvc.perform(delete("/api/customers/{id}", anaId).with(jwt())).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/customers/{id}", anaId).with(asCustomer(anaId))).andExpect(status().isNoContent());
         OffsetDateTime firstClose = customerRepository.findById(anaId).orElseThrow().getClosedAt();
 
-        mockMvc.perform(delete("/api/customers/{id}", anaId).with(jwt())).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/customers/{id}", anaId).with(asCustomer(anaId))).andExpect(status().isNoContent());
 
         assertEquals(firstClose, customerRepository.findById(anaId).orElseThrow().getClosedAt());
     }
 
     @Test
     void patch_afterClosing_returns409() throws Exception {
-        mockMvc.perform(delete("/api/customers/{id}", anaId).with(jwt())).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/customers/{id}", anaId).with(asCustomer(anaId))).andExpect(status().isNoContent());
 
         mockMvc.perform(patch("/api/customers/{id}", anaId).with(asCustomer(anaId))
                         .contentType("application/json-patch+json")
@@ -79,7 +79,7 @@ class CustomerCloseTest {
 
     @Test
     void close_unknownCustomer_returns404() throws Exception {
-        mockMvc.perform(delete("/api/customers/{id}", anaId + 1000).with(jwt()))
+        mockMvc.perform(delete("/api/customers/{id}", anaId + 1000).with(asAdmin()))
                 .andExpect(status().isNotFound());
     }
 

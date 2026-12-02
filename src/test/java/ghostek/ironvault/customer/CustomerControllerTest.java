@@ -27,7 +27,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -197,7 +196,7 @@ class CustomerControllerTest {
 
     @Test
     void closeCustomer_returns204WithoutBody() throws Exception {
-        mockMvc.perform(delete("/api/customers/7").with(jwt()))
+        mockMvc.perform(delete("/api/customers/7").with(asCustomer(7L)))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
 
@@ -208,7 +207,7 @@ class CustomerControllerTest {
     void closeCustomer_unknown_returns404Problem() throws Exception {
         doThrow(new ResourceNotFoundException("Customer 7 not found")).when(customerService).closeCustomer(7L);
 
-        mockMvc.perform(delete("/api/customers/7").with(jwt()))
+        mockMvc.perform(delete("/api/customers/7").with(asCustomer(7L)))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail").value("Customer 7 not found"));

@@ -154,8 +154,10 @@ public class CustomerService {
     }
 
     // DELETE: closing keeps the row and records when. Idempotent: a closed customer stays closed with its
-    // first date. Same row lock as patchContact, so a close and a patch of one customer never overlap
+    // first date. Same row lock as patchContact, so a close and a patch of one customer never overlap.
+    // Only the customer themselves or an admin
     @Transactional
+    @PreAuthorize("hasRole('ADMIN') or #id.toString() == authentication.name")
     public void closeCustomer(Long id) {
         Customer customer = findForUpdate(id);
         if (!customer.isClosed()) {
