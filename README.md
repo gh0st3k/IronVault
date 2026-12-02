@@ -30,7 +30,9 @@ packaged jar, needs `JWT_SECRET` set or the application refuses to start.
 
 The administrator is not a customer: its login comes from `ADMIN_EMAIL` and `ADMIN_PASSWORD`, set the same way
 (`bootRun` and the tests use `admin@ironvault.example` / `development-only-admin-password` unless the
-variables are already set). Nobody can register or change their email to the admin's.
+variables are already set). A blank email or a password under 12 characters stops the application at startup.
+Nobody can register or change their email to the admin's; pick one no customer already has, because the admin
+is checked first and that customer could no longer log in.
 
 - Example requests: `src/request.http` (IntelliJ HTTP client)
 - API docs: http://localhost:8080/swagger-ui.html
