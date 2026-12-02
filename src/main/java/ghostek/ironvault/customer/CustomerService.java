@@ -2,9 +2,14 @@ package ghostek.ironvault.customer;
 
 import ghostek.ironvault.common.exception.DuplicateResourceException;
 import ghostek.ironvault.common.exception.InvalidInputException;
+import ghostek.ironvault.common.exception.InvalidPatchException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
+import ghostek.ironvault.common.patch.JsonPatch;
+import ghostek.ironvault.common.patch.JsonPatchOperation;
+import ghostek.ironvault.customer.dto.ContactDetails;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
+import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -13,9 +18,15 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 @Service
 @RequiredArgsConstructor
@@ -23,8 +34,13 @@ public class CustomerService {
 
     private static final int MINIMUM_AGE = 18;
 
+    // The only paths a PATCH may touch. Name, document and birth date identify the customer and stay
+    private static final Set<String> CONTACT_PATHS = Set.of("/email", "/phone", "/address");
+
     private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
+    private final Validator validator;
+    private final JsonMapper jsonMapper;
 
     // Both checks and the insert run in one database transaction: all or nothing
     @Transactional
@@ -84,6 +100,80 @@ public class CustomerService {
     public Page<CustomerResponse> listCustomers(Pageable pageable) {
         Pageable byId = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id"));
         return customerRepository.findAll(byId).map(CustomerResponse::from);
+    }
+
+    // PATCH: the operations run on the customer's contact data as JSON, then the result is read back.
+    // The row is locked from the read to the commit, so two patches of one customer run one after the
+    // other: a test operation sees the current data and no change overwrites another
+    @Transactional
+    public void patchContact(Long id, List<JsonPatchOperation> operations) {
+        Customer customer = customerRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer " + id + " not found"));
+        refuseOtherPaths(operations);
+        JsonNode current = jsonMapper.valueToTree(ContactDetails.from(customer));
+        ContactDetails patched = normalize(readContact(JsonPatch.apply(operations, current)));
+        validate(patched);
+
+        // The email is unique. A new one must not belong to another customer; an unchanged one needs no
+        // query. Two patches racing for the same email are stopped by the UNIQUE constraint (also 409)
+        if (!patched.email().equals(customer.getEmail()) && customerRepository.existsByEmail(patched.email())) {
+            throw new DuplicateResourceException("A customer with this email already exists");
+        }
+
+        customer.setEmail(patched.email());
+        customer.setPhone(patched.phone());
+        customer.setAddress(patched.address());
+        // No save(): the customer was loaded in this transaction, so Hibernate writes the changes at commit
+    }
+
+    // Checked before anything is applied, so the whole patch is refused (422, RFC 5789). A missing
+    // operation, or a path that is not a JSON Pointer (none, empty, no leading /), is left to JsonPatch,
+    // which answers 400 for it
+    private static void refuseOtherPaths(List<JsonPatchOperation> operations) {
+        Map<String, String> errors = new TreeMap<>();
+        for (JsonPatchOperation operation : operations) {
+            if (operation != null && operation.path() != null && operation.path().startsWith("/")
+                    && !CONTACT_PATHS.contains(operation.path())) {
+                errors.put(operation.path(), "Only /email, /phone and /address can be patched");
+            }
+        }
+        if (!errors.isEmpty()) {
+            throw new InvalidPatchException("The patch touches data that cannot be changed", errors);
+        }
+    }
+
+    // Every value must be a JSON string. Jackson would turn 612345678 or true into text by itself, so the
+    // kind is checked on the JSON first. A null or removed value is left to the validation (required)
+    private ContactDetails readContact(JsonNode patched) {
+        Map<String, String> errors = new TreeMap<>();
+        patched.properties().forEach(field -> {
+            if (!field.getValue().isString() && !field.getValue().isNull()) {
+                errors.put(field.getKey(), "Must be text");
+            }
+        });
+        if (!errors.isEmpty()) {
+            throw new InvalidPatchException("The patch gives a field a value of the wrong type", errors);
+        }
+        return jsonMapper.treeToValue(patched, ContactDetails.class);
+    }
+
+    // Same normalization as at registration, done before the checks so " Ana@Example.COM " is accepted
+    // as ana@example.com. A blank value becomes null and fails @NotBlank
+    private static ContactDetails normalize(ContactDetails contact) {
+        String email = trimToNull(contact.email());
+        return new ContactDetails(email == null ? null : email.toLowerCase(Locale.ROOT),
+                trimToNull(contact.phone()), trimToNull(contact.address()));
+    }
+
+    // The rules of ContactDetails on the patched data: a broken one refuses the patch with 422 and the
+    // same errors map a 400 has. Two broken rules on one field are joined, as in GlobalExceptionHandler
+    private void validate(ContactDetails contact) {
+        Map<String, String> errors = new TreeMap<>();
+        validator.validate(contact).forEach(violation -> errors.merge(
+                violation.getPropertyPath().toString(), violation.getMessage(), (first, second) -> first + "; " + second));
+        if (!errors.isEmpty()) {
+            throw new InvalidPatchException("The patch would leave the contact data invalid", errors);
+        }
     }
 
     private static String trimToNull(String value) {
