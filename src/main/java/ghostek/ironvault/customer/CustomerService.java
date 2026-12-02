@@ -3,6 +3,9 @@ package ghostek.ironvault.customer;
 import ghostek.ironvault.common.exception.DuplicateResourceException;
 import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
+import ghostek.ironvault.common.patch.JsonPatch;
+import ghostek.ironvault.common.patch.JsonPatchOperation;
+import ghostek.ironvault.customer.dto.ContactDetails;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
 import lombok.RequiredArgsConstructor;
@@ -13,8 +16,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Locale;
 
 @Service
@@ -25,6 +31,7 @@ public class CustomerService {
 
     private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JsonMapper jsonMapper;
 
     // Both checks and the insert run in one database transaction: all or nothing
     @Transactional
@@ -84,6 +91,21 @@ public class CustomerService {
     public Page<CustomerResponse> listCustomers(Pageable pageable) {
         Pageable byId = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id"));
         return customerRepository.findAll(byId).map(CustomerResponse::from);
+    }
+
+    // PATCH: the operations run on the customer's contact data as JSON, then the result is read back.
+    // Read, patch and write happen in one transaction, so nobody changes the customer in between
+    @Transactional
+    public void patchContact(Long id, List<JsonPatchOperation> operations) {
+        Customer customer = getById(id);
+        JsonNode current = jsonMapper.valueToTree(ContactDetails.from(customer));
+        ContactDetails patched = jsonMapper.treeToValue(JsonPatch.apply(operations, current), ContactDetails.class);
+
+        // Same normalization as at registration
+        customer.setEmail(patched.email().trim().toLowerCase(Locale.ROOT));
+        customer.setPhone(patched.phone().trim());
+        customer.setAddress(patched.address().trim());
+        // No save(): the customer was loaded in this transaction, so Hibernate writes the changes at commit
     }
 
     private static String trimToNull(String value) {
