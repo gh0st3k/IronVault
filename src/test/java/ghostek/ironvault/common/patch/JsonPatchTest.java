@@ -200,6 +200,26 @@ class JsonPatchTest {
                 () -> JsonPatch.apply(operations, json("{\"email\": \"ana@example.com\"}")));
     }
 
+    // A body like [null] reads as a list with a null operation: that must be a 400, not a NullPointerException
+    @Test
+    void apply_nullOperation_failsWith400() {
+        List<JsonPatchOperation> operations = read("[null]");
+
+        InvalidInputException e = assertThrows(InvalidInputException.class,
+                () -> JsonPatch.apply(operations, json("{}")));
+        assertEquals("Every patch operation needs an op", e.getMessage());
+    }
+
+    // An explicit "value": null is a JSON null (Jackson reads it as a NullNode), not a missing value
+    @Test
+    void add_explicitNullValue_setsNull() {
+        JsonNode patched = JsonPatch.apply(read("""
+                [{"op": "add", "path": "/secondSurname", "value": null}]
+                """), json("{}"));
+
+        assertEquals(json("{\"secondSurname\": null}"), patched);
+    }
+
     @ParameterizedTest
     @EnumSource(value = JsonPatchOperationType.class, names = {"ADD", "REPLACE", "TEST"})
     void operationWithoutValue_failsWith400(JsonPatchOperationType op) {

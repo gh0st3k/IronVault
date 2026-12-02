@@ -34,7 +34,7 @@ public final class JsonPatch {
     }
 
     private static void applyOne(JsonPatchOperation operation, JsonNode document) {
-        if (operation.op() == null) {
+        if (operation == null || operation.op() == null) {
             throw new InvalidInputException("Every patch operation needs an op");
         }
         JsonPointer pointer = pointerOf(operation.path());
