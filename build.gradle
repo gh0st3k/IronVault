@@ -77,8 +77,14 @@ dependencies {
 // no key of its own: it refuses to start until JWT_SECRET is set. A JWT_SECRET already set wins here too
 def devJwtSecret = System.getenv('JWT_SECRET') ?: 'ironvault-development-only-secret-0123456789'
 
+// The administrator's login while developing and in the tests, the same way: variables already set win
+def devAdminEmail = System.getenv('ADMIN_EMAIL') ?: 'admin@ironvault.example'
+def devAdminPassword = System.getenv('ADMIN_PASSWORD') ?: 'development-only-admin-password'
+
 tasks.named('bootRun') {
     environment 'JWT_SECRET', devJwtSecret
+    environment 'ADMIN_EMAIL', devAdminEmail
+    environment 'ADMIN_PASSWORD', devAdminPassword
 }
 
 tasks.named('test') {
@@ -87,4 +93,6 @@ tasks.named('test') {
     // Loading it as an agent when the JVM starts is the setup Mockito's documentation asks for
     jvmArgs "-javaagent:${configurations.mockitoAgent.asPath}"
     environment 'JWT_SECRET', devJwtSecret
+    environment 'ADMIN_EMAIL', devAdminEmail
+    environment 'ADMIN_PASSWORD', devAdminPassword
 }
