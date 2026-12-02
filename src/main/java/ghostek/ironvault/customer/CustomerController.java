@@ -76,7 +76,7 @@ public class CustomerController {
 
     // PATCH /api/customers/{id} with a JSON Patch, e.g. [{"op": "replace", "path": "/phone", "value": "611111111"}].
     // consumes: any other Content-Type is 415. Changes email, phone or address only (see the service).
-    // 204 with no body: until authentication exists every endpoint is open, so the answer shows nobody's data
+    // 204 with no body: the client knows what it changed, and GET /api/customers/{id} shows the result
     @PatchMapping(path = "/{id}", consumes = JSON_PATCH)
     public ResponseEntity<Void> patchCustomer(@PathVariable Long id, @RequestBody List<JsonPatchOperation> operations) {
         customerService.patchContact(id, operations);
