@@ -38,3 +38,12 @@ out/
 
 application-local.yaml
 .env
+### Coding agents ###
+# Shared and committed: CLAUDE.md, .claude/skills/, .claude/settings.json, .githooks/, docs/team/.
+# Each developer's own files stay out.
+.claude/*
+!.claude/skills/
+!.claude/settings.json
+CLAUDE.local.md
+.mcp.json
+.remember/
