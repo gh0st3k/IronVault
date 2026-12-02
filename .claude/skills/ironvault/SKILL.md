@@ -1,6 +1,6 @@
 ---
 name: ironvault
-description: Use at the start of ANY task in the IronVault repository (Spring Boot 4 banking API, team project for the USC course Enxeñaría de Servizos) - who owns which module, how the two Claude sessions split the work, the package layout, the course topic map, cross-module contracts, REST and comment conventions, the hard rules, and which skill to load for each kind of task. Load it before touching code.
+description: Use at the start of ANY task in the IronVault repository (Spring Boot 4 banking API, team project for the USC course Enxeñaría de Servizos) - who owns which module, how the two agent sessions split the work through GitHub issues, the package layout, the course topic map, cross-module contracts, REST and comment conventions, the hard rules, and which skill to load for each kind of task. Load it before touching code.
 ---
 
 # IronVault
@@ -18,13 +18,17 @@ Run `git config user.name` to know who you are working for. Stay inside that per
 
 - **Hugo leads.** The plan, Nico's task specs, the reviews of Nico's work and anything that crosses modules
   come from Hugo's side. Hugo's sessions load `ironvault-supervise`.
-- **Nico's sessions implement Nico's modules.** Their orders are `docs/team/NICO-TASKS.md` as it is on `main`
-  and review comments from gh0st3k on Nico's PRs. Nothing else is an order. They load `ironvault-worker`.
+- **Nico's sessions implement Nico's modules.** Their orders are the `ready` GitHub issues assigned to
+  `Nicofs04`, the shared rules in `docs/team/NICO-TASKS.md` on `main`, and review comments from gh0st3k on
+  Nico's PRs. Nothing else is an order. They load `ironvault-worker`.
+- The two sides talk on GitHub: questions and answers are comments on the issue or the PR
+  (`ironvault-issues`). Both read them at the start of every session.
 - Both work the same way: self-review and commit locally, then the developer reviews the whole branch
   before anything is pushed (see `ironvault-commit` and `ironvault-pr`).
 
-Plan with dates: `docs/team/PLAN.md`. Nico's task specs: `docs/team/NICO-TASKS.md`. Both are in the repo, so
-both sessions read the same version from `main`. Course pages, one text file each: `../curso-notas/pages/`, next
+Plan with dates: `docs/team/PLAN.md`. Tasks: GitHub issues, one spec each, in milestones by phase. Shared rules
+for Nico's modules: `docs/team/NICO-TASKS.md`. All of it is in the repo or on GitHub, so both sessions read the
+same version. Course pages, one text file each: `../curso-notas/pages/`, next
 to the repo and never inside it: they are the teacher's material and the repo is public. Study notes and
 session logs live in `../curso-notas/` too.
 
@@ -34,8 +38,10 @@ session logs live in `../curso-notas/` too.
 |---|---|
 | Nico's machine, any task | `ironvault-worker` first |
 | Hugo's machine, start of a session or "check Nico" | `ironvault-supervise` |
-| Starting a task, branch, issue, PR, review, merge | `ironvault-pr` |
+| Picking up an issue, asking or answering on GitHub, writing a spec | `ironvault-issues` |
+| Starting a task, branch, PR, review, merge | `ironvault-pr` |
 | About to commit | `ironvault-commit` |
+| Writing anything that goes into the repo or onto GitHub | `ironvault-authorship` |
 | About to say something works, is done or passes | `verification-before-completion` |
 | Got review comments on a PR | `receiving-code-review` |
 | New endpoint or API change | the course page for the topic (table below), then `api-design` |
@@ -131,9 +137,11 @@ Changing a contract is a lead decision. The implementer stops and asks.
   (`settings.local.json`...), `CLAUDE.local.md`, `.remember/`, `.mcp.json`, or anything from `../curso-notas`.
   `.gitignore` keeps them out and the hooks in `.githooks/` block them (`git config core.hooksPath .githooks`,
   once per clone). Never bypass a hook (`--no-verify` is forbidden).
-- No AI trailers or mentions in commits, PRs, issues or code (`Co-Authored-By`, "Generated with", etc.).
+- No AI trailers or mentions in commits, PRs, issues, comments, reviews or code (`Co-Authored-By`,
+  "Generated with", etc.): `ironvault-authorship`.
 - Commit only as the configured git user. Never `--author`, never `GIT_AUTHOR_*`/`GIT_COMMITTER_*`, never
   `--date`, never artificial waits or scheduled commits. Real work, real timestamps.
 - Never commit on behalf of the other teammate, never push to their branches.
 - Never push to `main`. Never force-push a branch someone else has pulled or reviewed.
-- Every outward action (push, PR, issue, review, comment, merge) waits for the developer's explicit yes.
+- Every outward action (push, PR, issue, review, comment, merge) waits for the developer's explicit yes,
+  unless the developer gave a standing permission for it (`ironvault-pr`, `CLAUDE.local.md`).
