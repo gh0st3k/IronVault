@@ -1,6 +1,7 @@
 package ghostek.ironvault.common.security;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import ghostek.ironvault.auth.JwtService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -10,6 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -54,11 +56,15 @@ public class SecurityConfig {
         return new NimbusJwtEncoder(new ImmutableSecret<>(secretKey(secret)));
     }
 
-    // Checks the signature and the expiry of the token on each request. Only HS256 is accepted, so a token
-    // that names another algorithm in its header is refused
+    // Checks the signature, the expiry and the issuer of the token on each request. Only HS256 is accepted, so
+    // a token that names another algorithm in its header is refused
     @Bean
     public JwtDecoder jwtDecoder(@Value("${app.jwt.secret}") String secret) {
-        return NimbusJwtDecoder.withSecretKey(secretKey(secret)).macAlgorithm(MacAlgorithm.HS256).build();
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey(secret))
+                .macAlgorithm(MacAlgorithm.HS256)
+                .build();
+        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(JwtService.ISSUER));
+        return decoder;
     }
 
     // HS256 needs a key of at least 256 bits (32 bytes). A shorter one stops the application at start-up
