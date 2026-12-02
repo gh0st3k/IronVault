@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -20,8 +19,6 @@ import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.DisabledException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -70,17 +67,6 @@ class GlobalExceptionHandlerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.title").value("Patch cannot be applied"))
                 .andExpect(jsonPath("$.detail").value("Nothing to patch at /phone"));
-    }
-
-    // Wrong password and closed customer must look the same from outside: same status, same body
-    @ParameterizedTest
-    @ValueSource(strings = {"bad-credentials", "disabled"})
-    void failedLogin_returns401WithOneMessageForEveryCause(String cause) throws Exception {
-        mockMvc.perform(get("/test/login/{cause}", cause))
-                .andExpect(status().isUnauthorized())
-                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.title").value("Authentication failed"))
-                .andExpect(jsonPath("$.detail").value("Invalid email or password"));
     }
 
     // RFC 5789: a patch that would leave the resource invalid is 422, with the same errors map as a 400
@@ -165,15 +151,6 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/json-patch")
         void jsonPatch() {
             throw new JsonPatchFailedException("Nothing to patch at /phone");
-        }
-
-        // What the AuthenticationManager throws for a wrong password and for a disabled user
-        @GetMapping("/test/login/{cause}")
-        void login(@PathVariable String cause) {
-            if (cause.equals("disabled")) {
-                throw new DisabledException("User is disabled");
-            }
-            throw new BadCredentialsException("Bad credentials");
         }
 
         @GetMapping("/test/invalid-patch")
