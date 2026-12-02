@@ -45,6 +45,7 @@ Docker must be running: the integration tests start their own PostgreSQL 18 with
 | `GET` | `/api/customers/{id}` | `200` (with `closedAt`, null while active), or `404` |
 | `PATCH` | `/api/customers/{id}` | JSON Patch (`application/json-patch+json`) on `/email`, `/phone`, `/address`: `204`, `400` malformed patch, `404`, `409` failed `test`, email of another customer or closed customer, `415` other media type, `422` other path or invalid result |
 | `DELETE` | `/api/customers/{id}` | `204`, also when already closed (the first closing date is kept); the customer stays as a record with `closedAt`, and its document and email stay taken, so registering them again is `409`; `404` |
+| `POST` | `/api/auth/login` | `{email, password}` → `200` with `{accessToken, tokenType: "Bearer", expiresIn: 900}` (JWT: `sub` = customer id, `roles`); `401` wrong email or password or closed customer (one message for all); `400` blank field |
 
 Errors follow RFC 9457 (`application/problem+json`). Validation errors list each wrong field in `errors`.
 
