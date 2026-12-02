@@ -1,10 +1,13 @@
 package ghostek.ironvault.customer;
 
+import ghostek.ironvault.common.exception.InvalidPatchException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.common.patch.JsonPatchOperation;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -12,6 +15,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -57,6 +61,28 @@ class CustomerServicePatchTest {
         assertEquals("ana.lopez@example.com", ana.getEmail());
         assertEquals("611111111", ana.getPhone());
         assertEquals("Rúa Nova 1, Santiago", ana.getAddress());
+    }
+
+    // Name, document, birth date and password hash are not contact data: the whole patch is refused, even
+    // its valid operations, and the error says which path was wrong
+    @ParameterizedTest
+    @CsvSource({"replace, /firstName", "add, /passwordHash", "remove, /birthDate", "test, /documentNumber",
+            "add, /email/alias"})
+    void patchContact_pathOutsideTheContactData_refusesTheWholePatch(String op, String path) {
+        when(customerRepository.findById(1L)).thenReturn(Optional.of(ana));
+        List<JsonPatchOperation> patch = operations("""
+                [
+                  {"op": "replace", "path": "/phone", "value": "611111111"},
+                  {"op": "%s", "path": "%s", "value": "x"}
+                ]
+                """.formatted(op, path));
+
+        InvalidPatchException e = assertThrows(InvalidPatchException.class,
+                () -> customerService.patchContact(1L, patch));
+
+        assertEquals(Map.of(path, "Only /email, /phone and /address can be patched"),
+                e.getBody().getProperties().get("errors"));
+        assertEquals("600000000", ana.getPhone());
     }
 
     @Test

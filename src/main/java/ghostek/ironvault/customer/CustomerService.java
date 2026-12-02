@@ -2,6 +2,7 @@ package ghostek.ironvault.customer;
 
 import ghostek.ironvault.common.exception.DuplicateResourceException;
 import ghostek.ironvault.common.exception.InvalidInputException;
+import ghostek.ironvault.common.exception.InvalidPatchException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.common.patch.JsonPatch;
 import ghostek.ironvault.common.patch.JsonPatchOperation;
@@ -22,12 +23,18 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 @Service
 @RequiredArgsConstructor
 public class CustomerService {
 
     private static final int MINIMUM_AGE = 18;
+
+    // The only paths a PATCH may touch. Name, document and birth date identify the customer and stay
+    private static final Set<String> CONTACT_PATHS = Set.of("/email", "/phone", "/address");
 
     private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
@@ -98,6 +105,7 @@ public class CustomerService {
     @Transactional
     public void patchContact(Long id, List<JsonPatchOperation> operations) {
         Customer customer = getById(id);
+        refuseOtherPaths(operations);
         JsonNode current = jsonMapper.valueToTree(ContactDetails.from(customer));
         ContactDetails patched = jsonMapper.treeToValue(JsonPatch.apply(operations, current), ContactDetails.class);
 
@@ -106,6 +114,20 @@ public class CustomerService {
         customer.setPhone(patched.phone().trim());
         customer.setAddress(patched.address().trim());
         // No save(): the customer was loaded in this transaction, so Hibernate writes the changes at commit
+    }
+
+    // Checked before anything is applied, so the whole patch is refused (422, RFC 5789). A missing
+    // operation or path is left to JsonPatch, which answers 400 for it
+    private static void refuseOtherPaths(List<JsonPatchOperation> operations) {
+        Map<String, String> errors = new TreeMap<>();
+        for (JsonPatchOperation operation : operations) {
+            if (operation != null && operation.path() != null && !CONTACT_PATHS.contains(operation.path())) {
+                errors.put(operation.path(), "Only /email, /phone and /address can be patched");
+            }
+        }
+        if (!errors.isEmpty()) {
+            throw new InvalidPatchException("The patch touches data that cannot be changed", errors);
+        }
     }
 
     private static String trimToNull(String value) {
