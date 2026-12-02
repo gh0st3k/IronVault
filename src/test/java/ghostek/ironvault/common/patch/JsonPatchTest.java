@@ -15,6 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -172,6 +173,17 @@ class JsonPatchTest {
                 """), json("{\"email\": \"ana@example.com\"}"));
 
         assertEquals("new@example.com", patched.get("email").asString());
+    }
+
+    // RFC 6902, section 4.6: numbers are equal when their values are, however they are written
+    @ParameterizedTest
+    @ValueSource(strings = {"1", "1.0", "1.00"})
+    void test_sameNumberWrittenDifferently_passes(String value) {
+        List<JsonPatchOperation> operations = read("""
+                [{"op": "test", "path": "/amount", "value": %s}]
+                """.formatted(value));
+
+        assertDoesNotThrow(() -> JsonPatch.apply(operations, json("{\"amount\": 1.0}")));
     }
 
     @ParameterizedTest

@@ -6,11 +6,18 @@ import tools.jackson.core.JsonPointer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.util.Comparator;
 import java.util.List;
 
 // Applies JSON Patch operations (RFC 6902) to a JSON tree, like the patch utility in the teacher's example repo.
 // Only properties of objects are supported: no endpoint patches arrays
 public final class JsonPatch {
+
+    // Numbers are equal when their values are, so 1 matches 1.0 (RFC 6902, section 4.6). Jackson's plain equals
+    // also compares the node type (int against double), so test uses this with JsonNode.equals(comparator, node)
+    private static final Comparator<JsonNode> SAME_VALUE = (a, b) -> a.isNumber() && b.isNumber()
+            ? a.decimalValue().compareTo(b.decimalValue())
+            : (a.equals(b) ? 0 : 1);
 
     private JsonPatch() {
         // Utility class: only static methods, no instances
@@ -48,7 +55,7 @@ public final class JsonPatch {
             // test changes nothing: it stops the whole patch when the value is not the expected one
             case TEST -> {
                 requireProperty(parent, property, operation.path());
-                if (!parent.get(property).equals(valueOf(operation))) {
+                if (!parent.get(property).equals(SAME_VALUE, valueOf(operation))) {
                     throw new JsonPatchFailedException("The value at " + operation.path() + " is not the expected one");
                 }
             }
