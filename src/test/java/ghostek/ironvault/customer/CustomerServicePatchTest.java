@@ -57,7 +57,7 @@ class CustomerServicePatchTest {
 
     @Test
     void patchContact_replaceEmailAndPhone_storesThemNormalized() {
-        when(customerRepository.findById(1L)).thenReturn(Optional.of(ana));
+        when(customerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(ana));
 
         customerService.patchContact(1L, operations("""
                 [
@@ -77,7 +77,7 @@ class CustomerServicePatchTest {
     @CsvSource({"replace, /firstName", "add, /passwordHash", "remove, /birthDate", "test, /documentNumber",
             "add, /email/alias"})
     void patchContact_pathOutsideTheContactData_refusesTheWholePatch(String op, String path) {
-        when(customerRepository.findById(1L)).thenReturn(Optional.of(ana));
+        when(customerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(ana));
         List<JsonPatchOperation> patch = operations("""
                 [
                   {"op": "replace", "path": "/phone", "value": "611111111"},
@@ -102,7 +102,7 @@ class CustomerServicePatchTest {
             {"op": "replace", "path": "/address", "value": {"street": "Nova"}} | address | Must be text
             """)
     void patchContact_resultBreaksARule_isRefusedWithTheErrors(String operation, String field, String message) {
-        when(customerRepository.findById(1L)).thenReturn(Optional.of(ana));
+        when(customerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(ana));
 
         InvalidPatchException e = assertThrows(InvalidPatchException.class,
                 () -> customerService.patchContact(1L, operations("[" + operation + "]")));
@@ -114,7 +114,7 @@ class CustomerServicePatchTest {
 
     @Test
     void patchContact_emailOfAnotherCustomer_throwsConflict() {
-        when(customerRepository.findById(1L)).thenReturn(Optional.of(ana));
+        when(customerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(ana));
         when(customerRepository.existsByEmail("bea@example.com")).thenReturn(true);
 
         assertThrows(DuplicateResourceException.class, () -> customerService.patchContact(1L, operations("""
@@ -126,7 +126,7 @@ class CustomerServicePatchTest {
     // Her own email, written in capitals, is still hers: no query, no conflict
     @Test
     void patchContact_sameEmailInCapitals_doesNotLookForDuplicates() {
-        when(customerRepository.findById(1L)).thenReturn(Optional.of(ana));
+        when(customerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(ana));
 
         customerService.patchContact(1L, operations("""
                 [{"op": "replace", "path": "/email", "value": "ANA@example.com"}]
@@ -138,7 +138,7 @@ class CustomerServicePatchTest {
 
     @Test
     void patchContact_unknownCustomer_throwsNotFound() {
-        when(customerRepository.findById(99L)).thenReturn(Optional.empty());
+        when(customerRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> customerService.patchContact(99L, operations("""
                 [{"op": "replace", "path": "/phone", "value": "611111111"}]

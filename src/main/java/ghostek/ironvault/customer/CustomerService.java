@@ -104,10 +104,12 @@ public class CustomerService {
     }
 
     // PATCH: the operations run on the customer's contact data as JSON, then the result is read back.
-    // Read, patch and write happen in one transaction, so nobody changes the customer in between
+    // The row is locked from the read to the commit, so two patches of one customer run one after the
+    // other: a test operation sees the current data and no change overwrites another
     @Transactional
     public void patchContact(Long id, List<JsonPatchOperation> operations) {
-        Customer customer = getById(id);
+        Customer customer = customerRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer " + id + " not found"));
         refuseOtherPaths(operations);
         JsonNode current = jsonMapper.valueToTree(ContactDetails.from(customer));
         ContactDetails patched = normalize(readContact(JsonPatch.apply(operations, current)));
