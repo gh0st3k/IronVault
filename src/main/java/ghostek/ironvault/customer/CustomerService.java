@@ -127,8 +127,10 @@ public class CustomerService {
 
     // PATCH: the operations run on the customer's contact data as JSON, then the result is read back.
     // The row is locked from the read to the commit, so two patches of one customer run one after the
-    // other: a test operation sees the current data and no change overwrites another
+    // other: a test operation sees the current data and no change overwrites another.
+    // Only the customer themselves or an admin, as for reading
     @Transactional
+    @PreAuthorize("hasRole('ADMIN') or #id.toString() == authentication.name")
     public void patchContact(Long id, List<JsonPatchOperation> operations) {
         Customer customer = findForUpdate(id);
         if (customer.isClosed()) {

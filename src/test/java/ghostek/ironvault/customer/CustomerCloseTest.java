@@ -68,7 +68,7 @@ class CustomerCloseTest {
     void patch_afterClosing_returns409() throws Exception {
         mockMvc.perform(delete("/api/customers/{id}", anaId).with(jwt())).andExpect(status().isNoContent());
 
-        mockMvc.perform(patch("/api/customers/{id}", anaId).with(jwt())
+        mockMvc.perform(patch("/api/customers/{id}", anaId).with(asCustomer(anaId))
                         .contentType("application/json-patch+json")
                         .content("""
                                 [{"op": "replace", "path": "/phone", "value": "611111111"}]

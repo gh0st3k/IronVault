@@ -9,12 +9,15 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.LocalDate;
 
 import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -87,6 +90,31 @@ class CustomerAccessTest {
     void get_unknownId_asAdmin_returns404() throws Exception {
         mockMvc.perform(get("/api/customers/{id}", beaId + 1000).with(asAdmin()))
                 .andExpect(status().isNotFound());
+    }
+
+    // Another customer's contact details stay as they were
+    @Test
+    void patch_anotherCustomer_asCustomer_returns403AndChangesNothing() throws Exception {
+        mockMvc.perform(patchEmail(beaId, "taken.over@example.com").with(asCustomer(anaId)))
+                .andExpect(status().isForbidden());
+
+        assertEquals("bea@example.com", customerRepository.findById(beaId).orElseThrow().getEmail());
+    }
+
+    @Test
+    void patch_anyCustomer_asAdmin_returns204() throws Exception {
+        mockMvc.perform(patchEmail(beaId, "bea.new@example.com").with(asAdmin()))
+                .andExpect(status().isNoContent());
+
+        assertEquals("bea.new@example.com", customerRepository.findById(beaId).orElseThrow().getEmail());
+    }
+
+    private static MockHttpServletRequestBuilder patchEmail(Long id, String email) {
+        return patch("/api/customers/{id}", id)
+                .contentType("application/json-patch+json")
+                .content("""
+                        [{"op": "replace", "path": "/email", "value": "%s"}]
+                        """.formatted(email));
     }
 
     private static Customer customer(String documentNumber, String email) {

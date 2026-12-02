@@ -156,7 +156,7 @@ class CustomerControllerTest {
 
     @Test
     void patchCustomer_jsonPatchBody_returns204AndPassesTheOperations() throws Exception {
-        mockMvc.perform(patch("/api/customers/7").with(jwt())
+        mockMvc.perform(patch("/api/customers/7").with(asCustomer(7L))
                         .contentType("application/json-patch+json")
                         .content("""
                                 [{"op": "replace", "path": "/phone", "value": "611111111"}]
@@ -171,7 +171,7 @@ class CustomerControllerTest {
     // A JSON Patch is a list of instructions, not the new data: plain JSON is the wrong media type
     @Test
     void patchCustomer_plainJsonBody_returns415AndNeverCallsTheService() throws Exception {
-        mockMvc.perform(patch("/api/customers/7").with(jwt())
+        mockMvc.perform(patch("/api/customers/7").with(asCustomer(7L))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 [{"op": "replace", "path": "/phone", "value": "611111111"}]
@@ -184,7 +184,7 @@ class CustomerControllerTest {
     // move is valid JSON Patch, but not one of the operations we support: the body cannot be read
     @Test
     void patchCustomer_unsupportedOperation_returns400AndNeverCallsTheService() throws Exception {
-        mockMvc.perform(patch("/api/customers/7").with(jwt())
+        mockMvc.perform(patch("/api/customers/7").with(asCustomer(7L))
                         .contentType("application/json-patch+json")
                         .content("""
                                 [{"op": "move", "from": "/phone", "path": "/address"}]
