@@ -180,6 +180,40 @@ class AccountApiTest {
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
+    @Test
+    void list_customerWithTwoAccounts_returnsBothInOpeningOrder() throws Exception {
+        long customerId = registerCustomer();
+        String first = openAccount(customerId);
+        String second = ibanOf(open(customerId, "SAVINGS", "GBP").andExpect(status().isCreated()).andReturn());
+        // Another customer's account must not appear in the list
+        openAccount(registerCustomer());
+
+        mockMvc.perform(get("/api/customers/{customerId}/accounts", customerId).with(asCustomer(customerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].iban").value(first))
+                .andExpect(jsonPath("$[1].iban").value(second))
+                .andExpect(jsonPath("$[1].type").value("SAVINGS"))
+                .andExpect(jsonPath("$[1].currency").value("GBP"));
+    }
+
+    @Test
+    void list_customerWithoutAccounts_returnsEmptyList() throws Exception {
+        long customerId = registerCustomer();
+
+        mockMvc.perform(get("/api/customers/{customerId}/accounts", customerId).with(asCustomer(customerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void list_unknownCustomer_returns404() throws Exception {
+        mockMvc.perform(get("/api/customers/{customerId}/accounts", UNKNOWN_CUSTOMER).with(asAdmin()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+    }
+
     private String openAccount(long customerId) throws Exception {
         return ibanOf(open(customerId, "CHECKING", "EUR").andExpect(status().isCreated()).andReturn());
     }

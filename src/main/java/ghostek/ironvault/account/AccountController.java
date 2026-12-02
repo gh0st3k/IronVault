@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.util.List;
 
 // @RestController = @Controller + @ResponseBody: what each method returns is written as JSON
 @RestController
@@ -42,6 +43,12 @@ public class AccountController {
         return ResponseEntity
                 .created(location)
                 .body(created);
+    }
+
+    // GET /api/customers/{customerId}/accounts: 200 with the list, [] when the customer has none
+    @GetMapping("/customers/{customerId}/accounts")
+    public List<AccountResponse> listByCustomer(@PathVariable Long customerId) {
+        return accountService.listByCustomer(customerId);
     }
 
     // GET /api/accounts/{iban}: 200 with the account, or 404 as ProblemDetail

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -46,6 +47,15 @@ public class AccountService {
     @Transactional(readOnly = true)
     public AccountResponse getByIban(String iban) {
         return AccountResponse.from(getEntityByIban(iban));
+    }
+
+    // An unknown customer is a 404; a customer without accounts is an empty list, not an error
+    @Transactional(readOnly = true)
+    public List<AccountResponse> listByCustomer(Long customerId) {
+        customerService.getById(customerId);
+        return accountRepository.findByCustomerIdOrderByIdAsc(customerId).stream()
+                .map(AccountResponse::from)
+                .toList();
     }
 
     // Returns the entity for the other services of our modules (cards, transactions), which change it inside
