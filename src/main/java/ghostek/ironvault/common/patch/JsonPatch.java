@@ -45,7 +45,13 @@ public final class JsonPatch {
                 requireProperty(parent, property, operation.path());
                 parent.set(property, valueOf(operation));
             }
-            default -> throw new InvalidInputException("Unsupported patch operation: " + operation.op());
+            // test changes nothing: it stops the whole patch when the value is not the expected one
+            case TEST -> {
+                requireProperty(parent, property, operation.path());
+                if (!parent.get(property).equals(valueOf(operation))) {
+                    throw new JsonPatchFailedException("The value at " + operation.path() + " is not the expected one");
+                }
+            }
         }
     }
 

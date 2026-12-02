@@ -145,8 +145,35 @@ class JsonPatchTest {
                 () -> JsonPatch.apply(operations, json("{\"email\": \"ana@example.com\"}")));
     }
 
+    // test lets a client say "change the email only if it is still this one"
+    @Test
+    void test_matchingValue_letsTheNextOperationsRun() {
+        JsonNode patched = JsonPatch.apply(read("""
+                [
+                  {"op": "test", "path": "/email", "value": "ana@example.com"},
+                  {"op": "replace", "path": "/email", "value": "new@example.com"}
+                ]
+                """), json("{\"email\": \"ana@example.com\"}"));
+
+        assertEquals("new@example.com", patched.get("email").asString());
+    }
+
     @ParameterizedTest
-    @EnumSource(value = JsonPatchOperationType.class, names = {"ADD", "REPLACE"})
+    @ValueSource(strings = {"/email", "/phone"})
+    void test_differentOrMissingValue_failsWith409(String path) {
+        List<JsonPatchOperation> operations = read("""
+                [
+                  {"op": "test", "path": "%s", "value": "someone@example.com"},
+                  {"op": "replace", "path": "/email", "value": "new@example.com"}
+                ]
+                """.formatted(path));
+
+        assertThrows(JsonPatchFailedException.class,
+                () -> JsonPatch.apply(operations, json("{\"email\": \"ana@example.com\"}")));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = JsonPatchOperationType.class, names = {"ADD", "REPLACE", "TEST"})
     void operationWithoutValue_failsWith400(JsonPatchOperationType op) {
         List<JsonPatchOperation> operations = List.of(new JsonPatchOperation(op, "/email", null));
 
