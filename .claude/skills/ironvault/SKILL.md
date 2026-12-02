@@ -106,7 +106,7 @@ A module never reaches into another module's repository: call its service, or li
 | Contract | Owner | Used by |
 |---|---|---|
 | `CustomerService.getById(Long id)` returns the `Customer` entity or throws `ResourceNotFoundException` (404) | Hugo | accounts (`@ManyToOne Customer`) |
-| `TransferCompleted` record event in `ghostek.ironvault.transaction`, published after commit (fields in NICO-TASKS) | Nico | notifications (SSE) |
+| `TransferCompleted` record event in `ghostek.ironvault.transaction`, published after commit (fields in issue #48) | Nico | notifications (SSE) |
 | `GlobalExceptionHandler` in `common.exception` maps exceptions to ProblemDetail | Hugo | everyone: new mappings go in their own small PR, reviewed by Hugo |
 | JWT: `sub` = customer id, `roles` claim (CUSTOMER, ADMIN) | Hugo (phase 2) | `@PreAuthorize` in Nico's controllers |
 | Flyway: V1 customers (Hugo). Next free number at the time you write it: `git fetch && git ls-tree --name-only origin/main src/main/resources/db/migration/` | both | — |
