@@ -14,6 +14,7 @@ import java.time.OffsetDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -48,7 +49,7 @@ class CustomerCloseTest {
                 .andExpect(status().isNoContent());
 
         assertNotNull(customerRepository.findById(anaId).orElseThrow().getClosedAt());
-        mockMvc.perform(get("/api/customers/{id}", anaId).with(jwt()))
+        mockMvc.perform(get("/api/customers/{id}", anaId).with(asCustomer(anaId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.closedAt").isNotEmpty());
     }

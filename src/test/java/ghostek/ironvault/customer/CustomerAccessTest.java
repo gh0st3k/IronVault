@@ -56,6 +56,39 @@ class CustomerAccessTest {
                 .andExpect(jsonPath("$.page.totalElements").value(2));
     }
 
+    @Test
+    void get_ownRecord_asCustomer_returns200() throws Exception {
+        mockMvc.perform(get("/api/customers/{id}", anaId).with(asCustomer(anaId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(anaId));
+    }
+
+    @Test
+    void get_anotherCustomer_asCustomer_returns403() throws Exception {
+        mockMvc.perform(get("/api/customers/{id}", beaId).with(asCustomer(anaId)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void get_anyCustomer_asAdmin_returns200() throws Exception {
+        mockMvc.perform(get("/api/customers/{id}", beaId).with(asAdmin()))
+                .andExpect(status().isOk());
+    }
+
+    // An id that does not exist is not the customer's own either: 403, so a customer cannot find out which
+    // ids exist. Only an admin sees the 404
+    @Test
+    void get_unknownId_asCustomer_returns403() throws Exception {
+        mockMvc.perform(get("/api/customers/{id}", beaId + 1000).with(asCustomer(anaId)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void get_unknownId_asAdmin_returns404() throws Exception {
+        mockMvc.perform(get("/api/customers/{id}", beaId + 1000).with(asAdmin()))
+                .andExpect(status().isNotFound());
+    }
+
     private static Customer customer(String documentNumber, String email) {
         Customer customer = new Customer();
         customer.setDocumentType(DocumentType.DNI);

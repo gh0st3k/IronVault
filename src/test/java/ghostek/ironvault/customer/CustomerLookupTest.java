@@ -12,7 +12,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
 
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static ghostek.ironvault.common.security.TestTokens.asAdmin;
+import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -38,7 +39,7 @@ class CustomerLookupTest {
     void getById_existingCustomer_returns200WithoutPrivateData() throws Exception {
         Customer saved = customerRepository.save(customer());
 
-        mockMvc.perform(get("/api/customers/{id}", saved.getId()).with(jwt()))
+        mockMvc.perform(get("/api/customers/{id}", saved.getId()).with(asCustomer(saved.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(saved.getId().intValue()))
                 .andExpect(jsonPath("$.firstName").value("Ana"))
@@ -48,7 +49,7 @@ class CustomerLookupTest {
 
     @Test
     void getById_unknownCustomer_returns404AsProblemDetail() throws Exception {
-        mockMvc.perform(get("/api/customers/{id}", 999_999).with(jwt()))
+        mockMvc.perform(get("/api/customers/{id}", 999_999).with(asAdmin()))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(404))

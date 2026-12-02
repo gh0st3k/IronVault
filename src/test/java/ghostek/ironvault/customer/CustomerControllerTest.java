@@ -19,6 +19,7 @@ import tools.jackson.databind.node.StringNode;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -108,9 +109,9 @@ class CustomerControllerTest {
         customer.setFirstName("Ana");
         customer.setEmail("ana@example.com");
         customer.setPasswordHash("$argon2id$fake");
-        when(customerService.getById(7L)).thenReturn(customer);
+        when(customerService.getCustomer(7L)).thenReturn(customer);
 
-        mockMvc.perform(get("/api/customers/7").with(jwt()))
+        mockMvc.perform(get("/api/customers/7").with(asCustomer(7L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(7))
                 .andExpect(jsonPath("$.firstName").value("Ana"))
@@ -126,18 +127,18 @@ class CustomerControllerTest {
         customer.setId(7L);
         customer.setFirstName("Ana");
         customer.setClosedAt(OffsetDateTime.parse("2026-11-30T09:00:00Z"));
-        when(customerService.getById(7L)).thenReturn(customer);
+        when(customerService.getCustomer(7L)).thenReturn(customer);
 
-        mockMvc.perform(get("/api/customers/7").with(jwt()))
+        mockMvc.perform(get("/api/customers/7").with(asCustomer(7L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.closedAt").value("2026-11-30T09:00:00Z"));
     }
 
     @Test
     void getCustomer_missing_returns404Problem() throws Exception {
-        when(customerService.getById(7L)).thenThrow(new ResourceNotFoundException("Customer 7 not found"));
+        when(customerService.getCustomer(7L)).thenThrow(new ResourceNotFoundException("Customer 7 not found"));
 
-        mockMvc.perform(get("/api/customers/7").with(jwt()))
+        mockMvc.perform(get("/api/customers/7").with(asCustomer(7L)))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail").value("Customer 7 not found"));
@@ -146,7 +147,7 @@ class CustomerControllerTest {
     // The id is a Long: anything else is the client's mistake, answered before the service runs
     @Test
     void getCustomer_idNotANumber_returns400AndNeverCallsTheService() throws Exception {
-        mockMvc.perform(get("/api/customers/abc").with(jwt()))
+        mockMvc.perform(get("/api/customers/abc").with(asCustomer(7L)))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
 

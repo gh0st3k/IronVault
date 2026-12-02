@@ -91,11 +91,21 @@ public class CustomerService {
         return CustomerResponse.from(saved);
     }
 
-    // Returns the entity, not a DTO: other modules (accounts) link to it with @ManyToOne
+    // Returns the entity, not a DTO: other modules (accounts) link to it with @ManyToOne. No access rule here:
+    // it is for our own code, which has already decided who may do what
     @Transactional(readOnly = true)
     public Customer getById(Long id) {
         return customerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer " + id + " not found"));
+    }
+
+    // The same customer, for GET /api/customers/{id}: only the customer themselves (the token's subject is the
+    // customer id) or an admin. Anyone else gets 403, even for an id that does not exist, so the answer does not
+    // tell which ids exist. #id is the parameter, authentication the caller
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or #id.toString() == authentication.name")
+    public Customer getCustomer(Long id) {
+        return getById(id);
     }
 
     // For login: the email as the customer typed it, normalized like at registration. Optional, because
