@@ -3,6 +3,9 @@ package ghostek.ironvault.customer;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -48,6 +51,14 @@ public class CustomerController {
         return ResponseEntity
                 .created(location)
                 .body(created);
+    }
+
+    // GET /api/customers?page=0&size=20: Spring builds the Pageable from the page and size parameters.
+    // PagedModel writes the items under "content" and the totals under "page"; Spring Data warns that
+    // writing a Page directly is not a stable JSON format
+    @GetMapping
+    public PagedModel<CustomerResponse> listCustomers(@PageableDefault(size = 20) Pageable pageable) {
+        return new PagedModel<>(customerService.listCustomers(pageable));
     }
 
     // GET /api/customers/{id}: 200 with the public fields, or 404 as ProblemDetail
