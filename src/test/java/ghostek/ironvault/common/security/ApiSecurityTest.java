@@ -120,6 +120,15 @@ class ApiSecurityTest {
         mockMvc.perform(get(path)).andExpect(status().isOk());
     }
 
+    // Swagger UI shows an Authorize button and sends the token with every call it makes
+    @Test
+    void apiDocs_describeTheBearerToken() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.components.securitySchemes.bearer.type").value("http"))
+                .andExpect(jsonPath("$.components.securitySchemes.bearer.scheme").value("bearer"))
+                .andExpect(jsonPath("$.security[0].bearer").isArray());
+    }
+
     // When a public request fails, Spring forwards it to /error. If /error needed a token, a failed login
     // would come back as 401 instead of its real error
     @Test
