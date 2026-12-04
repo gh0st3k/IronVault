@@ -90,6 +90,20 @@ class TransactionLedgerTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    @Test
+    void isDebit_movementsThatTakeMoneyOut_areDebits() {
+        assertThat(TransactionType.WITHDRAWAL.isDebit()).isTrue();
+        assertThat(TransactionType.TRANSFER_OUT.isDebit()).isTrue();
+        assertThat(TransactionType.CARD_PAYMENT.isDebit()).isTrue();
+        assertThat(TransactionType.AUTOMATED_PAYMENT.isDebit()).isTrue();
+    }
+
+    @Test
+    void isDebit_movementsThatBringMoneyIn_areNotDebits() {
+        assertThat(TransactionType.DEPOSIT.isDebit()).isFalse();
+        assertThat(TransactionType.TRANSFER_IN.isDebit()).isFalse();
+    }
+
     // A passport number and email that no other test uses, so customers never collide
     private long registerCustomer() throws Exception {
         String unique = UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
