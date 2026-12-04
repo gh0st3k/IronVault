@@ -2,6 +2,9 @@ package ghostek.ironvault.account;
 
 import com.jayway.jsonpath.JsonPath;
 import ghostek.ironvault.TestcontainersConfiguration;
+import ghostek.ironvault.card.Card;
+import ghostek.ironvault.card.CardRepository;
+import ghostek.ironvault.card.CardStatus;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +18,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -50,10 +54,14 @@ class AccountApiTest {
     @Autowired
     private AccountService accountService;
 
+    @Autowired
+    private CardRepository cardRepository;
+
     // The customer tests delete every customer before each test; an account left here would block
-    // that delete through the foreign key
+    // that delete through the foreign key. Cards point to accounts, so they go first
     @AfterEach
     void deleteAccounts() {
+        cardRepository.deleteAll();
         accountRepository.deleteAll();
     }
 
@@ -256,6 +264,76 @@ class AccountApiTest {
         mockMvc.perform(get("/api/customers/{customerId}/accounts", customerId).with(asAdmin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void close_zeroBalance_returns204AndKeepsTheAccountClosedWithItsCardsCancelled() throws Exception {
+        long customerId = registerCustomer();
+        String iban = openAccount(customerId);
+        long active = issueCard(customerId, iban);
+        long blocked = issueCard(customerId, iban);
+        Card card = cardRepository.findById(blocked).orElseThrow();
+        card.setStatus(CardStatus.BLOCKED);
+        cardRepository.save(card);
+
+        mockMvc.perform(delete("/api/accounts/{iban}", iban).with(asCustomer(customerId)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/accounts/{iban}", iban).with(asCustomer(customerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CLOSED"));
+        assertThat(accountRepository.findByIban(iban).orElseThrow().getClosedAt()).isNotNull();
+        assertThat(cardRepository.findById(active).orElseThrow().getStatus()).isEqualTo(CardStatus.CANCELLED);
+        assertThat(cardRepository.findById(blocked).orElseThrow().getStatus()).isEqualTo(CardStatus.CANCELLED);
+    }
+
+    @Test
+    void close_nonZeroBalance_returns409AndChangesNothing() throws Exception {
+        long customerId = registerCustomer();
+        String iban = openAccount(customerId);
+        long cardId = issueCard(customerId, iban);
+        // Deposits arrive with a later task, so the test sets the balance directly
+        Account account = accountRepository.findByIban(iban).orElseThrow();
+        account.setBalance(new BigDecimal("10.00"));
+        accountRepository.save(account);
+
+        mockMvc.perform(delete("/api/accounts/{iban}", iban).with(asCustomer(customerId)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409));
+
+        Account unchanged = accountRepository.findByIban(iban).orElseThrow();
+        assertThat(unchanged.getStatus()).isEqualTo(AccountStatus.ACTIVE);
+        assertThat(unchanged.getClosedAt()).isNull();
+        assertThat(cardRepository.findById(cardId).orElseThrow().getStatus()).isEqualTo(CardStatus.ACTIVE);
+    }
+
+    // DELETE is idempotent: the second one finds the account closed and changes nothing, not even closedAt
+    @Test
+    void close_twice_returns204BothTimes() throws Exception {
+        long customerId = registerCustomer();
+        String iban = openAccount(customerId);
+        mockMvc.perform(delete("/api/accounts/{iban}", iban).with(asCustomer(customerId)))
+                .andExpect(status().isNoContent());
+        var closedAt = accountRepository.findByIban(iban).orElseThrow().getClosedAt();
+
+        mockMvc.perform(delete("/api/accounts/{iban}", iban).with(asCustomer(customerId)))
+                .andExpect(status().isNoContent());
+
+        assertThat(accountRepository.findByIban(iban).orElseThrow().getClosedAt()).isEqualTo(closedAt);
+    }
+
+    @Test
+    void close_unknownAccount_returns404() throws Exception {
+        mockMvc.perform(delete("/api/accounts/{iban}", UNKNOWN_IBAN).with(asAdmin()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+    }
+
+    private long issueCard(long customerId, String iban) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/accounts/{iban}/cards", iban).with(asCustomer(customerId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
     }
 
     private String openAccount(long customerId) throws Exception {

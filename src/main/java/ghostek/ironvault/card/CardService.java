@@ -1,12 +1,14 @@
 package ghostek.ironvault.card;
 
 import ghostek.ironvault.account.Account;
+import ghostek.ironvault.account.AccountClosed;
 import ghostek.ironvault.account.AccountService;
 import ghostek.ironvault.account.AccountStatus;
 import ghostek.ironvault.card.dto.CardResponse;
 import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -85,6 +87,15 @@ public class CardService {
         // No save(): the card is managed, so Hibernate writes the change when the transaction commits
         card.setStatus(newStatus);
         return CardResponse.from(card);
+    }
+
+    // @EventListener: Spring calls this when an AccountClosed is published. It is synchronous, so it runs
+    // inside the transaction that closes the account (course page 24): both commit or neither does.
+    // The cards are managed entities of that transaction, so changing their status is enough
+    @EventListener
+    public void cancelCardsOfClosedAccount(AccountClosed event) {
+        cardRepository.findByAccountIdOrderByIdAsc(event.accountId())
+                .forEach(card -> card.setStatus(CardStatus.CANCELLED));
     }
 
     private Card findCard(Long id) {
