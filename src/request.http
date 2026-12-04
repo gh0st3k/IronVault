@@ -127,6 +127,37 @@ Authorization: Bearer {{token}}
 GET http://localhost:8080/api/customers/1/accounts
 Authorization: Bearer {{token}}
 
+### Issue a debit card for Ana's first account: 201 Created + Location /api/cards/{id}. No body.
+# The response shows only the last four digits and the expiry as MM/yy. 409 if the account is not ACTIVE
+POST http://localhost:8080/api/accounts/ES8099990001450000000001/cards
+Authorization: Bearer {{token}}
+
+### Read card 1: 200, or 404
+GET http://localhost:8080/api/cards/1
+Authorization: Bearer {{token}}
+
+### List the cards of Ana's first account: 200, [] if it has none, 404 for an unknown account
+GET http://localhost:8080/api/accounts/ES8099990001450000000001/cards
+Authorization: Bearer {{token}}
+
+### Block card 1: 200. ACTIVE and BLOCKED go back and forth; the same status again is 200 with no change
+PUT http://localhost:8080/api/cards/1/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "status": "BLOCKED"
+}
+
+### Cancel card 1: 200. CANCELLED is final: any other status afterwards is 409, an unknown value is 400
+PUT http://localhost:8080/api/cards/1/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "status": "CANCELLED"
+}
+
 ### Change the phone and address of customer 1: 204 No Content
 PATCH http://localhost:8080/api/customers/1
 Authorization: Bearer {{token}}
