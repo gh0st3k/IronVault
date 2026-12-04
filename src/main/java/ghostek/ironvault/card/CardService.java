@@ -70,6 +70,23 @@ public class CardService {
                 .toList();
     }
 
+    // ACTIVE and BLOCKED go back and forth, and both can be cancelled. CANCELLED is final.
+    // The same status again changes nothing and answers 200, so repeating the PUT is safe
+    @Transactional
+    public CardResponse changeStatus(Long id, CardStatus newStatus) {
+        Card card = findCard(id);
+        if (card.getStatus() == newStatus) {
+            return CardResponse.from(card);
+        }
+        if (card.getStatus() == CardStatus.CANCELLED) {
+            throw new BusinessRuleException("Card " + id + " is cancelled and cannot change its status");
+        }
+
+        // No save(): the card is managed, so Hibernate writes the change when the transaction commits
+        card.setStatus(newStatus);
+        return CardResponse.from(card);
+    }
+
     private Card findCard(Long id) {
         return cardRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Card " + id + " not found"));

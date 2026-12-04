@@ -1,11 +1,15 @@
 package ghostek.ironvault.card;
 
 import ghostek.ironvault.card.dto.CardResponse;
+import ghostek.ironvault.card.dto.CardStatusRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -50,5 +54,12 @@ public class CardController {
     @GetMapping("/cards/{id}")
     public CardResponse getById(@PathVariable Long id) {
         return cardService.getById(id);
+    }
+
+    // PUT /api/cards/{id}/status: 200 with the card. @Valid answers 400 if status is missing, and Jackson
+    // answers 400 for a value that is not a CardStatus. A change the rules forbid is a 409
+    @PutMapping("/cards/{id}/status")
+    public CardResponse changeStatus(@PathVariable Long id, @Valid @RequestBody CardStatusRequest request) {
+        return cardService.changeStatus(id, request.status());
     }
 }

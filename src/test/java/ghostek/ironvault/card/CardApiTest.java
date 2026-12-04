@@ -30,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -164,6 +165,126 @@ class CardApiTest {
     void list_unknownAccount_returns404() throws Exception {
         mockMvc.perform(get("/api/accounts/{iban}/cards", UNKNOWN_IBAN).with(asAdmin()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void changeStatus_activeToBlocked_returns200() throws Exception {
+        long id = issueCard();
+
+        changeStatus(id, "BLOCKED")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("BLOCKED"));
+        assertThat(cardRepository.findById(id).orElseThrow().getStatus()).isEqualTo(CardStatus.BLOCKED);
+    }
+
+    @Test
+    void changeStatus_blockedToActive_returns200() throws Exception {
+        long id = issueCard();
+        changeStatus(id, "BLOCKED").andExpect(status().isOk());
+
+        changeStatus(id, "ACTIVE")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    @Test
+    void changeStatus_activeToCancelled_returns200() throws Exception {
+        long id = issueCard();
+
+        changeStatus(id, "CANCELLED")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    void changeStatus_blockedToCancelled_returns200() throws Exception {
+        long id = issueCard();
+        changeStatus(id, "BLOCKED").andExpect(status().isOk());
+
+        changeStatus(id, "CANCELLED")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    void changeStatus_sameStatus_returns200WithoutChange() throws Exception {
+        long id = issueCard();
+
+        changeStatus(id, "ACTIVE")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    @Test
+    void changeStatus_cancelledToActive_returns409AndStaysCancelled() throws Exception {
+        long id = issueCard();
+        changeStatus(id, "CANCELLED").andExpect(status().isOk());
+
+        changeStatus(id, "ACTIVE")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409));
+        assertThat(cardRepository.findById(id).orElseThrow().getStatus()).isEqualTo(CardStatus.CANCELLED);
+    }
+
+    @Test
+    void changeStatus_cancelledToBlocked_returns409() throws Exception {
+        long id = issueCard();
+        changeStatus(id, "CANCELLED").andExpect(status().isOk());
+
+        changeStatus(id, "BLOCKED")
+                .andExpect(status().isConflict());
+    }
+
+    // The same status again is no change, even for a cancelled card: repeating a PUT is safe
+    @Test
+    void changeStatus_cancelledToCancelled_returns200() throws Exception {
+        long id = issueCard();
+        changeStatus(id, "CANCELLED").andExpect(status().isOk());
+
+        changeStatus(id, "CANCELLED")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    void changeStatus_unknownValue_returns400() throws Exception {
+        long id = issueCard();
+
+        changeStatus(id, "STOLEN")
+                .andExpect(status().isBadRequest());
+        assertThat(cardRepository.findById(id).orElseThrow().getStatus()).isEqualTo(CardStatus.ACTIVE);
+    }
+
+    @Test
+    void changeStatus_missingStatus_returns400WithFieldError() throws Exception {
+        long id = issueCard();
+
+        mockMvc.perform(put("/api/cards/{id}/status", id)
+                        .with(asCustomer(customerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.status").exists());
+    }
+
+    @Test
+    void changeStatus_unknownCard_returns404() throws Exception {
+        mockMvc.perform(put("/api/cards/{id}/status", Long.MAX_VALUE)
+                        .with(asAdmin())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status": "BLOCKED"}
+                                """))
+                .andExpect(status().isNotFound());
+    }
+
+    private ResultActions changeStatus(long id, String newStatus) throws Exception {
+        return mockMvc.perform(put("/api/cards/{id}/status", id)
+                .with(asCustomer(customerId))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"status": "%s"}
+                        """.formatted(newStatus)));
     }
 
     private long issueCard() throws Exception {
