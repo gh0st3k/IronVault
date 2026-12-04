@@ -1,0 +1,133 @@
+package ghostek.ironvault.account;
+
+import com.jayway.jsonpath.JsonPath;
+import ghostek.ironvault.TestcontainersConfiguration;
+import ghostek.ironvault.card.CardRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.util.Locale;
+import java.util.UUID;
+
+import static ghostek.ironvault.common.security.TestTokens.asCustomer;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// Who may reach an account or a card whose owner is not in the path. Two customers, like CustomerAccessTest:
+// Ana owns an account with a card, Bea owns nothing of hers
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class AccountAccessTest {
+
+    // Valid IBAN with our bank code, but the sequence is far from reaching this account number
+    private static final String UNKNOWN_IBAN = Iban.generate(9_999_999_999L);
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private AccountRepository accountRepository;
+
+    @Autowired
+    private CardRepository cardRepository;
+
+    @Autowired
+    private AccountAccess accountAccess;
+
+    private long anaId;
+    private long beaId;
+    private String anaIban;
+
+    @BeforeEach
+    void anaWithAnAccountAndBea() throws Exception {
+        anaId = registerCustomer();
+        beaId = registerCustomer();
+        MvcResult result = mockMvc.perform(post("/api/customers/{customerId}/accounts", anaId)
+                        .with(asCustomer(anaId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type": "CHECKING", "currency": "EUR"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        anaIban = JsonPath.read(result.getResponse().getContentAsString(), "$.iban");
+    }
+
+    // Cards point to accounts, and the other tests delete accounts and customers: the cards go first
+    @AfterEach
+    void deleteCardsAndAccounts() {
+        cardRepository.deleteAll();
+        accountRepository.deleteAll();
+    }
+
+    @Test
+    void isOwner_owner_isTrue() {
+        assertThat(accountAccess.isOwner(anaIban, as(anaId))).isTrue();
+    }
+
+    @Test
+    void isOwner_anotherCustomer_isFalse() {
+        assertThat(accountAccess.isOwner(anaIban, as(beaId))).isFalse();
+    }
+
+    @Test
+    void isOwner_unknownIban_isFalse() {
+        assertThat(accountAccess.isOwner(UNKNOWN_IBAN, as(anaId))).isFalse();
+    }
+
+    @Test
+    void isOwner_ibanWithSpacesAndLowercase_isTrue() {
+        String written = anaIban.toLowerCase(Locale.ROOT).replaceAll("(.{4})", "$1 ").trim();
+
+        assertThat(accountAccess.isOwner(written, as(anaId))).isTrue();
+    }
+
+    // The admin's token has sub "admin": not a customer id, so never an owner
+    @Test
+    void isOwner_nameThatIsNotACustomerId_isFalse() {
+        assertThat(accountAccess.isOwner(anaIban, new TestingAuthenticationToken("admin", null))).isFalse();
+    }
+
+    // The name of the authentication is the token's sub, the customer id
+    private static Authentication as(long customerId) {
+        return new TestingAuthenticationToken(String.valueOf(customerId), null);
+    }
+
+    // A passport number and email that no other test uses, so customers never collide
+    private long registerCustomer() throws Exception {
+        String unique = UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
+        String body = """
+                {
+                  "documentType": "PASSPORT",
+                  "documentCountry": "PT",
+                  "documentNumber": "%s",
+                  "password": "CorrectHorse42!",
+                  "confirmPassword": "CorrectHorse42!",
+                  "firstName": "Ana",
+                  "firstSurname": "Silva",
+                  "email": "%s@example.com",
+                  "phone": "+351 910 000 000",
+                  "address": "Rua Augusta 10, Lisboa",
+                  "birthDate": "1990-05-17"
+                }
+                """.formatted(unique, unique.toLowerCase(Locale.ROOT));
+        MvcResult result = mockMvc.perform(post("/api/customers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
+    }
+}
