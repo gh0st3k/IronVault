@@ -4,6 +4,7 @@ import com.jayway.jsonpath.JsonPath;
 import ghostek.ironvault.TestcontainersConfiguration;
 import ghostek.ironvault.card.CardAccess;
 import ghostek.ironvault.card.CardRepository;
+import ghostek.ironvault.card.CardStatus;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.util.Locale;
 import java.util.UUID;
@@ -26,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -182,6 +185,113 @@ class AccountAccessTest {
                 .andExpect(status().isNoContent());
 
         assertThat(accountRepository.findByIban(anaIban).orElseThrow().getStatus()).isEqualTo(AccountStatus.CLOSED);
+    }
+
+    @Test
+    void issueCard_owner_returns201() throws Exception {
+        mockMvc.perform(post("/api/accounts/{iban}/cards", anaIban).with(asCustomer(anaId)))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void issueCard_anotherCustomer_returns403AndSavesNothing() throws Exception {
+        mockMvc.perform(post("/api/accounts/{iban}/cards", anaIban).with(asCustomer(beaId)))
+                .andExpect(status().isForbidden());
+
+        assertThat(cardRepository.count()).isZero();
+    }
+
+    @Test
+    void listCards_owner_returns200() throws Exception {
+        issueCard();
+
+        mockMvc.perform(get("/api/accounts/{iban}/cards", anaIban).with(asCustomer(anaId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void listCards_anotherCustomer_returns403() throws Exception {
+        issueCard();
+
+        mockMvc.perform(get("/api/accounts/{iban}/cards", anaIban).with(asCustomer(beaId)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void listCards_unknownIban_customerGets403AndAdminGets404() throws Exception {
+        mockMvc.perform(get("/api/accounts/{iban}/cards", UNKNOWN_IBAN).with(asCustomer(beaId)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/accounts/{iban}/cards", UNKNOWN_IBAN).with(asAdmin()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void listCards_admin_returns200() throws Exception {
+        issueCard();
+
+        mockMvc.perform(get("/api/accounts/{iban}/cards", anaIban).with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void getCard_owner_returns200() throws Exception {
+        long cardId = issueCard();
+
+        mockMvc.perform(get("/api/cards/{id}", cardId).with(asCustomer(anaId)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void getCard_anotherCustomer_returns403() throws Exception {
+        long cardId = issueCard();
+
+        mockMvc.perform(get("/api/cards/{id}", cardId).with(asCustomer(beaId)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getCard_unknownId_customerGets403AndAdminGets404() throws Exception {
+        mockMvc.perform(get("/api/cards/{id}", Long.MAX_VALUE).with(asCustomer(beaId)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/cards/{id}", Long.MAX_VALUE).with(asAdmin()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void changeCardStatus_owner_returns200() throws Exception {
+        long cardId = issueCard();
+
+        mockMvc.perform(blockCard(cardId).with(asCustomer(anaId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("BLOCKED"));
+    }
+
+    @Test
+    void changeCardStatus_anotherCustomer_returns403AndTheCardStaysActive() throws Exception {
+        long cardId = issueCard();
+
+        mockMvc.perform(blockCard(cardId).with(asCustomer(beaId)))
+                .andExpect(status().isForbidden());
+
+        assertThat(cardRepository.findById(cardId).orElseThrow().getStatus()).isEqualTo(CardStatus.ACTIVE);
+    }
+
+    @Test
+    void changeCardStatus_unknownId_customerGets403AndAdminGets404() throws Exception {
+        mockMvc.perform(blockCard(Long.MAX_VALUE).with(asCustomer(beaId)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(blockCard(Long.MAX_VALUE).with(asAdmin()))
+                .andExpect(status().isNotFound());
+    }
+
+    private static MockHttpServletRequestBuilder blockCard(long cardId) {
+        return put("/api/cards/{id}/status", cardId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"status": "BLOCKED"}
+                        """);
     }
 
     private long issueCard() throws Exception {
