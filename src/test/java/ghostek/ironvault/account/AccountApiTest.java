@@ -13,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.util.Locale;
 import java.util.UUID;
@@ -24,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -86,13 +88,34 @@ class AccountApiTest {
         assertThat(first).isNotEqualTo(second);
     }
 
+    // Only an admin may open for a customer that is not themselves, so only an admin can see this 404
     @Test
-    void open_unknownCustomer_returns404AndSavesNothing() throws Exception {
-        open(UNKNOWN_CUSTOMER, "CHECKING", "EUR")
+    void open_unknownCustomer_asAdmin_returns404AndSavesNothing() throws Exception {
+        open(asAdmin(), UNKNOWN_CUSTOMER, "CHECKING", "EUR")
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
 
         assertThat(accountRepository.count()).isZero();
+    }
+
+    @Test
+    void open_forAnotherCustomer_returns403AndSavesNothing() throws Exception {
+        long owner = registerCustomer();
+        long other = registerCustomer();
+
+        open(asCustomer(other), owner, "CHECKING", "EUR")
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+
+        assertThat(accountRepository.count()).isZero();
+    }
+
+    @Test
+    void open_forAnyCustomer_asAdmin_returns201() throws Exception {
+        long customerId = registerCustomer();
+
+        open(asAdmin(), customerId, "SAVINGS", "EUR")
+                .andExpect(status().isCreated());
     }
 
     @Test
@@ -214,16 +237,43 @@ class AccountApiTest {
                 .andExpect(jsonPath("$.status").value(404));
     }
 
+    // Another customer's accounts stay hidden, and so does whether that customer exists at all
+    @Test
+    void list_anotherCustomer_returns403() throws Exception {
+        long owner = registerCustomer();
+        openAccount(owner);
+
+        mockMvc.perform(get("/api/customers/{customerId}/accounts", owner).with(asCustomer(registerCustomer())))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void list_anyCustomer_asAdmin_returns200() throws Exception {
+        long customerId = registerCustomer();
+        openAccount(customerId);
+
+        mockMvc.perform(get("/api/customers/{customerId}/accounts", customerId).with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
     private String openAccount(long customerId) throws Exception {
         return ibanOf(open(customerId, "CHECKING", "EUR").andExpect(status().isCreated()).andReturn());
     }
 
+    // By default the customer opens their own account
     private ResultActions open(long customerId, String type, String currency) throws Exception {
+        return open(asCustomer(customerId), customerId, type, currency);
+    }
+
+    private ResultActions open(RequestPostProcessor caller, long customerId, String type, String currency)
+            throws Exception {
         String body = """
                 {"type": "%s", "currency": "%s"}
                 """.formatted(type, currency);
         return mockMvc.perform(post("/api/customers/{customerId}/accounts", customerId)
-                .with(asCustomer(customerId))
+                .with(caller)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
     }

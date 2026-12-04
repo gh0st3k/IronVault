@@ -7,6 +7,7 @@ import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.customer.Customer;
 import ghostek.ironvault.customer.CustomerService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,8 +23,12 @@ public class AccountService {
     private final CustomerService customerService;
 
     // The customer lookup and the insert run in one transaction. The sequence is the exception: PostgreSQL
-    // never gives a number back, so a failed insert only leaves a gap in the account numbers
+    // never gives a number back, so a failed insert only leaves a gap in the account numbers.
+    // @PreAuthorize: only the customer themselves (the token's sub is the customer id) or an admin. Anyone else
+    // gets 403 before the method runs, even for an id that does not exist, so the answer does not tell which
+    // ids exist. #customerId is the parameter, authentication the caller
     @Transactional
+    @PreAuthorize("hasRole('ADMIN') or #customerId.toString() == authentication.name")
     public AccountResponse open(Long customerId, AccountRequest request) {
         Customer customer = customerService.getById(customerId);
         // A closed customer keeps its row, so getById still finds it: the request is understood but breaks a rule
@@ -49,8 +54,10 @@ public class AccountService {
         return AccountResponse.from(getEntityByIban(iban));
     }
 
-    // An unknown customer is a 404; a customer without accounts is an empty list, not an error
+    // An unknown customer is a 404 (only an admin gets that far); a customer without accounts is an empty list,
+    // not an error. Same access rule as open
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or #customerId.toString() == authentication.name")
     public List<AccountResponse> listByCustomer(Long customerId) {
         customerService.getById(customerId);
         return accountRepository.findByCustomerIdOrderByIdAsc(customerId).stream()
