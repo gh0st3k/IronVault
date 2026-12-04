@@ -20,9 +20,14 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.util.Locale;
 import java.util.UUID;
 
+import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // Who may reach an account or a card whose owner is not in the path. Two customers, like CustomerAccessTest:
@@ -118,6 +123,65 @@ class AccountAccessTest {
         assertThat(cardAccess.isOwner(cardId, as(beaId))).isFalse();
         assertThat(cardAccess.isOwner(Long.MAX_VALUE, as(anaId))).isFalse();
         assertThat(cardAccess.isOwner(cardId, new TestingAuthenticationToken("admin", null))).isFalse();
+    }
+
+    @Test
+    void getByIban_owner_returns200() throws Exception {
+        mockMvc.perform(get("/api/accounts/{iban}", anaIban).with(asCustomer(anaId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.iban").value(anaIban));
+    }
+
+    @Test
+    void getByIban_anotherCustomer_returns403Problem() throws Exception {
+        mockMvc.perform(get("/api/accounts/{iban}", anaIban).with(asCustomer(beaId)))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    // A 404 would tell Bea that the IBAN does not exist; only an admin learns that
+    @Test
+    void getByIban_unknownIban_customerGets403AndAdminGets404() throws Exception {
+        mockMvc.perform(get("/api/accounts/{iban}", UNKNOWN_IBAN).with(asCustomer(beaId)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/accounts/{iban}", UNKNOWN_IBAN).with(asAdmin()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getByIban_admin_returns200() throws Exception {
+        mockMvc.perform(get("/api/accounts/{iban}", anaIban).with(asAdmin()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void close_owner_returns204() throws Exception {
+        mockMvc.perform(delete("/api/accounts/{iban}", anaIban).with(asCustomer(anaId)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void close_anotherCustomer_returns403AndTheAccountStaysOpen() throws Exception {
+        mockMvc.perform(delete("/api/accounts/{iban}", anaIban).with(asCustomer(beaId)))
+                .andExpect(status().isForbidden());
+
+        assertThat(accountRepository.findByIban(anaIban).orElseThrow().getStatus()).isEqualTo(AccountStatus.ACTIVE);
+    }
+
+    @Test
+    void close_unknownIban_customerGets403AndAdminGets404() throws Exception {
+        mockMvc.perform(delete("/api/accounts/{iban}", UNKNOWN_IBAN).with(asCustomer(beaId)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/accounts/{iban}", UNKNOWN_IBAN).with(asAdmin()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void close_admin_returns204() throws Exception {
+        mockMvc.perform(delete("/api/accounts/{iban}", anaIban).with(asAdmin()))
+                .andExpect(status().isNoContent());
+
+        assertThat(accountRepository.findByIban(anaIban).orElseThrow().getStatus()).isEqualTo(AccountStatus.CLOSED);
     }
 
     private long issueCard() throws Exception {
