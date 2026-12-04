@@ -28,6 +28,7 @@ import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -119,6 +120,55 @@ class CardApiTest {
         mockMvc.perform(post("/api/accounts/{iban}/cards", UNKNOWN_IBAN).with(asAdmin()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    void get_existingCard_returns200WithMaskedNumber() throws Exception {
+        long id = issueCard();
+
+        mockMvc.perform(get("/api/cards/{id}", id).with(asCustomer(customerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.accountIban").value(iban))
+                .andExpect(jsonPath("$.number").doesNotExist());
+    }
+
+    @Test
+    void get_unknownCard_returns404() throws Exception {
+        mockMvc.perform(get("/api/cards/{id}", Long.MAX_VALUE).with(asAdmin()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    void list_accountWithTwoCards_returnsBothInIssueOrder() throws Exception {
+        long first = issueCard();
+        long second = issueCard();
+
+        mockMvc.perform(get("/api/accounts/{iban}/cards", iban).with(asCustomer(customerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(first))
+                .andExpect(jsonPath("$[1].id").value(second));
+    }
+
+    @Test
+    void list_accountWithoutCards_returnsEmptyList() throws Exception {
+        mockMvc.perform(get("/api/accounts/{iban}/cards", iban).with(asCustomer(customerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void list_unknownAccount_returns404() throws Exception {
+        mockMvc.perform(get("/api/accounts/{iban}/cards", UNKNOWN_IBAN).with(asAdmin()))
+                .andExpect(status().isNotFound());
+    }
+
+    private long issueCard() throws Exception {
+        MvcResult result = issue(iban).andExpect(status().isCreated()).andReturn();
+        return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
     }
 
     private ResultActions issue(String accountIban) throws Exception {

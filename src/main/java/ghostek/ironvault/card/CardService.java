@@ -5,6 +5,7 @@ import ghostek.ironvault.account.AccountService;
 import ghostek.ironvault.account.AccountStatus;
 import ghostek.ironvault.card.dto.CardResponse;
 import ghostek.ironvault.common.exception.BusinessRuleException;
+import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -51,5 +53,25 @@ public class CardService {
         // createdAt is set by @CreationTimestamp
 
         return CardResponse.from(cardRepository.save(card));
+    }
+
+    // readOnly: no dirty checking, Hibernate does not keep copies of the loaded entities to compare on exit
+    @Transactional(readOnly = true)
+    public CardResponse getById(Long id) {
+        return CardResponse.from(findCard(id));
+    }
+
+    // An unknown account is a 404; an account without cards is an empty list, not an error
+    @Transactional(readOnly = true)
+    public List<CardResponse> listByAccount(String iban) {
+        Account account = accountService.getEntityByIban(iban);
+        return cardRepository.findByAccountIdOrderByIdAsc(account.getId()).stream()
+                .map(CardResponse::from)
+                .toList();
+    }
+
+    private Card findCard(Long id) {
+        return cardRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Card " + id + " not found"));
     }
 }

@@ -3,6 +3,7 @@ package ghostek.ironvault.card;
 import ghostek.ironvault.card.dto.CardResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.util.List;
 
 // @RestController = @Controller + @ResponseBody: what each method returns is written as JSON
 @RestController
@@ -36,5 +38,17 @@ public class CardController {
         return ResponseEntity
                 .created(location)
                 .body(created);
+    }
+
+    // GET /api/accounts/{iban}/cards: 200 with the list, [] when the account has none
+    @GetMapping("/accounts/{iban}/cards")
+    public List<CardResponse> listByAccount(@PathVariable String iban) {
+        return cardService.listByAccount(iban);
+    }
+
+    // GET /api/cards/{id}: 200 with the card, or 404 as ProblemDetail
+    @GetMapping("/cards/{id}")
+    public CardResponse getById(@PathVariable Long id) {
+        return cardService.getById(id);
     }
 }
