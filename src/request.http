@@ -158,6 +158,11 @@ Content-Type: application/json
   "status": "CANCELLED"
 }
 
+### Close Ana's first account: 204, and again 204 (DELETE is idempotent). 409 while the balance is not zero.
+# The account stays with status CLOSED (GET still answers) and its cards are cancelled
+DELETE http://localhost:8080/api/accounts/ES8099990001450000000001
+Authorization: Bearer {{token}}
+
 ### Change the phone and address of customer 1: 204 No Content
 PATCH http://localhost:8080/api/customers/1
 Authorization: Bearer {{token}}
