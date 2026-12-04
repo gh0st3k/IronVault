@@ -2,6 +2,7 @@ package ghostek.ironvault.account;
 
 import com.jayway.jsonpath.JsonPath;
 import ghostek.ironvault.TestcontainersConfiguration;
+import ghostek.ironvault.card.CardAccess;
 import ghostek.ironvault.card.CardRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +46,9 @@ class AccountAccessTest {
 
     @Autowired
     private AccountAccess accountAccess;
+
+    @Autowired
+    private CardAccess cardAccess;
 
     private long anaId;
     private long beaId;
@@ -98,6 +102,29 @@ class AccountAccessTest {
     @Test
     void isOwner_nameThatIsNotACustomerId_isFalse() {
         assertThat(accountAccess.isOwner(anaIban, new TestingAuthenticationToken("admin", null))).isFalse();
+    }
+
+    @Test
+    void cardIsOwner_ownerOfTheAccount_isTrue() throws Exception {
+        long cardId = issueCard();
+
+        assertThat(cardAccess.isOwner(cardId, as(anaId))).isTrue();
+    }
+
+    @Test
+    void cardIsOwner_anotherCustomerUnknownCardOrAdmin_isFalse() throws Exception {
+        long cardId = issueCard();
+
+        assertThat(cardAccess.isOwner(cardId, as(beaId))).isFalse();
+        assertThat(cardAccess.isOwner(Long.MAX_VALUE, as(anaId))).isFalse();
+        assertThat(cardAccess.isOwner(cardId, new TestingAuthenticationToken("admin", null))).isFalse();
+    }
+
+    private long issueCard() throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/accounts/{iban}/cards", anaIban).with(asCustomer(anaId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
     }
 
     // The name of the authentication is the token's sub, the customer id
