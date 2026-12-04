@@ -3,6 +3,7 @@ package ghostek.ironvault.customer;
 import ghostek.ironvault.common.exception.DuplicateResourceException;
 import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
+import ghostek.ironvault.common.security.AdminAccount;
 import ghostek.ironvault.customer.dto.CustomerRequest;
 import ghostek.ironvault.customer.dto.CustomerResponse;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,10 @@ class CustomerServiceTest {
 
     @Mock
     private PasswordEncoder passwordEncoder;
+
+    // Answers false to hasEmail unless a test says otherwise
+    @Mock
+    private AdminAccount adminAccount;
 
     // Builds the real service through its constructor, passing the two mocks
     @InjectMocks
@@ -107,6 +112,17 @@ class CustomerServiceTest {
     @Test
     void registerCustomer_emailAlreadyRegistered_throwsWithoutHashingOrSaving() {
         when(customerRepository.existsByEmail("ana@example.com")).thenReturn(true);
+
+        assertThrows(DuplicateResourceException.class, () -> customerService.registerCustomer(validRequest()));
+
+        verify(customerRepository, never()).save(any());
+        verifyNoInteractions(passwordEncoder);
+    }
+
+    // The admin's email is taken like a customer's, with the same answer: nobody learns it is the admin's
+    @Test
+    void registerCustomer_adminEmail_throwsWithoutHashingOrSaving() {
+        when(adminAccount.hasEmail("ana@example.com")).thenReturn(true);
 
         assertThrows(DuplicateResourceException.class, () -> customerService.registerCustomer(validRequest()));
 
