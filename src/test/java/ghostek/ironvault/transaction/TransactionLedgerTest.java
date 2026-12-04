@@ -2,6 +2,8 @@ package ghostek.ironvault.transaction;
 
 import com.jayway.jsonpath.JsonPath;
 import ghostek.ironvault.TestcontainersConfiguration;
+import ghostek.ironvault.account.Account;
+import ghostek.ironvault.account.AccountCurrency;
 import ghostek.ironvault.account.AccountRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,6 +49,9 @@ class TransactionLedgerTest {
     @Autowired
     private AccountRepository accountRepository;
 
+    @Autowired
+    private TransactionRepository transactionRepository;
+
     private Long accountId;
 
     @BeforeEach
@@ -67,8 +72,33 @@ class TransactionLedgerTest {
     // Movements point to accounts, and the other tests delete accounts and customers: the movements go first
     @AfterEach
     void deleteMovementsAndAccounts() {
-        jdbcTemplate.update("DELETE FROM transactions");
+        transactionRepository.deleteAll();
         accountRepository.deleteAll();
+    }
+
+    // The test has no transaction, so save commits and findById reads a fresh row: the scale of 2 comes from
+    // NUMERIC(19,2), not from the object we saved
+    @Test
+    void save_movement_isReadBackWithItsAccountAndScaleTwo() {
+        Account account = accountRepository.findById(accountId).orElseThrow();
+        Transaction movement = new Transaction();
+        movement.setAccount(account);
+        movement.setType(TransactionType.DEPOSIT);
+        movement.setAmount(new BigDecimal("25.5"));
+        movement.setBalanceAfter(new BigDecimal("25.5"));
+        movement.setCurrency(AccountCurrency.EUR);
+        movement.setDescription("First deposit");
+        Long id = transactionRepository.save(movement).getId();
+
+        Transaction stored = transactionRepository.findById(id).orElseThrow();
+
+        assertThat(stored.getAmount()).isEqualTo(new BigDecimal("25.50"));
+        assertThat(stored.getBalanceAfter()).isEqualTo(new BigDecimal("25.50"));
+        assertThat(stored.getType()).isEqualTo(TransactionType.DEPOSIT);
+        assertThat(stored.getCurrency()).isEqualTo(AccountCurrency.EUR);
+        // getId() of a LAZY proxy does not query the database: Hibernate already knows the foreign key
+        assertThat(stored.getAccount().getId()).isEqualTo(accountId);
+        assertThat(stored.getCreatedAt()).isNotNull();
     }
 
     @Test
