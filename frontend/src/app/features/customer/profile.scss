@@ -1,0 +1,84 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-5);
+  max-width: 40rem;
+}
+
+h1,
+.iv-lead {
+  margin-block-end: 0;
+}
+
+.iv-lead {
+  margin-block-start: 0;
+}
+
+h2 {
+  margin: 0 0 var(--iv-space-3);
+  font-size: var(--iv-font-size-lg);
+}
+
+.quiet {
+  margin: 0;
+  color: var(--iv-color-slate);
+  font-size: var(--iv-font-size-sm);
+}
+
+dl {
+  display: grid;
+  gap: var(--iv-space-3);
+  margin: 0 0 var(--iv-space-3);
+}
+
+dl div {
+  display: grid;
+  grid-template-columns: minmax(6rem, 10rem) 1fr;
+  gap: var(--iv-space-3);
+}
+
+dt {
+  color: var(--iv-color-slate);
+}
+
+dd {
+  margin: 0;
+  font-weight: var(--iv-font-weight-medium);
+}
+
+.contact {
+  display: flex;
+  flex-direction: column;
+}
+
+.iv-message {
+  margin: 0 0 var(--iv-space-4);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+// Closing is the one thing here that cannot be taken back, so it sits apart at the end
+.danger {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--iv-space-3);
+
+  h2 {
+    margin: 0;
+  }
+
+  .iv-message {
+    margin: 0;
+  }
+}
+
+dl div {
+  @media (max-width: 30rem) {
+    grid-template-columns: 1fr;
+    gap: var(--iv-space-1);
+  }
+}

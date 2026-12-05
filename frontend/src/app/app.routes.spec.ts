@@ -40,7 +40,7 @@ describe('app routes', () => {
       ['/transactions', 'Transactions'],
       ['/exchange', 'Exchange'],
       ['/notifications', 'Notifications'],
-      ['/customers', 'Profile'],
+      ['/profile', 'Profile'],
     ])('loads the page of %s inside the shell', async (url, title) => {
       await harness.navigateByUrl(url);
 
@@ -77,8 +77,18 @@ describe('app routes', () => {
     });
   });
 
+  describe('for the administrator', () => {
+    beforeEach(() => logInAs(['ADMIN']));
+
+    it('has no profile of its own: /profile goes back to the accounts', async () => {
+      await harness.navigateByUrl('/profile');
+
+      expect(TestBed.inject(Router).url).toBe('/accounts');
+    });
+  });
+
   describe('for a visitor who is not logged in', () => {
-    it.each(['/', '/accounts', '/customers', '/no-such-page'])(
+    it.each(['/', '/accounts', '/profile', '/no-such-page'])(
       'sends %s to the login page',
       async (url) => {
         await harness.navigateByUrl(url);

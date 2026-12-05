@@ -28,8 +28,18 @@ describe('UserMenu', () => {
     });
   });
 
-  async function openMenu(): Promise<{ menu: MatMenuHarness; harness: RouterTestingHarness }> {
+  // beforeOpening answers requests the page sends when it shows: harnesses wait for a stable app, which
+  // never comes while one is pending
+  async function openMenu(
+    beforeOpening?: () => void,
+  ): Promise<{ menu: MatMenuHarness; harness: RouterTestingHarness }> {
     const harness = await RouterTestingHarness.create('/');
+    if (beforeOpening) {
+      await new Promise((resolve) => setTimeout(resolve));
+      TestBed.tick();
+      beforeOpening();
+      await new Promise((resolve) => setTimeout(resolve));
+    }
     const loader = TestbedHarnessEnvironment.loader(harness.fixture);
     const menu = await loader.getHarness(MatMenuHarness.with({ selector: '[aria-label="User menu"]' }));
     await menu.open();
@@ -74,6 +84,26 @@ describe('UserMenu', () => {
 
     expect(menuPanelText()).toContain('ana@example.com');
     expect(menuPanelText()).toContain('Customer');
+    expect(await itemTexts(menu)).toEqual([
+      expect.stringMatching(/Profile$/),
+      expect.stringMatching(/Log out$/),
+    ]);
+  });
+
+  it('links a customer to their profile', async () => {
+    await logInAs(['CUSTOMER']);
+
+    const { menu } = await openMenu();
+
+    const [profile] = await menu.getItems({ text: /Profile$/ });
+    expect(await (await profile.host()).getAttribute('href')).toBe('/profile');
+  });
+
+  it('offers the administrator no profile, which they do not have', async () => {
+    await logInAs(['ADMIN']);
+
+    const { menu } = await openMenu();
+
     expect(await itemTexts(menu)).toEqual([expect.stringMatching(/Log out$/)]);
   });
 
@@ -86,21 +116,59 @@ describe('UserMenu', () => {
     expect(menuPanelText()).toContain('Administrator');
   });
 
-  it('shows only the role after a reload, when the session does not know the email', async () => {
+  // A reload brings the session back from the refresh cookie, and the token does not carry the email
+  function restoreSession(roles: string[], sub: string): Promise<boolean> {
     const restored = TestBed.inject(Session).refresh();
     TestBed.inject(HttpTestingController)
       .expectOne('/api/auth/refresh')
       .flush({
-        accessToken: fakeJwt({ sub: '42', roles: ['CUSTOMER'], exp: 1_900_000_000 }),
+        accessToken: fakeJwt({ sub, roles, exp: 1_900_000_000 }),
         tokenType: 'Bearer',
         expiresIn: 900,
       });
-    await restored;
+    return restored;
+  }
 
-    await openMenu();
+  it('reads the email of a customer from the API after a reload', async () => {
+    await restoreSession(['CUSTOMER'], '42');
+    await openMenu(() =>
+      TestBed.inject(HttpTestingController)
+        .expectOne('/api/customers/42')
+        .flush({ id: 42, email: 'ana@example.com', firstName: 'Ana', closedAt: null }),
+    );
+
+    expect(document.querySelector('.who__email')?.textContent).toBe('ana@example.com');
+    expect(document.querySelector('.who__role')?.textContent).toBe('Customer');
+  });
+
+  it('shows only the role after a reload when the API cannot say the email', async () => {
+    await restoreSession(['CUSTOMER'], '42');
+    await openMenu(() =>
+      TestBed.inject(HttpTestingController)
+        .expectOne('/api/customers/42')
+        .flush({ title: 'Server error', status: 500 }, { status: 500, statusText: 'Server Error' }),
+    );
 
     expect(document.querySelector('.who__email')).toBeNull();
     expect(document.querySelector('.who__role')?.textContent).toBe('Customer');
+  });
+
+  it('asks for no email after a reload for the administrator, who has no customer record', async () => {
+    await restoreSession(['ADMIN'], 'admin');
+
+    await openMenu();
+
+    TestBed.inject(HttpTestingController).expectNone('/api/customers/admin');
+    expect(document.querySelector('.who__email')).toBeNull();
+    expect(document.querySelector('.who__role')?.textContent).toBe('Administrator');
+  });
+
+  it('does not ask for the email while the session knows it', async () => {
+    await logInAs(['CUSTOMER'], 'ana@example.com');
+
+    await openMenu();
+
+    TestBed.inject(HttpTestingController).expectNone('/api/customers/42');
   });
 
   it('logs out on the API and goes to the login page', async () => {

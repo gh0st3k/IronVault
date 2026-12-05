@@ -128,6 +128,12 @@ export class Session {
     });
   }
 
+  // The customer changed their email on the profile page: the session shows the new one from then on.
+  // Nothing happens when nobody is logged in
+  setEmail(email: string): void {
+    this.current.update((current) => (current === null ? null : { ...current, email }));
+  }
+
   // The token says when it stops being valid (exp, in seconds). Past that moment the API rejects it,
   // so the screens must stop treating the user as logged in too. now is a parameter for the tests
   hasExpired(now = Date.now()): boolean {

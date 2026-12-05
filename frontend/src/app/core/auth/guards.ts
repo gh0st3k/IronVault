@@ -41,6 +41,17 @@ export const adminGuard: CanMatchFn = async () => {
   return session.isAdmin() || router.parseUrl('/');
 };
 
+// For the pages that belong to a customer, such as their own profile: the administrator has no such
+// record and lands on the home page, someone not logged in on the login page
+export const customerGuard: CanMatchFn = async () => {
+  const session = inject(Session);
+  const router = inject(Router);
+  if (!(await stillLoggedIn(session))) {
+    return router.parseUrl('/login');
+  }
+  return !session.isAdmin() || router.parseUrl('/');
+};
+
 // For the pages of someone not logged in: log in and register. Someone already logged in has nothing
 // to do there and goes to the home page, so a second login, or a new account, can never be made on
 // top of a live session

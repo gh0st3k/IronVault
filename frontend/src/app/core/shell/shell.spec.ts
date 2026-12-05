@@ -46,7 +46,6 @@ describe('Shell', () => {
       ['Transactions', '/transactions'],
       ['Exchange', '/exchange'],
       ['Notifications', '/notifications'],
-      ['Profile', '/customers'],
     ]);
   });
 
