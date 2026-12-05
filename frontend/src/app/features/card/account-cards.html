@@ -1,0 +1,77 @@
+<section class="cards" aria-labelledby="cards-heading">
+  <header class="heading">
+    <h2 id="cards-heading">Cards</h2>
+    @if (account().status === 'ACTIVE') {
+      <button matButton="outlined" type="button" [disabled]="issuing()" (click)="issue()">
+        <mat-icon aria-hidden="true">add</mat-icon>
+        Issue a card
+      </button>
+    }
+  </header>
+
+  @if (cards.isLoading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading the cards" />
+  }
+
+  @if (problem()) {
+    <p class="iv-message iv-message--problem" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      <span>{{ problem() }}</span>
+    </p>
+  }
+
+  @if (cards.error(); as error) {
+    <iv-load-error [error]="error" (retry)="cards.reload()" />
+  } @else if (cards.hasValue()) {
+    @if (cards.value().length === 0) {
+      <p class="empty iv-panel">
+        <strong>No cards yet</strong>
+        @if (account().status === 'ACTIVE') {
+          Issue a card to pay with this account.
+        } @else {
+          Cards can only be issued on an active account.
+        }
+      </p>
+    } @else {
+      <ul class="list">
+        @for (card of cards.value(); track card.id) {
+          <li class="item">
+            <iv-card-tile [card]="card" [currency]="account().currency" />
+            <!-- A cancelled card is final: nothing to offer -->
+            @if (card.status !== 'CANCELLED') {
+              <div class="actions">
+                @if (card.status === 'ACTIVE') {
+                  <button
+                    matButton="outlined"
+                    type="button"
+                    [disabled]="busyId() === card.id"
+                    (click)="change(card, 'BLOCKED')"
+                  >
+                    Block
+                  </button>
+                } @else {
+                  <button
+                    matButton="outlined"
+                    type="button"
+                    [disabled]="busyId() === card.id"
+                    (click)="change(card, 'ACTIVE')"
+                  >
+                    Unblock
+                  </button>
+                }
+                <button
+                  matButton
+                  type="button"
+                  [disabled]="busyId() === card.id"
+                  (click)="askToCancel(card)"
+                >
+                  Cancel card
+                </button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>

@@ -1,0 +1,51 @@
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-4);
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--iv-space-3);
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.iv-message {
+  margin: 0;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-1);
+  margin: 0;
+  color: var(--iv-color-slate);
+}
+
+// Tiles in a row that wraps, each with its buttons underneath
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 22rem));
+  gap: var(--iv-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--iv-space-2);
+}
