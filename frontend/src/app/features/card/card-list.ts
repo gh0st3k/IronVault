@@ -1,11 +1,59 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject, resource } from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { MatProgressBar } from '@angular/material/progress-bar';
+import { RouterLink } from '@angular/router';
+import { Session } from '../../core/auth/session';
+import { IbanPipe } from '../../shared/iban-pipe';
+import { LoadError } from '../../shared/load-error';
+import { AccountApi } from '../account/account-api';
+import { ACCOUNT_TYPE_LABELS, AccountResponse } from '../account/models';
+import { CardApi } from './card-api';
+import { CardTile } from './card-tile';
+import { CardResponse } from './models';
 
-// Placeholder until the cards page is built (#73)
+interface CardGroup {
+  readonly account: AccountResponse;
+  readonly cards: readonly CardResponse[];
+}
+
+// /cards: every card of the customer, grouped by the account it belongs to. The API reads cards per
+// account, so the accounts come first and then one request for each. Issuing and changing a card
+// happens on the account page, which each group links to
 @Component({
   selector: 'iv-card-list',
-  template: `
-    <h1>Cards</h1>
-    <p class="iv-lead">The cards of your accounts will be listed here, always masked.</p>
-  `,
+  imports: [CardTile, IbanPipe, LoadError, MatButton, MatProgressBar, RouterLink],
+  templateUrl: './card-list.html',
+  styleUrl: './card-list.scss',
 })
-export class CardList {}
+export class CardList {
+  private readonly session = inject(Session);
+  private readonly cardApi = inject(CardApi);
+
+  protected readonly accounts = inject(AccountApi).accountsOf(
+    computed(() => this.session.claims()?.sub),
+  );
+  // The cards of every account, read again whenever the accounts are. Accounts without cards stay out
+  private readonly read = resource({
+    params: () => (this.accounts.hasValue() ? this.accounts.value() : undefined),
+    loader: async ({ params }): Promise<readonly CardGroup[]> => {
+      const groups = await Promise.all(
+        params.map(async (account) => ({ account, cards: await this.cardApi.listOf(account.iban) })),
+      );
+      return groups.filter((group) => group.cards.length > 0);
+    },
+  });
+
+  protected readonly typeLabels = ACCOUNT_TYPE_LABELS;
+  protected readonly loading = computed(() => this.accounts.isLoading() || this.read.isLoading());
+  protected readonly error = computed(() => this.accounts.error() ?? this.read.error());
+  protected readonly groups = computed(() => (this.read.hasValue() ? this.read.value() : undefined));
+
+  // Tries again where it failed: the accounts, or the cards of the accounts already known
+  protected retry(): void {
+    if (this.accounts.error()) {
+      this.accounts.reload();
+    } else {
+      this.read.reload();
+    }
+  }
+}
