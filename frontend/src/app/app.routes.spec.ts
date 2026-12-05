@@ -48,6 +48,13 @@ describe('app routes', () => {
       expect(mainNavigation(harness)).not.toBeNull();
     });
 
+    it('opens the page of one account under the accounts', async () => {
+      await harness.navigateByUrl('/accounts/ES8099990001450000000001');
+
+      expect(TestBed.inject(Router).url).toBe('/accounts/ES8099990001450000000001');
+      expect(mainNavigation(harness)).not.toBeNull();
+    });
+
     it('sends an unknown address back to the accounts', async () => {
       await harness.navigateByUrl('/no-such-page');
 

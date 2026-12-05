@@ -1,0 +1,71 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-5);
+  max-width: 56rem;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+  align-self: flex-start;
+  border-radius: var(--iv-radius-control);
+  color: var(--mat-sys-primary);
+  font-weight: var(--iv-font-weight-medium);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: var(--iv-focus-width) solid var(--mat-sys-primary);
+    outline-offset: var(--iv-space-1);
+  }
+}
+
+// The account on the left, its balance large on the right
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--iv-space-5);
+}
+
+.what {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-2);
+  min-width: 0;
+
+  h1 {
+    font-size: var(--iv-font-size-xl);
+    white-space: normal;
+  }
+}
+
+.type,
+.opened,
+.label {
+  color: var(--iv-color-slate);
+  font-size: var(--iv-font-size-sm);
+}
+
+.opened {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-3);
+}
+
+.balance {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--iv-space-1);
+
+  .iv-amount {
+    font-size: var(--iv-font-size-xxl);
+  }
+}
