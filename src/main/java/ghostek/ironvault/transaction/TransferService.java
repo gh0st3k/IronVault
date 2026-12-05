@@ -2,6 +2,7 @@ package ghostek.ironvault.transaction;
 
 import ghostek.ironvault.account.Account;
 import ghostek.ironvault.account.AccountService;
+import ghostek.ironvault.account.AccountStatus;
 import ghostek.ironvault.account.Iban;
 import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.InvalidInputException;
@@ -58,7 +59,10 @@ public class TransferService {
         Account from = accountService.getEntityByIban(fromIban);
         Account to = accountService.getEntityByIban(toIban);
         TransactionService.requireActive(from);
-        TransactionService.requireActive(to);
+        // The destination is usually someone else's: say it cannot receive, not what state it is in
+        if (to.getStatus() != AccountStatus.ACTIVE) {
+            throw new BusinessRuleException("The destination account cannot receive money");
+        }
         // No currency exchange in a transfer: the request is understood but breaks a rule (409)
         if (from.getCurrency() != to.getCurrency()) {
             throw new BusinessRuleException("Account " + fromIban + " is in " + from.getCurrency() + " and account "
