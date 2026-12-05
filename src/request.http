@@ -193,6 +193,26 @@ Content-Type: application/json
 GET http://localhost:8080/api/transactions/1
 Authorization: Bearer {{token}}
 
+### Transfer 20.00 to account 2 (open one for another customer first): 201 Created + Location /api/transfers/{id}.
+# Idempotency-Key is required (a UUID): sending this same request again returns the same transfer and moves nothing;
+# the same key with another amount is 422. Same account, invalid IBAN or no key: 400. Different currencies or an
+# account not ACTIVE: 409. More than the balance: 422. Only the owner of the source account; anyone may receive
+POST http://localhost:8080/api/transfers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Idempotency-Key: 3f1c2a4e-8b7d-4c1e-9f2a-5d6e7f8a9b0c
+
+{
+  "fromIban": "ES8099990001450000000001",
+  "toIban": "ES5399990001450000000002",
+  "amount": 20.00,
+  "description": "Dinner"
+}
+
+### Read transfer 1: 200 for either side or an admin. Anyone else gets 403, an admin 404 for an unknown id
+GET http://localhost:8080/api/transfers/1
+Authorization: Bearer {{token}}
+
 ### Close Ana's first account: 204, and again 204 (DELETE is idempotent). 409 while the balance is not zero.
 # The account stays with status CLOSED (GET still answers) and its cards are cancelled
 DELETE http://localhost:8080/api/accounts/ES8099990001450000000001
