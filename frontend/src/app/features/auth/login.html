@@ -1,0 +1,47 @@
+<div class="login">
+  <header class="bar">
+    <iv-brand />
+  </header>
+  <div class="rail"></div>
+
+  <main class="paper">
+    <form class="card" [formRoot]="loginForm">
+      <h1>Log in</h1>
+      <p class="iv-lead">Use the email and password of your IronVault account.</p>
+
+      @if (notice()) {
+        <p class="message message--notice" role="status">
+          <mat-icon aria-hidden="true">schedule</mat-icon>
+          <span>{{ notice() }}</span>
+        </p>
+      }
+      @if (problem()) {
+        <p class="message message--problem" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>
+          <span>{{ problem() }}</span>
+        </p>
+      }
+
+      <mat-form-field appearance="outline">
+        <mat-label>Email</mat-label>
+        <input matInput type="email" autocomplete="username" [formField]="loginForm.email" />
+        <mat-error>{{ loginForm.email().errors()[0]?.message }}</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Password</mat-label>
+        <input
+          matInput
+          type="password"
+          autocomplete="current-password"
+          [formField]="loginForm.password"
+        />
+        <mat-error>{{ loginForm.password().errors()[0]?.message }}</mat-error>
+      </mat-form-field>
+
+      <button matButton="filled" type="submit" class="submit" [disabled]="loginForm().submitting()">
+        {{ loginForm().submitting() ? 'Logging in' : 'Log in' }}
+      </button>
+    </form>
+  </main>
+</div>
