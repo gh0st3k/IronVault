@@ -9,8 +9,7 @@
 
 @if (customers.error(); as error) {
   <iv-load-error [error]="error" (retry)="customers.reload()" />
-} @else if (customers.hasValue()) {
-  @let found = customers.value();
+} @else if (shown(); as found) {
   @if (found.page.totalElements === 0) {
     <section class="empty iv-panel">
       <h2>No customers yet</h2>
