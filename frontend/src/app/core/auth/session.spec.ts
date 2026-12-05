@@ -132,6 +132,76 @@ describe('Session', () => {
     expect(session.notice()).toBeNull();
   });
 
+  describe('refresh', () => {
+    const renewed = fakeJwt({ sub: '42', roles: ['CUSTOMER'], exp: 1_900_000_900 });
+
+    it('asks for a new access token with the refresh cookie alone, and keeps it', async () => {
+      const refreshed = session.refresh();
+
+      const request = http.expectOne('/api/auth/refresh');
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toBeNull();
+      expect(request.request.headers.has('Authorization')).toBe(false);
+      request.flush({ accessToken: renewed, tokenType: 'Bearer', expiresIn: 900 });
+
+      await expect(refreshed).resolves.toBe(true);
+      expect(session.token()).toBe(renewed);
+      expect(session.claims()?.sub).toBe('42');
+    });
+
+    it('keeps the email of the session it renews', async () => {
+      await logIn(['CUSTOMER']);
+
+      const refreshed = session.refresh();
+      http
+        .expectOne('/api/auth/refresh')
+        .flush({ accessToken: renewed, tokenType: 'Bearer', expiresIn: 900 });
+      await refreshed;
+
+      expect(session.token()).toBe(renewed);
+      expect(session.email()).toBe('ana@example.com');
+    });
+
+    it('answers false and changes nothing when the API ends the session', async () => {
+      const refreshed = session.refresh();
+      http
+        .expectOne('/api/auth/refresh')
+        .flush(
+          { title: 'Session ended', status: 401, detail: 'Log in again' },
+          { status: 401, statusText: 'Unauthorized' },
+        );
+
+      await expect(refreshed).resolves.toBe(false);
+      expect(session.loggedIn()).toBe(false);
+      expect(session.notice()).toBeNull();
+    });
+
+    it('sends one request for calls made while a refresh is on its way', async () => {
+      const first = session.refresh();
+      const second = session.refresh();
+
+      http
+        .expectOne('/api/auth/refresh')
+        .flush({ accessToken: renewed, tokenType: 'Bearer', expiresIn: 900 });
+
+      await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
+    });
+
+    it('asks again once the last refresh is over', async () => {
+      const first = session.refresh();
+      http
+        .expectOne('/api/auth/refresh')
+        .flush({ accessToken: renewed, tokenType: 'Bearer', expiresIn: 900 });
+      await first;
+
+      void session.refresh();
+
+      http
+        .expectOne('/api/auth/refresh')
+        .flush({ accessToken: renewed, tokenType: 'Bearer', expiresIn: 900 });
+    });
+  });
+
   it('knows when the token has passed its expiry time', async () => {
     await logIn(['CUSTOMER']);
     const expiry = 1_900_000_000 * 1000;

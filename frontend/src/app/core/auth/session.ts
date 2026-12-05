@@ -25,7 +25,8 @@ export interface Claims {
 interface LoggedIn {
   readonly token: string;
   readonly claims: Claims;
-  readonly email: string;
+  // Known after a login; a session restored from the refresh cookie does not know it
+  readonly email: string | null;
 }
 
 // Who is logged in. The token lives only in this signal, in memory: never in localStorage,
@@ -36,6 +37,8 @@ export class Session {
   private readonly http = inject(HttpClient);
   private readonly current = signal<LoggedIn | null>(null);
   private readonly noticeText = signal<string | null>(null);
+  // The refresh on its way, shared by everyone who asks for one meanwhile
+  private refreshing: Promise<boolean> | null = null;
 
   // Why the user was sent back to the login page, if the session ended without them asking
   readonly notice = this.noticeText.asReadonly();
@@ -50,12 +53,38 @@ export class Session {
     const response = await firstValueFrom(
       this.http.post<TokenResponse>('/api/auth/login', credentials),
     );
+    this.start(response, credentials.email);
+    this.noticeText.set(null);
+  }
+
+  // A new access token from the refresh cookie, which the browser sends by itself: JavaScript never
+  // sees it. True when the session goes on; false when the API ends it, and then nothing changes here,
+  // so each caller decides what an ended session means for it. Calls made while a refresh is on its
+  // way share it: the API uses each refresh cookie once, so a second request would be refused
+  refresh(): Promise<boolean> {
+    this.refreshing ??= this.requestRefresh().finally(() => (this.refreshing = null));
+    return this.refreshing;
+  }
+
+  private async requestRefresh(): Promise<boolean> {
+    try {
+      const response = await firstValueFrom(
+        this.http.post<TokenResponse>('/api/auth/refresh', null),
+      );
+      // The token carries no email: a renewed session keeps the one it had, if any
+      this.start(response, this.email());
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private start(response: TokenResponse, email: string | null): void {
     this.current.set({
       token: response.accessToken,
       claims: readClaims(response.accessToken),
-      email: credentials.email,
+      email,
     });
-    this.noticeText.set(null);
   }
 
   // The token says when it stops being valid (exp, in seconds). Past that moment the API rejects it,
