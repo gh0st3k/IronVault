@@ -99,7 +99,8 @@ export class TransferForm {
       required(path.fromIban, { message: 'Choose the account to send from.' });
       required(path.toIban, { message: 'Enter the IBAN of the account that receives the money.' });
       validate(path.toIban, ({ value, valueOf }) => {
-        if (value().trim() === '') {
+        // Empty is the required rule's message; only spaces get the shape message below
+        if (value() === '') {
           return undefined;
         }
         if (!looksLikeIban(value())) {

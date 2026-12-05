@@ -244,6 +244,18 @@ describe('TransferForm', () => {
     expect(page().querySelector('.to-iban')).not.toBeNull();
   });
 
+  it('refuses a receiving IBAN of only spaces before the review', async () => {
+    await fillIn('   ', '20');
+
+    await press('Review transfer');
+
+    const to = await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: 'To IBAN' }));
+    expect(await to.getTextErrors()).toEqual([
+      'Enter an IBAN such as ES91 2100 0418 4502 0005 1332.',
+    ]);
+    expect(page().querySelector('.review')).toBeNull();
+  });
+
   it('refuses an amount with three decimals before sending anything', async () => {
     await fillIn(FRIEND, '20.005');
 
