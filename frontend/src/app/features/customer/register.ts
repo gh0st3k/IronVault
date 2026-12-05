@@ -1,0 +1,175 @@
+import { formatDate } from '@angular/common';
+import { Component, inject, signal } from '@angular/core';
+import {
+  email,
+  form,
+  FormField,
+  FormRoot,
+  maxLength,
+  minLength,
+  pattern,
+  required,
+  validate,
+} from '@angular/forms/signals';
+import { MatButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
+import { MatError, MatFormField, MatHint, MatInput, MatLabel } from '@angular/material/input';
+import { MatOption, MatSelect } from '@angular/material/select';
+import { Router, RouterLink } from '@angular/router';
+import { Session } from '../../core/auth/session';
+import { problemMessage } from '../../core/problem-detail';
+import { GuestFrame } from '../../shared/guest-frame';
+import { CustomerApi } from './customer-api';
+import { CustomerRequest, DOCUMENT_TYPE_LABELS, DOCUMENT_TYPES, DocumentType } from './models';
+
+// What the form holds while the visitor types: every field as text, as the inputs give it
+interface Registration {
+  readonly documentType: DocumentType;
+  readonly documentCountry: string;
+  readonly documentNumber: string;
+  readonly firstName: string;
+  readonly firstSurname: string;
+  readonly secondSurname: string;
+  readonly birthDate: string;
+  readonly email: string;
+  readonly phone: string;
+  readonly address: string;
+  readonly password: string;
+  readonly confirmPassword: string;
+}
+
+// /register: a visitor becomes a customer. The checks mirror the API's so most mistakes show at once,
+// but the API has the last word: it also checks the document number and the age, and answers with
+// the fields it refuses
+@Component({
+  selector: 'iv-register',
+  imports: [
+    FormField,
+    FormRoot,
+    GuestFrame,
+    MatButton,
+    MatError,
+    MatFormField,
+    MatHint,
+    MatIcon,
+    MatInput,
+    MatLabel,
+    MatOption,
+    MatSelect,
+    RouterLink,
+  ],
+  templateUrl: './register.html',
+  styleUrl: './register.scss',
+})
+export class Register {
+  private readonly api = inject(CustomerApi);
+  private readonly session = inject(Session);
+  private readonly router = inject(Router);
+
+  protected readonly documentTypes = DOCUMENT_TYPES.map((type) => ({
+    type,
+    label: DOCUMENT_TYPE_LABELS[type],
+  }));
+  protected readonly problem = signal('');
+
+  private readonly registration = signal<Registration>({
+    documentType: 'DNI',
+    documentCountry: 'ES',
+    documentNumber: '',
+    firstName: '',
+    firstSurname: '',
+    secondSurname: '',
+    birthDate: '',
+    email: '',
+    phone: '',
+    address: '',
+    password: '',
+    confirmPassword: '',
+  });
+
+  protected readonly registerForm = form(
+    this.registration,
+    (path) => {
+      required(path.documentCountry, { message: 'Enter the country of the document.' });
+      pattern(path.documentCountry, /^\s*[A-Za-z]{2}\s*$/, {
+        message: 'Use the 2 letters of the country, such as ES.',
+      });
+      required(path.documentNumber, { message: 'Enter the number of the document.' });
+      maxLength(path.documentNumber, 20, { message: 'Use at most 20 characters.' });
+
+      required(path.firstName, { message: 'Enter your first name.' });
+      maxLength(path.firstName, 100, { message: 'Use at most 100 characters.' });
+      required(path.firstSurname, { message: 'Enter your first surname.' });
+      maxLength(path.firstSurname, 100, { message: 'Use at most 100 characters.' });
+      maxLength(path.secondSurname, 100, { message: 'Use at most 100 characters.' });
+      required(path.birthDate, { message: 'Enter your date of birth.' });
+      validate(path.birthDate, ({ value }) =>
+        value() && value() >= today() ? { kind: 'past', message: 'Enter a date in the past.' } : undefined,
+      );
+
+      required(path.email, { message: 'Enter your email.' });
+      email(path.email, { message: 'Enter an email such as ana@example.com.' });
+      maxLength(path.email, 320, { message: 'Use at most 320 characters.' });
+      required(path.phone, { message: 'Enter your phone number.' });
+      maxLength(path.phone, 50, { message: 'Use at most 50 characters.' });
+      required(path.address, { message: 'Enter your address.' });
+      maxLength(path.address, 100, { message: 'Use at most 100 characters.' });
+
+      required(path.password, { message: 'Choose a password.' });
+      minLength(path.password, 8, { message: 'Use 8 to 128 characters.' });
+      maxLength(path.password, 128, { message: 'Use 8 to 128 characters.' });
+      required(path.confirmPassword, { message: 'Repeat the password.' });
+      validate(path.confirmPassword, ({ value, valueOf }) =>
+        value() && value() !== valueOf(path.password)
+          ? { kind: 'match', message: 'The passwords do not match.' }
+          : undefined,
+      );
+    },
+    { submission: { action: () => this.register() } },
+  );
+
+  private async register(): Promise<undefined> {
+    this.problem.set('');
+    const request = toRequest(this.registration());
+    try {
+      await this.api.register(request);
+    } catch (error) {
+      this.problem.set(problemMessage(error));
+      return undefined;
+    }
+    // The customer exists now: log in with what they just typed, as the login page would
+    try {
+      await this.session.login({ email: request.email, password: request.password });
+    } catch {
+      await this.router.navigateByUrl('/login');
+      return undefined;
+    }
+    await this.router.navigateByUrl('/accounts');
+    return undefined;
+  }
+}
+
+// The body of the request: text trimmed as the API stores it, the country in capitals, and no second
+// surname when there is none. Passwords go exactly as typed
+function toRequest(registration: Registration): CustomerRequest {
+  const secondSurname = registration.secondSurname.trim();
+  return {
+    documentType: registration.documentType,
+    documentCountry: registration.documentCountry.trim().toUpperCase(),
+    documentNumber: registration.documentNumber.trim(),
+    password: registration.password,
+    confirmPassword: registration.confirmPassword,
+    firstName: registration.firstName.trim(),
+    firstSurname: registration.firstSurname.trim(),
+    ...(secondSurname ? { secondSurname } : {}),
+    email: registration.email.trim(),
+    phone: registration.phone.trim(),
+    address: registration.address.trim(),
+    birthDate: registration.birthDate,
+  };
+}
+
+// Today as an ISO date in the visitor's time zone, the form a date input gives
+function today(): string {
+  return formatDate(Date.now(), 'yyyy-MM-dd', 'en-US');
+}

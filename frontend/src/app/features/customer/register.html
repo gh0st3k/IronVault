@@ -1,0 +1,124 @@
+<iv-guest-frame>
+  <form class="card" [formRoot]="registerForm">
+    <h1>Open your IronVault account</h1>
+    <p class="iv-lead">
+      Already a customer? <a routerLink="/login">Log in</a>
+    </p>
+
+    @if (problem()) {
+      <p class="iv-message iv-message--problem" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <span>{{ problem() }}</span>
+      </p>
+    }
+
+    <fieldset>
+      <legend>Identity document</legend>
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>Document type</mat-label>
+        <mat-select [formField]="registerForm.documentType">
+          @for (option of documentTypes; track option.type) {
+            <mat-option [value]="option.type">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Issuing country</mat-label>
+        <input matInput autocomplete="off" [formField]="registerForm.documentCountry" />
+        <mat-hint>2 letters, such as ES</mat-hint>
+        <mat-error>{{ registerForm.documentCountry().errors()[0]?.message }}</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Document number</mat-label>
+        <input matInput autocomplete="off" [formField]="registerForm.documentNumber" />
+        <mat-error>{{ registerForm.documentNumber().errors()[0]?.message }}</mat-error>
+      </mat-form-field>
+    </fieldset>
+
+    <fieldset>
+      <legend>About you</legend>
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>First name</mat-label>
+        <input matInput autocomplete="given-name" [formField]="registerForm.firstName" />
+        <mat-error>{{ registerForm.firstName().errors()[0]?.message }}</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>First surname</mat-label>
+        <input matInput autocomplete="family-name" [formField]="registerForm.firstSurname" />
+        <mat-error>{{ registerForm.firstSurname().errors()[0]?.message }}</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Second surname (optional)</mat-label>
+        <input matInput autocomplete="off" [formField]="registerForm.secondSurname" />
+        <mat-error>{{ registerForm.secondSurname().errors()[0]?.message }}</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Date of birth</mat-label>
+        <input matInput type="date" autocomplete="bday" [formField]="registerForm.birthDate" />
+        <mat-error>{{ registerForm.birthDate().errors()[0]?.message }}</mat-error>
+      </mat-form-field>
+    </fieldset>
+
+    <fieldset>
+      <legend>Contact</legend>
+      <mat-form-field appearance="outline" class="wide">
+        <mat-label>Email</mat-label>
+        <input matInput type="email" autocomplete="email" [formField]="registerForm.email" />
+        <mat-hint>You log in with it</mat-hint>
+        <mat-error>{{ registerForm.email().errors()[0]?.message }}</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Phone</mat-label>
+        <input matInput type="tel" autocomplete="tel" [formField]="registerForm.phone" />
+        <mat-error>{{ registerForm.phone().errors()[0]?.message }}</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Address</mat-label>
+        <input matInput autocomplete="street-address" [formField]="registerForm.address" />
+        <mat-error>{{ registerForm.address().errors()[0]?.message }}</mat-error>
+      </mat-form-field>
+    </fieldset>
+
+    <fieldset>
+      <legend>Password</legend>
+      <mat-form-field appearance="outline">
+        <mat-label>Password</mat-label>
+        <input
+          matInput
+          type="password"
+          autocomplete="new-password"
+          [formField]="registerForm.password"
+        />
+        <mat-hint>8 to 128 characters</mat-hint>
+        <mat-error>{{ registerForm.password().errors()[0]?.message }}</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Repeat the password</mat-label>
+        <input
+          matInput
+          type="password"
+          autocomplete="new-password"
+          [formField]="registerForm.confirmPassword"
+        />
+        <mat-error>{{ registerForm.confirmPassword().errors()[0]?.message }}</mat-error>
+      </mat-form-field>
+    </fieldset>
+
+    <button
+      matButton="filled"
+      type="submit"
+      class="submit"
+      [disabled]="registerForm().submitting()"
+    >
+      {{ registerForm().submitting() ? 'Creating your account' : 'Create account' }}
+    </button>
+  </form>
+</iv-guest-frame>
