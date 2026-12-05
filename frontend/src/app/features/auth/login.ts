@@ -3,14 +3,25 @@ import { form, FormField, FormRoot, required } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatError, MatFormField, MatInput, MatLabel } from '@angular/material/input';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Session } from '../../core/auth/session';
 import { problemMessage } from '../../core/problem-detail';
-import { Brand } from '../../shared/brand';
+import { GuestFrame } from '../../shared/guest-frame';
 
 @Component({
   selector: 'iv-login',
-  imports: [Brand, FormField, FormRoot, MatButton, MatError, MatFormField, MatIcon, MatInput, MatLabel],
+  imports: [
+    FormField,
+    FormRoot,
+    GuestFrame,
+    MatButton,
+    MatError,
+    MatFormField,
+    MatIcon,
+    MatInput,
+    MatLabel,
+    RouterLink,
+  ],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })

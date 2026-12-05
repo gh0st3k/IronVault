@@ -11,6 +11,12 @@ export const routes: Routes = [
     loadChildren: () => import('./features/auth/auth.routes'),
   },
   {
+    // Registering is for visitors too; a customer already logged in goes to their home page
+    path: 'register',
+    canMatch: [guestGuard],
+    loadChildren: () => import('./features/customer/register.routes'),
+  },
+  {
     // Everything inside the shell needs someone logged in; anyone else lands on /login. The shell
     // itself is lazy too, so the login page does not download the frame it does not show
     path: '',

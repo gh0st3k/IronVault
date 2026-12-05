@@ -1,0 +1,81 @@
+// The form is a card on the paper of the guest frame, wider than the login card: it has two columns
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-4);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 40rem;
+  height: fit-content;
+  padding: var(--iv-space-6);
+  border: var(--iv-border-width) solid var(--iv-color-hairline);
+  border-radius: var(--iv-radius-panel);
+  background: var(--iv-color-surface);
+}
+
+.iv-lead {
+  margin: 0;
+
+  a {
+    border-radius: var(--iv-radius-control);
+    color: var(--mat-sys-primary);
+    font-weight: var(--iv-font-weight-medium);
+
+    &:focus-visible {
+      outline: var(--iv-focus-width) solid var(--mat-sys-primary);
+      outline-offset: var(--iv-space-1);
+    }
+  }
+}
+
+.iv-message {
+  margin: 0;
+}
+
+.other-problems {
+  margin: var(--iv-space-1) 0 0;
+  padding-inline-start: var(--iv-space-5);
+}
+
+// Each group of fields in two columns; the first field of a group takes the whole row
+fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--iv-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: var(--iv-space-3);
+  padding: 0;
+  font-weight: var(--iv-font-weight-strong);
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.submit {
+  align-self: flex-end;
+}
+
+// The same breakpoint as the frame (59.99em is 959.98 px at the default font size); one column on a
+// phone
+@media (max-width: 59.99em) {
+  .card {
+    padding: var(--iv-space-5);
+  }
+}
+
+@media (max-width: 37.49em) {
+  fieldset {
+    grid-template-columns: 1fr;
+  }
+
+  .submit {
+    align-self: stretch;
+  }
+}

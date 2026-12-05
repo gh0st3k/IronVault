@@ -1,36 +1,4 @@
-// The login page is the frame of the app before it fills in: the iron bar with the brand, the iron
-// rail still empty, and the form on the paper. Below 960 px the rail folds away, as in the shell
-.login {
-  display: grid;
-  grid-template-areas:
-    'bar bar'
-    'rail paper';
-  grid-template-columns: var(--iv-rail-width) 1fr;
-  grid-template-rows: var(--iv-topbar-height) 1fr;
-  min-height: 100dvh;
-}
-
-.bar {
-  display: flex;
-  grid-area: bar;
-  align-items: center;
-  padding-inline: var(--iv-space-5);
-  background: var(--iv-color-iron);
-  color: var(--iv-color-on-iron);
-}
-
-.rail {
-  grid-area: rail;
-  background: var(--iv-color-iron);
-}
-
-.paper {
-  display: flex;
-  grid-area: paper;
-  justify-content: center;
-  padding: var(--iv-space-7) var(--iv-space-4);
-}
-
+// The form is a card on the paper of the guest frame
 .card {
   display: flex;
   flex-direction: column;
@@ -45,6 +13,17 @@
 
   .iv-lead {
     margin-bottom: var(--iv-space-5);
+
+    a {
+      border-radius: var(--iv-radius-control);
+      color: var(--mat-sys-primary);
+      font-weight: var(--iv-font-weight-medium);
+
+      &:focus-visible {
+        outline: var(--iv-focus-width) solid var(--mat-sys-primary);
+        outline-offset: var(--iv-space-1);
+      }
+    }
   }
 }
 
@@ -52,27 +31,8 @@
   margin-top: var(--iv-space-2);
 }
 
-// The same breakpoint as the shell (59.99em is 959.98 px at the default font size)
+// The same breakpoint as the frame (59.99em is 959.98 px at the default font size)
 @media (max-width: 59.99em) {
-  .login {
-    grid-template-areas:
-      'bar'
-      'paper';
-    grid-template-columns: 1fr;
-  }
-
-  .bar {
-    padding-inline: var(--iv-space-4);
-  }
-
-  .rail {
-    display: none;
-  }
-
-  .paper {
-    padding: var(--iv-space-5) var(--iv-space-4);
-  }
-
   .card {
     padding: var(--iv-space-5);
   }

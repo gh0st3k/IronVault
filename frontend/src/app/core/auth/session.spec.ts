@@ -116,6 +116,13 @@ describe('Session', () => {
     expect(session.notice()).toBe('Your session has ended. Log in again.');
   });
 
+  it('keeps a notice for the login page when the app sends the user there', () => {
+    session.leaveNotice('Your account was created. Log in to continue.');
+
+    expect(session.notice()).toBe('Your account was created. Log in to continue.');
+    expect(session.loggedIn()).toBe(false);
+  });
+
   it('drops that notice once the user logs in again', async () => {
     await logIn(['CUSTOMER']);
     session.expire();
