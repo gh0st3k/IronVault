@@ -108,6 +108,44 @@ class HistoryApiTest {
                 .andExpect(jsonPath("$.page.totalElements").value(2));
     }
 
+    // The probe holds only the account's id, and that is enough to keep other accounts' movements out
+    @Test
+    void history_neverShowsAnotherAccountsMovements() throws Exception {
+        long ana = registerCustomer();
+        long bea = registerCustomer();
+        String anaIban = openAccount(ana);
+        String beaIban = openAccount(bea);
+        move(ana, anaIban, "deposits", "10.00", "Rent share");
+        move(bea, beaIban, "deposits", "20.00", "Rent share");
+        move(bea, beaIban, "deposits", "30.00", "Rent share");
+
+        mockMvc.perform(get("/api/accounts/{iban}/transactions", anaIban).with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1));
+        mockMvc.perform(get("/api/accounts/{iban}/transactions", anaIban).param("description", "rent")
+                        .with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1));
+    }
+
+    // LIKE wildcards typed by the client are searched as text, not as patterns
+    @Test
+    void history_descriptionWithAWildcard_isSearchedLiterally() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        move(ana, iban, "deposits", "10.00", "Salary");
+        move(ana, iban, "deposits", "10.00", "Refund 100%");
+
+        mockMvc.perform(get("/api/accounts/{iban}/transactions", iban).param("description", "%")
+                        .with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1));
+        mockMvc.perform(get("/api/accounts/{iban}/transactions", iban).param("description", "_")
+                        .with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(0));
+    }
+
     @Test
     void history_emptyAccount_returns200WithAnEmptyPageAndFeed() throws Exception {
         long ana = registerCustomer();
