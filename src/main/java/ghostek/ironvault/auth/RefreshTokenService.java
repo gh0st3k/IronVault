@@ -22,6 +22,10 @@ public class RefreshTokenService {
 
     public static final Duration REFRESH_TOKEN_TTL = Duration.ofDays(7);
 
+    // Two tabs reloading at once send the same token a moment apart. Within this window a used token is taken
+    // for that, not for a theft, as long as its session is still alive
+    static final Duration REUSE_GRACE = Duration.ofSeconds(10);
+
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final RefreshTokenRepository refreshTokenRepository;
@@ -42,7 +46,7 @@ public class RefreshTokenService {
         RefreshToken current = refreshTokenRepository.findByTokenHashForUpdate(hash(refreshToken))
                 .orElseThrow(() -> new InvalidRefreshTokenException("Unknown refresh token"));
         OffsetDateTime now = OffsetDateTime.now();
-        if (current.getRevokedAt() != null) {
+        if (current.getRevokedAt() != null && !isConcurrentReuse(current, now)) {
             // Someone has a copy: end the session for the copy and the original alike
             refreshTokenRepository.revokeFamily(current.getFamilyId(), now);
             throw new InvalidRefreshTokenException("Refresh token used twice; session revoked");
@@ -50,8 +54,16 @@ public class RefreshTokenService {
         if (!current.getExpiresAt().isAfter(now)) {
             throw new InvalidRefreshTokenException("Refresh token expired");
         }
-        current.setRevokedAt(now);
+        if (current.getRevokedAt() == null) {
+            current.setRevokedAt(now);
+        }
         return new Rotation(current.getSubject(), save(current.getSubject(), current.getFamilyId()));
+    }
+
+    // Used moments ago, and its session not ended since (no logout, no theft): another tab, not a copy
+    private boolean isConcurrentReuse(RefreshToken token, OffsetDateTime now) {
+        return token.getRevokedAt().isAfter(now.minus(REUSE_GRACE))
+                && refreshTokenRepository.existsByFamilyIdAndRevokedAtIsNull(token.getFamilyId());
     }
 
     // Logging out ends the whole session. An unknown token changes nothing: logging out is idempotent

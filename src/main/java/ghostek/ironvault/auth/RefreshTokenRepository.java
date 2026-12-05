@@ -17,10 +17,13 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 
     // SELECT ... FOR UPDATE: two refreshes with the same token (two tabs reloading at once) take turns, so the
-    // second one sees the token already used instead of both rotating it
+    // second one sees the token already used, with the first one's new token already saved
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from RefreshToken r where r.tokenHash = :tokenHash")
     Optional<RefreshToken> findByTokenHashForUpdate(String tokenHash);
+
+    // Whether the session still has a token in use, that is, it was neither logged out nor revoked
+    boolean existsByFamilyIdAndRevokedAtIsNull(UUID familyId);
 
     // One UPDATE for every token of the session still in use
     @Modifying

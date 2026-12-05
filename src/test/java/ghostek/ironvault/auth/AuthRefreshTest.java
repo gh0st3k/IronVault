@@ -98,19 +98,43 @@ class AuthRefreshTest {
         mockMvc.perform(post("/api/auth/refresh").cookie(second)).andExpect(status().isOk());
     }
 
-    // A used token coming back means someone has a copy: the whole family is revoked, the thief's and the
-    // customer's tokens alike
+    // A used token coming back after the grace window means someone has a copy: the whole family is revoked,
+    // the thief's and the customer's tokens alike
     @Test
     void refresh_withAnAlreadyUsedToken_revokesTheWholeFamily() throws Exception {
         Cookie first = refreshCookie(login("ana@example.com", PASSWORD));
         Cookie second = refreshCookie(mockMvc.perform(post("/api/auth/refresh").cookie(first))
                 .andExpect(status().isOk()).andReturn());
+        jdbc.update("update refresh_tokens set revoked_at = now() - interval '1 minute' where revoked_at is not null");
 
         mockMvc.perform(post("/api/auth/refresh").cookie(first))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.title").value("Session ended"));
         mockMvc.perform(post("/api/auth/refresh").cookie(second))
                 .andExpect(status().isUnauthorized());
+    }
+
+    // Two tabs reloading at once send the same cookie: the second one, seconds later, is not a theft
+    @Test
+    void refresh_sameTokenTwiceWithinSeconds_bothSucceedAndTheSessionGoesOn() throws Exception {
+        Cookie first = refreshCookie(login("ana@example.com", PASSWORD));
+        Cookie second = refreshCookie(mockMvc.perform(post("/api/auth/refresh").cookie(first))
+                .andExpect(status().isOk()).andReturn());
+
+        mockMvc.perform(post("/api/auth/refresh").cookie(first)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/auth/refresh").cookie(second)).andExpect(status().isOk());
+    }
+
+    // The grace window never brings back a session that was ended
+    @Test
+    void refresh_withAnOldTokenRightAfterLogout_returns401() throws Exception {
+        Cookie first = refreshCookie(login("ana@example.com", PASSWORD));
+        Cookie second = refreshCookie(mockMvc.perform(post("/api/auth/refresh").cookie(first))
+                .andExpect(status().isOk()).andReturn());
+        mockMvc.perform(post("/api/auth/logout").cookie(second)).andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/auth/refresh").cookie(first)).andExpect(status().isUnauthorized());
+        assertThat(liveTokens()).isZero();
     }
 
     // The client calls refresh and logout exactly when its access token may have expired: an expired or
