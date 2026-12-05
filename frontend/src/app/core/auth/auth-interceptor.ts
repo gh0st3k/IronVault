@@ -16,7 +16,9 @@ function needsToken(url: string): boolean {
 
 // Adds the access token to every call to the API, so pages and feature services never handle it.
 // A 401 to a call that carried the token means the API no longer accepts it: the session ends here,
-// once for the whole app. A 401 without a token, like a wrong password, is left to the page
+// once for the whole app. A 401 without a token, like a wrong password, is left to the page.
+// The 401 only ends the session that sent the request: an answer that arrives after someone logged
+// in again belongs to the old token and must not throw out the new one
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const session = inject(Session);
   const router = inject(Router);
@@ -27,7 +29,9 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
 
   return next(request.clone({ setHeaders: { Authorization: `Bearer ${token}` } })).pipe(
     catchError((error: unknown) => {
-      if (error instanceof HttpErrorResponse && error.status === HttpStatusCode.Unauthorized) {
+      const rejected =
+        error instanceof HttpErrorResponse && error.status === HttpStatusCode.Unauthorized;
+      if (rejected && session.token() === token) {
         session.expire();
         void router.navigateByUrl('/login');
       }

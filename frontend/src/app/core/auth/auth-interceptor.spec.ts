@@ -84,6 +84,30 @@ describe('authInterceptor', () => {
     expect(failure).toBeInstanceOf(HttpErrorResponse);
   });
 
+  it('keeps a newer session when an old request comes back rejected', async () => {
+    const harness = await RouterTestingHarness.create('/accounts');
+    await logIn();
+    http.get('/api/customers/42').subscribe({ error: () => {} });
+    const staleRequest = backend.expectOne('/api/customers/42');
+
+    const session = TestBed.inject(Session);
+    const newer = fakeJwt({ sub: '7', roles: ['CUSTOMER'], exp: 1_900_000_000 });
+    const login = session.login({ email: 'luis@example.com', password: 'a-long-password' });
+    backend
+      .expectOne('/api/auth/login')
+      .flush({ accessToken: newer, tokenType: 'Bearer', expiresIn: 900 });
+    await login;
+    staleRequest.flush(
+      { title: 'Unauthorized', status: 401 },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+    await harness.fixture.whenStable();
+
+    expect(session.token()).toBe(newer);
+    expect(session.notice()).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/accounts');
+  });
+
   it('leaves a failed login to the login page itself', async () => {
     const harness = await RouterTestingHarness.create('/login');
     const login = TestBed.inject(Session).login({ email: 'ana@example.com', password: 'wrong' });
