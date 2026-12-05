@@ -70,7 +70,7 @@ It is loaded once; later starts keep it.
 These logins exist only with the demo profile, on a demo database.
 
 - Example requests: `src/request.http` (IntelliJ HTTP client)
-- API docs: http://localhost:8080/swagger-ui.html
+- API docs: http://localhost:8080/swagger-ui.html (Swagger UI) and http://localhost:8080/scalar (Scalar)
 - Health: http://localhost:8080/actuator/health
 
 ## Test it
