@@ -7,7 +7,10 @@ export const routes: Routes = [
   {
     path: '',
     component: Shell,
-    children: [],
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'accounts' },
+      { path: 'accounts', loadChildren: () => import('./features/account/account.routes') },
+    ],
   },
   { path: '**', redirectTo: '' },
 ];
