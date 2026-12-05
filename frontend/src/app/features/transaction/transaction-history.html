@@ -55,8 +55,13 @@
     } @else if (shown(); as found) {
       @if (found.page.totalElements === 0) {
         <section class="empty iv-panel">
-          <h2>No movements match</h2>
-          <p>Try another type or description, or another account.</p>
+          @if (filtered()) {
+            <h2>No movements match</h2>
+            <p>Try another type or description, or another account.</p>
+          } @else {
+            <h2>No movements yet</h2>
+            <p>Deposits, withdrawals and transfers of this account will appear here.</p>
+          }
         </section>
       } @else {
         <div class="movements iv-panel">

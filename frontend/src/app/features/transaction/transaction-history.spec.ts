@@ -254,13 +254,25 @@ describe('TransactionHistory', () => {
     expect(rows()).toEqual(['Movement 3']);
   });
 
-  it('says so when no movement matches', async () => {
+  it('says the account has no movements yet when nothing is filtered', async () => {
     await open('/transactions');
 
     await answer(historyOf(MAIN), paged([]));
 
-    expect(page().querySelector('.empty')?.textContent).toContain('No movements match');
+    const empty = page().querySelector('.empty')?.textContent ?? '';
+    expect(empty).toContain('No movements yet');
+    expect(empty).not.toContain('match');
     expect(page().querySelector('table')).toBeNull();
+  });
+
+  it('says no movement matches when a filter is set', async () => {
+    await open('/transactions');
+    await answer(historyOf(MAIN), paged([movement(1)]));
+
+    await choose(page().querySelector('.type mat-select')!, 'Card payment');
+    await answer(historyOf(MAIN), paged([]));
+
+    expect(page().querySelector('.empty')?.textContent).toContain('No movements match');
   });
 
   it('shows the problem with a way to try again', async () => {

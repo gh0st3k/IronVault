@@ -92,6 +92,11 @@ export class TransactionHistory {
         '',
     }),
   });
+  // Whether the empty page means "nothing matches" or "nothing yet"
+  protected readonly filtered = computed(() => {
+    const { type, description } = this.filters();
+    return type !== '' || description.trim() !== '';
+  });
   // The description reaches the filters 300 ms after the last key, so typing a word is one request
   protected readonly filterForm = form(this.filters, (path) => debounce(path.description, 300));
 
