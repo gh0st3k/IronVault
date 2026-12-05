@@ -97,7 +97,8 @@ Docker must be running: the integration tests start their own PostgreSQL 18 with
 The access token lasts 15 minutes. The refresh token lasts 7 days and travels only in a cookie that is
 `HttpOnly` (no script in the page can read it), `Secure`, `SameSite=Strict` and limited to `/api/auth`; the
 server keeps only its SHA-256. Each refresh token works once (rotation, course page 26): if a used one comes
-back, someone holds a copy, so the whole login is ended.
+back, someone holds a copy, so the whole login is ended. The one exception is a used token coming back within
+10 seconds while its login is still alive: two tabs reloading at once, not a theft.
 
 Errors follow RFC 9457 (`application/problem+json`). Validation errors list each wrong field in `errors`.
 
