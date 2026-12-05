@@ -1,0 +1,28 @@
+:host {
+  display: block;
+  max-width: 56rem;
+}
+
+// The title on the left and the page's main action on the right
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--iv-space-4);
+}
+
+mat-progress-bar {
+  margin-bottom: var(--iv-space-4);
+}
+
+.empty {
+  h2 {
+    font-size: var(--iv-font-size-lg);
+  }
+
+  p {
+    margin: var(--iv-space-2) 0 var(--iv-space-4);
+    color: var(--iv-color-slate);
+  }
+}

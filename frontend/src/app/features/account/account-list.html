@@ -1,0 +1,23 @@
+<header class="heading">
+  <div>
+    <h1>Accounts</h1>
+    <p class="iv-lead">Your accounts, with what each one holds today.</p>
+  </div>
+</header>
+
+@if (accounts.isLoading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading your accounts" />
+}
+
+@if (accounts.error(); as error) {
+  <iv-load-error [error]="error" (retry)="accounts.reload()" />
+} @else if (accounts.hasValue()) {
+  @if (accounts.value().length === 0) {
+    <section class="empty iv-panel">
+      <h2>No accounts yet</h2>
+      <p>Open your first account to deposit money and send transfers.</p>
+    </section>
+  } @else {
+    <iv-account-table [accounts]="accounts.value()" />
+  }
+}

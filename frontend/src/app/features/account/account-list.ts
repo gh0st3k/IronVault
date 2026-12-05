@@ -1,11 +1,20 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
+import { MatProgressBar } from '@angular/material/progress-bar';
+import { Session } from '../../core/auth/session';
+import { LoadError } from '../../shared/load-error';
+import { AccountApi } from './account-api';
+import { AccountTable } from './account-table';
 
-// Placeholder until the accounts page is built (#72)
+// /accounts for a customer: the accounts of whoever is logged in (sub in the token is the customer id)
 @Component({
   selector: 'iv-account-list',
-  template: `
-    <h1>Accounts</h1>
-    <p class="iv-lead">Your accounts, with their IBAN and balance, will be listed here.</p>
-  `,
+  imports: [AccountTable, LoadError, MatProgressBar],
+  templateUrl: './account-list.html',
+  styleUrl: './account-list.scss',
 })
-export class AccountList {}
+export class AccountList {
+  private readonly session = inject(Session);
+
+  private readonly customerId = computed(() => this.session.claims()?.sub);
+  protected readonly accounts = inject(AccountApi).accountsOf(this.customerId);
+}
