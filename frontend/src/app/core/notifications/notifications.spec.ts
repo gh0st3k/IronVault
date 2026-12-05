@@ -131,6 +131,22 @@ describe('Notifications', () => {
     expect(service.unread()).toBe(0);
   });
 
+  it('ignores a payload that is not a transfer without dropping the stream', async () => {
+    const connection = await connected();
+    const event = (data: string) => `event: transfer-received\ndata: ${data}\n\n`;
+
+    connection.push(event('null') + event('5') + event('"text"') + event('[]'));
+    connection.push(event('{"fromIban":"ES1","toIban":"ES2","amount":"x","currency":"EUR"}'));
+    connection.push(event('{"fromIban":1,"toIban":"ES2","amount":5,"currency":"EUR"}'));
+    connection.push(event('{"fromIban":"ES1","toIban":"ES2","amount":5}'));
+    connection.push(transfer('sent'));
+
+    await eventually(() => expect(service.items().length).toBe(1));
+    expect(service.items()[0].direction).toBe('sent');
+    expect(service.unread()).toBe(0);
+    expect(streams.connections.length).toBe(1);
+  });
+
   it('keeps the last 20 notifications only', async () => {
     const connection = await connected();
 

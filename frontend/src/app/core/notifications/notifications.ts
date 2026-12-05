@@ -67,6 +67,31 @@ interface TransferData {
   readonly completedAt: string;
 }
 
+// The data of an event as a transfer, or undefined when it is not JSON or lacks what the screens need.
+// What comes over the wire is checked before it is trusted: a bad event is ignored, never an error
+function parseTransfer(text: string): TransferData | undefined {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof json !== 'object' || json === null) {
+    return undefined;
+  }
+  const { fromIban, toIban, currency, amount } = json as Record<string, unknown>;
+  if (
+    typeof fromIban !== 'string' ||
+    typeof toIban !== 'string' ||
+    typeof currency !== 'string' ||
+    typeof amount !== 'number' ||
+    !Number.isFinite(amount)
+  ) {
+    return undefined;
+  }
+  return json as TransferData;
+}
+
 // The live notifications of the logged-in customer: one Server-Sent Events stream from
 // /api/notifications/stream, open while a CUSTOMER session exists. The list lives in memory only, and
 // only for this browser session: logging out or switching user empties it
@@ -203,10 +228,8 @@ export class Notifications {
     if (event.event !== 'transfer-received' && event.event !== 'transfer-sent') {
       return;
     }
-    let data: TransferData;
-    try {
-      data = JSON.parse(event.data) as TransferData;
-    } catch {
+    const data = parseTransfer(event.data);
+    if (data === undefined) {
       return;
     }
     const received = event.event === 'transfer-received';
@@ -216,7 +239,7 @@ export class Notifications {
       transferId: data.transferId,
       ownIban: received ? data.toIban : data.fromIban,
       otherIban: received ? data.fromIban : data.toIban,
-      amount: Number(data.amount),
+      amount: data.amount,
       currency: data.currency,
       completedAt: data.completedAt,
     };
