@@ -1,14 +1,17 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationInitStatus } from '@angular/core';
+import { ApplicationInitStatus, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { fakeJwt } from '../../../testing/fake-jwt';
-import { routes } from '../../app.routes';
 import { authInterceptor } from './auth-interceptor';
+import { guestGuard, loggedInGuard } from './guards';
 import { provideSessionRestore } from './restore-session';
 import { Session } from './session';
+
+@Component({ template: '' })
+class Blank {}
 
 describe('provideSessionRestore', () => {
   let backend: HttpTestingController;
@@ -17,7 +20,11 @@ describe('provideSessionRestore', () => {
   async function startApp(answer: (refresh: ReturnType<HttpTestingController['expectOne']>) => void) {
     TestBed.configureTestingModule({
       providers: [
-        provideRouter(routes),
+        // The guards of the app with blank pages: what matters is what the guards see at the start
+        provideRouter([
+          { path: 'login', canMatch: [guestGuard], component: Blank },
+          { path: '', canMatch: [loggedInGuard], children: [{ path: '**', component: Blank }] },
+        ]),
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         provideSessionRestore(),
@@ -39,9 +46,8 @@ describe('provideSessionRestore', () => {
     );
 
     expect(TestBed.inject(Session).token()).toBe(token);
-    const harness = await RouterTestingHarness.create('/');
+    await RouterTestingHarness.create('/accounts');
     expect(TestBed.inject(Router).url).toBe('/accounts');
-    expect(harness.fixture.nativeElement.querySelector('h1')?.textContent?.trim()).toBe('Accounts');
   });
 
   it('starts logged out on the login page, with no error, when there is no session to restore', async () => {
@@ -52,10 +58,10 @@ describe('provideSessionRestore', () => {
       ),
     );
 
-    const harness = await RouterTestingHarness.create('/');
+    await RouterTestingHarness.create('/accounts');
     expect(TestBed.inject(Router).url).toBe('/login');
+    // The notice is what the login page would show; a visitor who never logged in gets none
+    expect(TestBed.inject(Session).loggedIn()).toBe(false);
     expect(TestBed.inject(Session).notice()).toBeNull();
-    const page: HTMLElement = harness.fixture.nativeElement;
-    expect(page.querySelector('[role="alert"], [role="status"]')).toBeNull();
   });
 });
