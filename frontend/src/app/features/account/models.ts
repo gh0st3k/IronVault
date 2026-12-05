@@ -23,6 +23,18 @@ export interface AccountRequest {
   readonly currency: AccountCurrency;
 }
 
+// How the screens name the values of the API, in sentence case
+export const ACCOUNT_TYPE_LABELS: Readonly<Record<AccountType, string>> = {
+  CHECKING: 'Checking',
+  SAVINGS: 'Savings',
+};
+
+export const ACCOUNT_STATUS_LABELS: Readonly<Record<AccountStatus, string>> = {
+  ACTIVE: 'Active',
+  FROZEN: 'Frozen',
+  CLOSED: 'Closed',
+};
+
 // One row of GET /api/customers, the administrator's list: closedAt is null while the customer is active
 export interface CustomerSummary {
   readonly id: number;

@@ -1,0 +1,119 @@
+.accounts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// What the account is on the left, its status, then its balance on the right
+.account {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: var(--iv-space-4);
+  padding-block: var(--iv-space-4);
+
+  & + & {
+    border-top: var(--iv-border-width) solid var(--iv-color-hairline);
+  }
+
+  &:first-child {
+    padding-top: 0;
+  }
+
+  &:last-child {
+    padding-bottom: 0;
+  }
+}
+
+.what {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-1);
+  min-width: 0;
+}
+
+.type {
+  color: var(--iv-color-slate);
+  font-size: var(--iv-font-size-sm);
+}
+
+.iban {
+  color: var(--iv-color-ink);
+  font-weight: var(--iv-font-weight-medium);
+}
+
+a.iban {
+  border-radius: var(--iv-radius-control);
+  color: var(--mat-sys-primary);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: var(--iv-focus-width) solid var(--mat-sys-primary);
+    outline-offset: var(--iv-space-1);
+  }
+}
+
+.iv-amount {
+  font-size: var(--iv-font-size-lg);
+}
+
+// Quiet chips: the status is information, not an alarm
+.status {
+  padding: var(--iv-space-1) var(--iv-space-3);
+  border: var(--iv-border-width) solid var(--iv-color-hairline);
+  border-radius: var(--iv-radius-control);
+  color: var(--iv-color-slate);
+  font-size: var(--iv-font-size-xs);
+  font-weight: var(--iv-font-weight-medium);
+
+  &[data-status='FROZEN'] {
+    border-color: transparent;
+    background: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+  }
+
+  &[data-status='CLOSED'] {
+    border-color: transparent;
+    background: var(--mat-sys-surface-container-high);
+  }
+}
+
+.account--closed {
+  .iban,
+  .iv-amount {
+    color: var(--iv-color-slate);
+  }
+}
+
+// On a phone the status moves under the IBAN and the balance keeps the right edge
+@media (max-width: 37.49em) {
+  .account {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'what amount'
+      'status amount';
+    row-gap: var(--iv-space-2);
+  }
+
+  .what {
+    grid-area: what;
+  }
+
+  // A long IBAN may wrap, but only between its groups of four
+  .iban {
+    white-space: normal;
+  }
+
+  .status {
+    grid-area: status;
+    justify-self: start;
+  }
+
+  .iv-amount {
+    grid-area: amount;
+  }
+}
