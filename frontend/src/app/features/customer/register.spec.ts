@@ -157,6 +157,32 @@ describe('Register', () => {
     expect(await (await field(label)).getTextErrors()).toEqual([message]);
   });
 
+  it.each([
+    ['Issuing country', 'Enter the country of the document.'],
+    ['Document number', 'Enter the number of the document.'],
+    ['First name', 'Enter your first name.'],
+    ['First surname', 'Enter your first surname.'],
+    ['Email', 'Enter your email.'],
+    ['Phone', 'Enter your phone number.'],
+    ['Address', 'Enter your address.'],
+  ])('refuses a %s of only spaces, which the API would get empty', async (label, message) => {
+    await fillIn({ [label]: '   ' });
+
+    await createAccount();
+
+    backend.expectNone('/api/customers');
+    expect((await (await field(label)).getTextErrors())[0]).toBe(message);
+  });
+
+  it('refuses a password of only spaces, as the API does', async () => {
+    await fillIn({ Password: '         ', 'Repeat the password': '         ' });
+
+    await createAccount();
+
+    backend.expectNone('/api/customers');
+    expect(await (await field('Password')).getTextErrors()).toEqual(['Choose a password.']);
+  });
+
   it('asks for every required field', async () => {
     await createAccount();
 

@@ -7,8 +7,11 @@ import {
   FormRoot,
   maxLength,
   minLength,
+  PathKind,
   pattern,
   required,
+  SchemaPath,
+  SchemaPathRules,
   TreeValidationResult,
   validate,
   ValidationError,
@@ -94,16 +97,16 @@ export class Register {
   protected readonly registerForm = form(
     this.registration,
     (path) => {
-      required(path.documentCountry, { message: 'Enter the country of the document.' });
+      filledIn(path.documentCountry, 'Enter the country of the document.');
       pattern(path.documentCountry, /^\s*[A-Za-z]{2}\s*$/, {
         message: 'Use the 2 letters of the country, such as ES.',
       });
-      required(path.documentNumber, { message: 'Enter the number of the document.' });
+      filledIn(path.documentNumber, 'Enter the number of the document.');
       maxLength(path.documentNumber, 20, { message: 'Use at most 20 characters.' });
 
-      required(path.firstName, { message: 'Enter your first name.' });
+      filledIn(path.firstName, 'Enter your first name.');
       maxLength(path.firstName, 100, { message: 'Use at most 100 characters.' });
-      required(path.firstSurname, { message: 'Enter your first surname.' });
+      filledIn(path.firstSurname, 'Enter your first surname.');
       maxLength(path.firstSurname, 100, { message: 'Use at most 100 characters.' });
       maxLength(path.secondSurname, 100, { message: 'Use at most 100 characters.' });
       required(path.birthDate, { message: 'Enter your date of birth.' });
@@ -111,18 +114,18 @@ export class Register {
         value() && value() >= today() ? { kind: 'past', message: 'Enter a date in the past.' } : undefined,
       );
 
-      required(path.email, { message: 'Enter your email.' });
+      filledIn(path.email, 'Enter your email.');
       email(path.email, { message: 'Enter an email such as ana@example.com.' });
       maxLength(path.email, 320, { message: 'Use at most 320 characters.' });
-      required(path.phone, { message: 'Enter your phone number.' });
+      filledIn(path.phone, 'Enter your phone number.');
       maxLength(path.phone, 50, { message: 'Use at most 50 characters.' });
-      required(path.address, { message: 'Enter your address.' });
+      filledIn(path.address, 'Enter your address.');
       maxLength(path.address, 100, { message: 'Use at most 100 characters.' });
 
-      required(path.password, { message: 'Choose a password.' });
+      filledIn(path.password, 'Choose a password.');
       minLength(path.password, 8, { message: 'Use 8 to 128 characters.' });
       maxLength(path.password, 128, { message: 'Use 8 to 128 characters.' });
-      required(path.confirmPassword, { message: 'Repeat the password.' });
+      filledIn(path.confirmPassword, 'Repeat the password.');
       validate(path.confirmPassword, ({ value, valueOf }) =>
         value() && value() !== valueOf(path.password)
           ? { kind: 'match', message: 'The passwords do not match.' }
@@ -195,6 +198,18 @@ function toRequest(registration: Registration): CustomerRequest {
     address: registration.address.trim(),
     birthDate: registration.birthDate,
   };
+}
+
+// Required, as the API's @NotBlank means it: the required rule only refuses an empty value, and a
+// value of only spaces would reach the API empty once trimmed, or blank for a password
+function filledIn<TPathKind extends PathKind>(
+  path: SchemaPath<string, SchemaPathRules.Supported, TPathKind>,
+  message: string,
+): void {
+  required(path, { message });
+  validate(path, ({ value }) =>
+    value() !== '' && value().trim() === '' ? { kind: 'required', message } : undefined,
+  );
 }
 
 // Today as an ISO date in the visitor's time zone, the form a date input gives
