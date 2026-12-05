@@ -1,0 +1,94 @@
+package ghostek.ironvault.card;
+
+import ghostek.ironvault.account.Account;
+import ghostek.ironvault.account.AccountService;
+import ghostek.ironvault.account.AccountStatus;
+import ghostek.ironvault.card.dto.CardResponse;
+import ghostek.ironvault.common.exception.BusinessRuleException;
+import ghostek.ironvault.common.exception.ResourceNotFoundException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class CardService {
+
+    // Same value as the column default in V5
+    private static final BigDecimal DEFAULT_DAILY_LIMIT = new BigDecimal("1000.00");
+    private static final int YEARS_VALID = 4;
+
+    private final CardRepository cardRepository;
+    // Accounts are looked up through their service, which also normalizes the IBAN and answers 404
+    private final AccountService accountService;
+
+    // The account lookup and the insert run in one transaction, so the account cannot change in between
+    @Transactional
+    public CardResponse issue(String iban) {
+        Account account = accountService.getEntityByIban(iban);
+        // A frozen or closed account is understood but breaks a rule: 409, not 400
+        if (account.getStatus() != AccountStatus.ACTIVE) {
+            throw new BusinessRuleException("Account " + account.getIban() + " is not active and cannot get cards");
+        }
+
+        // A billion random numbers make a clash rare, but the column is unique, so we draw again if it happens
+        String number;
+        do {
+            number = CardNumbers.generate();
+        } while (cardRepository.existsByNumber(number));
+
+        Card card = new Card();
+        card.setAccount(account);
+        card.setNumber(number);
+        // Valid until the last day of the month, four years from now
+        card.setExpiryDate(YearMonth.now(ZoneOffset.UTC).plusYears(YEARS_VALID).atEndOfMonth());
+        card.setType(CardType.DEBIT);
+        card.setStatus(CardStatus.ACTIVE);
+        card.setDailyLimit(DEFAULT_DAILY_LIMIT);
+        // createdAt is set by @CreationTimestamp
+
+        return CardResponse.from(cardRepository.save(card));
+    }
+
+    // readOnly: no dirty checking, Hibernate does not keep copies of the loaded entities to compare on exit
+    @Transactional(readOnly = true)
+    public CardResponse getById(Long id) {
+        return CardResponse.from(findCard(id));
+    }
+
+    // An unknown account is a 404; an account without cards is an empty list, not an error
+    @Transactional(readOnly = true)
+    public List<CardResponse> listByAccount(String iban) {
+        Account account = accountService.getEntityByIban(iban);
+        return cardRepository.findByAccountIdOrderByIdAsc(account.getId()).stream()
+                .map(CardResponse::from)
+                .toList();
+    }
+
+    // ACTIVE and BLOCKED go back and forth, and both can be cancelled. CANCELLED is final.
+    // The same status again changes nothing and answers 200, so repeating the PUT is safe
+    @Transactional
+    public CardResponse changeStatus(Long id, CardStatus newStatus) {
+        Card card = findCard(id);
+        if (card.getStatus() == newStatus) {
+            return CardResponse.from(card);
+        }
+        if (card.getStatus() == CardStatus.CANCELLED) {
+            throw new BusinessRuleException("Card " + id + " is cancelled and cannot change its status");
+        }
+
+        // No save(): the card is managed, so Hibernate writes the change when the transaction commits
+        card.setStatus(newStatus);
+        return CardResponse.from(card);
+    }
+
+    private Card findCard(Long id) {
+        return cardRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Card " + id + " not found"));
+    }
+}
