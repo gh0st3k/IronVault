@@ -67,6 +67,14 @@ describe('Shell', () => {
     expect(topBar.textContent).toContain('IronVault');
   });
 
+  it('puts the user menu in the top bar', async () => {
+    const harness = await RouterTestingHarness.create('/');
+
+    const topBar: HTMLElement = harness.fixture.nativeElement.querySelector('mat-toolbar');
+
+    expect(topBar.querySelector('iv-user-menu')).not.toBeNull();
+  });
+
   it('keeps the navigation open beside the page on a wide screen', async () => {
     viewportIsNarrow(false);
     const harness = await RouterTestingHarness.create('/');

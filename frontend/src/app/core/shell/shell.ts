@@ -7,6 +7,7 @@ import { MatSidenav, MatSidenavContainer, MatSidenavContent } from '@angular/mat
 import { MatToolbar } from '@angular/material/toolbar';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
+import { UserMenu } from './user-menu';
 
 interface NavItem {
   readonly label: string;
@@ -41,6 +42,7 @@ const NARROW_VIEWPORT = '(max-width: 959.98px)';
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
+    UserMenu,
   ],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
