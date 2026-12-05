@@ -2,6 +2,7 @@ package ghostek.ironvault.customer;
 
 import ghostek.ironvault.common.patch.JsonPatchOperation;
 import ghostek.ironvault.customer.dto.CustomerRequest;
+import ghostek.ironvault.customer.dto.CustomerDetailResponse;
 import ghostek.ironvault.customer.dto.CustomerResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -103,13 +104,13 @@ public class CustomerController {
         return new PagedModel<>(customerService.listCustomers(pageable));
     }
 
-    // GET /api/customers/{id}: 200 with the public fields, 403 for anyone but the customer or an admin, or 404 as
-    // ProblemDetail
+    // GET /api/customers/{id}: 200 with the whole record (never the hash), 403 for anyone but the customer or an
+    // admin, or 404 as ProblemDetail
     @Operation(summary = "Get a customer by id",
-            description = "Public fields of the customer. closedAt is null while the customer is active. The customer themselves or an admin.")
+            description = "The customer's record without the password. closedAt is null while the customer is active. The customer themselves or an admin.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Customer found",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = CustomerResponse.class))),
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = CustomerDetailResponse.class))),
             @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "Not the customer themselves or an admin (also for an id that does not exist)",
@@ -118,9 +119,9 @@ public class CustomerController {
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
     @GetMapping("/{id}")
-    public CustomerResponse getCustomer(
+    public CustomerDetailResponse getCustomer(
             @Parameter(description = "Id of the customer", example = "7") @PathVariable Long id) {
-        return CustomerResponse.from(customerService.getCustomer(id));
+        return CustomerDetailResponse.from(customerService.getCustomer(id));
     }
 
     // PATCH /api/customers/{id} with a JSON Patch, e.g. [{"op": "replace", "path": "/phone", "value": "611111111"}].
