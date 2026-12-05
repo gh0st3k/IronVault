@@ -43,6 +43,8 @@ const NARROW_VIEWPORT = '(max-width: 959.98px)';
     RouterOutlet,
   ],
   templateUrl: './shell.html',
+  styleUrl: './shell.scss',
+  host: { '[class.narrow]': 'narrow()' },
 })
 export class Shell {
   protected readonly navItems = NAV_ITEMS;
