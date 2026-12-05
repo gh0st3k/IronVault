@@ -1,11 +1,59 @@
 # IronVault web app
 
-The Angular web app of IronVault, in front of the REST API of this repository.
+The Angular web app of IronVault, in front of the REST API of this repository: Angular 22 with standalone
+components and signals, Angular Material 3 for the components, Vitest for the tests.
+
+## Run it next to the API
+
+You need Node.js 22.22 or later (or 24.15+, or 26), and for the API JDK 25 and Docker running.
+
+1. Start the API from the root of the repository. It listens on http://localhost:8080 and starts its own
+   PostgreSQL container:
+
+   ```
+   ./gradlew bootRun
+   ```
+
+2. In a second terminal, start the web app from this folder:
+
+   ```
+   cd frontend
+   npm ci
+   npx ng serve
+   ```
+
+3. Open http://localhost:4200. In development the Angular server forwards every request under `/api` to the
+   API on port 8080 (`proxy.conf.json`), so the browser talks to one origin and the API needs no CORS setup.
+
+`bootRun` creates a development administrator: `admin@ironvault.example` with the password
+`development-only-admin-password`. Customers register themselves through the API (`POST /api/customers`).
+
+## Build and test
 
 ```
-npm ci
-npx ng serve
+npx ng build                 # production build in dist/, must end without errors or warnings
+npx ng test --watch=false    # the unit and component tests, once, as CI runs them
+npx ng test                  # the same tests, again on every change
 ```
+
+## Where things are
+
+```
+src/
+  styles.scss                theme and design tokens (see "Look")
+  _theme-colors.scss         Material 3 palettes of the brand colors
+  app/
+    app.config.ts            providers: router, icons, page titles
+    app.routes.ts            one lazy route per feature, inside the shell or outside it
+    core/                    the shell (top bar, navigation, user menu) and app-wide services
+    shared/                  pipes every feature uses, like the IBAN pipe
+    features/<name>/         one folder per feature, with its own <name>.routes.ts
+```
+
+Each feature adds its pages to its own `<name>.routes.ts`, never to `app.routes.ts`.
+
+The fonts (IBM Plex Sans, Material Symbols) are installed from npm and bundled with the app, so nothing is
+loaded from a CDN. Both are under the SIL Open Font License 1.1.
 
 ## Look
 
