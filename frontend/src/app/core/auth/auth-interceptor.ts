@@ -1,7 +1,12 @@
-import { HttpErrorResponse, HttpInterceptorFn, HttpStatusCode } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpInterceptorFn,
+  HttpRequest,
+  HttpStatusCode,
+} from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, throwError } from 'rxjs';
+import { catchError, from, switchMap, throwError } from 'rxjs';
 import { Session } from './session';
 
 // Login, refresh and logout never carry the access token: they work with the password or the refresh
@@ -16,10 +21,12 @@ function needsToken(url: string): boolean {
 }
 
 // Adds the access token to every call to the API, so pages and feature services never handle it.
-// A 401 to a call that carried the token means the API no longer accepts it: the session ends here,
-// once for the whole app. A 401 without a token, like a wrong password, is left to the page.
-// The 401 only ends the session that sent the request: an answer that arrives after someone logged
-// in again belongs to the old token and must not throw out the new one
+// The access token is short-lived: when the API rejects it, the interceptor renews it once with the
+// refresh cookie and sends the request again, so the page never notices. Requests rejected at the
+// same time share that one renewal. Only when the session cannot be renewed, or the API rejects even
+// the renewed token, does the session end here, once for the whole app. A 401 without a token, like
+// a wrong password, is left to the page. A 401 only ends the session that sent the request: an
+// answer that arrives after someone logged in again must not throw out the new session
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const session = inject(Session);
   const router = inject(Router);
@@ -28,16 +35,43 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
     return next(request);
   }
 
-  return next(request.clone({ setHeaders: { Authorization: `Bearer ${token}` } })).pipe(
+  const endSession = (rejectedToken: string): void => {
+    if (session.token() === rejectedToken) {
+      session.expire();
+      // The login page brings the user back here once they log in again
+      void router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
+    }
+  };
+
+  return next(withToken(request, token)).pipe(
     catchError((error: unknown) => {
-      const rejected =
-        error instanceof HttpErrorResponse && error.status === HttpStatusCode.Unauthorized;
-      if (rejected && session.token() === token) {
-        session.expire();
-        // The login page brings the user back here once they log in again
-        void router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
+      if (!isUnauthorized(error)) {
+        return throwError(() => error);
       }
-      return throwError(() => error);
+      return from(session.renew(token)).pipe(
+        switchMap((renewed) => {
+          if (renewed === null) {
+            endSession(token);
+            return throwError(() => error);
+          }
+          return next(withToken(request, renewed)).pipe(
+            catchError((again: unknown) => {
+              if (isUnauthorized(again)) {
+                endSession(renewed);
+              }
+              return throwError(() => again);
+            }),
+          );
+        }),
+      );
     }),
   );
 };
+
+function withToken(request: HttpRequest<unknown>, token: string): HttpRequest<unknown> {
+  return request.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
+}
+
+function isUnauthorized(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === HttpStatusCode.Unauthorized;
+}

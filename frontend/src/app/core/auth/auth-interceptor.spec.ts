@@ -66,15 +66,105 @@ describe('authInterceptor', () => {
     },
   );
 
-  it('ends the session and goes to the login page, ready to come back, when the API rejects the token', async () => {
+  const renewed = fakeJwt({ sub: '42', roles: ['CUSTOMER'], exp: 1_900_000_900 });
+
+  function refuse(request: ReturnType<HttpTestingController['expectOne']>): void {
+    request.flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: 'Unauthorized' });
+  }
+
+  function renew(): void {
+    backend
+      .expectOne('/api/auth/refresh')
+      .flush({ accessToken: renewed, tokenType: 'Bearer', expiresIn: 900 });
+  }
+
+  // The refresh is a promise; a macrotask lets its answer reach the interceptor
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+
+  it('renews the token once when the API rejects it, and sends the request again with the new one', async () => {
+    await logIn();
+    let answer: unknown;
+
+    http.get('/api/customers/42').subscribe((body) => (answer = body));
+    refuse(backend.expectOne('/api/customers/42'));
+    renew();
+    await settle();
+    const again = backend.expectOne('/api/customers/42');
+    expect(again.request.headers.get('Authorization')).toBe(`Bearer ${renewed}`);
+    again.flush({ id: 42 });
+
+    expect(answer).toEqual({ id: 42 });
+    expect(TestBed.inject(Session).token()).toBe(renewed);
+  });
+
+  it('renews once for requests the API rejects at the same time', async () => {
+    await logIn();
+    const answers: unknown[] = [];
+
+    http.get('/api/customers/42').subscribe((body) => answers.push(body));
+    http.get('/api/customers/42/accounts').subscribe((body) => answers.push(body));
+    refuse(backend.expectOne('/api/customers/42'));
+    refuse(backend.expectOne('/api/customers/42/accounts'));
+    renew();
+    await settle();
+    backend.expectOne('/api/customers/42').flush({ id: 42 });
+    backend.expectOne('/api/customers/42/accounts').flush([]);
+
+    expect(answers).toEqual([{ id: 42 }, []]);
+  });
+
+  it('sends a late rejected request again with the token another request already renewed', async () => {
+    await logIn();
+    http.get('/api/customers/42').subscribe();
+    http.get('/api/customers/42/accounts').subscribe();
+    const late = backend.expectOne('/api/customers/42/accounts');
+    refuse(backend.expectOne('/api/customers/42'));
+    renew();
+    await settle();
+    backend.expectOne('/api/customers/42').flush({ id: 42 });
+
+    refuse(late);
+    await settle();
+
+    backend.expectNone('/api/auth/refresh');
+    const again = backend.expectOne('/api/customers/42/accounts');
+    expect(again.request.headers.get('Authorization')).toBe(`Bearer ${renewed}`);
+    again.flush([]);
+  });
+
+  it('ends the session when the API rejects even the renewed token', async () => {
+    const harness = await RouterTestingHarness.create('/accounts');
+    await logIn();
+    let failure: unknown;
+
+    http.get('/api/customers/42').subscribe({ error: (error) => (failure = error) });
+    refuse(backend.expectOne('/api/customers/42'));
+    renew();
+    await settle();
+    refuse(backend.expectOne('/api/customers/42'));
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Session).loggedIn()).toBe(false);
+    expect(TestBed.inject(Router).url).toContain('/login');
+    expect(failure).toBeInstanceOf(HttpErrorResponse);
+  });
+
+  it('ends the session and goes to the login page, ready to come back, when the session cannot be renewed', async () => {
     const harness = await RouterTestingHarness.create('/cards?status=ACTIVE');
     await logIn();
     let failure: unknown;
 
     http.get('/api/customers/42').subscribe({ error: (error) => (failure = error) });
+    refuse(backend.expectOne('/api/customers/42'));
     backend
-      .expectOne('/api/customers/42')
-      .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: 'Unauthorized' });
+      .expectOne('/api/auth/refresh')
+      .flush(
+        { title: 'Session ended', status: 401, detail: 'Log in again' },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+    await settle();
     await harness.fixture.whenStable();
 
     const session = TestBed.inject(Session);

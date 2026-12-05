@@ -80,6 +80,20 @@ export class Session {
     }
   }
 
+  // A token to send again a request the API rejected with staleToken, or null when the session is
+  // over. When another request already renewed the token, or the same user logged in again, the
+  // current token serves at once. A different user's token never does: that request was not theirs
+  async renew(staleToken: string): Promise<string | null> {
+    const current = this.current();
+    if (current === null) {
+      return null;
+    }
+    if (current.token !== staleToken) {
+      return current.claims.sub === readClaims(staleToken).sub ? current.token : null;
+    }
+    return (await this.refresh()) ? this.token() : null;
+  }
+
   private start(response: TokenResponse, email: string | null): void {
     this.current.set({
       token: response.accessToken,
