@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -86,10 +87,6 @@ export class Register {
     type,
     label: DOCUMENT_TYPE_LABELS[type],
   }));
-  protected readonly problem = signal('');
-  // What the API said about fields this form does not have: shown under the problem, never lost
-  protected readonly otherProblems = signal<readonly string[]>([]);
-
   private readonly registration = signal<Registration>({
     documentType: 'DNI',
     documentCountry: 'ES',
@@ -103,6 +100,14 @@ export class Register {
     address: '',
     password: '',
     confirmPassword: '',
+  });
+
+  // The refusal on top, and what the API said about fields this form does not have. Both go as soon
+  // as the visitor changes any field: they describe the values that were sent, not the new ones
+  protected readonly problem = linkedSignal({ source: this.registration, computation: () => '' });
+  protected readonly otherProblems = linkedSignal<Registration, readonly string[]>({
+    source: this.registration,
+    computation: () => [],
   });
 
   protected readonly registerForm = form(

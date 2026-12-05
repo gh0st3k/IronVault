@@ -340,6 +340,18 @@ describe('Register', () => {
     expect(document.activeElement).toBe(alert);
   });
 
+  it('takes the refusal away once the visitor changes a field', async () => {
+    await refuse(400, {
+      title: 'Bad Request',
+      status: 400,
+      detail: 'Customers must be at least 18 years old',
+    });
+
+    await type('Date of birth', '1980-01-01');
+
+    expect(page().querySelector('[role="alert"]')).toBeNull();
+  });
+
   it('leads a customer who already has an account to the login page', () => {
     expect(page().querySelector('a[href="/login"]')?.textContent).toContain('Log in');
   });
