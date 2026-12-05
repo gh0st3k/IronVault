@@ -164,7 +164,10 @@ npm test -- --watch=false
 npm run build
 ```
 
-## API so far
+## API
+
+One row per endpoint with its main answers. Scalar (http://localhost:8080/scalar) lists every answer with
+its body, and `src/request.http` has a request for each.
 
 | Method | Path | Answers |
 |---|---|---|
@@ -172,10 +175,26 @@ npm run build
 | `GET` | `/api/customers?page=0&size=20` | Admin only (`403` for a customer). `200` with one page ordered by id (`content` + `page` totals), at most 100 per page; a `sort` parameter is ignored |
 | `GET` | `/api/customers/{id}` | The customer themselves or an admin. `200` with the whole record except the password (document, names, birth date, email, phone, address, and `closedAt`, null while active), or `404` |
 | `PATCH` | `/api/customers/{id}` | The customer themselves or an admin. JSON Patch (`application/json-patch+json`) on `/email`, `/phone`, `/address`: `204`, `400` malformed patch, `404`, `409` failed `test`, email of another customer or closed customer, `415` other media type, `422` other path or invalid result |
-| `DELETE` | `/api/customers/{id}` | The customer themselves or an admin. `204`, also when already closed (the first closing date is kept); the customer stays as a record with `closedAt`, and its document and email stay taken, so registering them again is `409`; `404` |
+| `DELETE` | `/api/customers/{id}` | The customer themselves or an admin. `204`, also when already closed (the first closing date is kept); the customer stays as a record with `closedAt`, and its document and email stay taken, so registering them again is `409`; `409` while the customer still has open accounts; `404` |
 | `POST` | `/api/auth/login` | `{email, password}` → `200` with `{accessToken, tokenType: "Bearer", expiresIn: 900}` (JWT: `sub` = customer id, or `admin` for the administrator, and `roles`); `401` wrong email or password or closed customer (one message for all); `400` blank field. Also sets the `refresh_token` cookie (below) |
 | `POST` | `/api/auth/refresh` | No access token, only the `refresh_token` cookie. `200` with a new access token and a new cookie; the cookie sent is used up. `401` "Session ended" when the cookie is missing, unknown, expired, already used (then every token of that login is revoked) or the customer was closed |
 | `POST` | `/api/auth/logout` | Revokes every refresh token of that login and clears the cookie. `204`, also without a cookie |
+| `POST` | `/api/customers/{id}/accounts` | The customer themselves or an admin. `{type, currency}` (`CHECKING` or `SAVINGS`; `EUR`, `USD` or `GBP`) → `201` + `Location` `/api/accounts/{iban}`, with a new IBAN and a zero balance; `400` missing field |
+| `GET` | `/api/customers/{id}/accounts` | The customer themselves or an admin. `200` with the list, `[]` when there is none |
+| `GET` | `/api/accounts/{iban}` | The owner or an admin. `200`; another customer gets `403`, also for an IBAN that does not exist; an admin gets `404` |
+| `DELETE` | `/api/accounts/{iban}` | The owner or an admin. `204`, also when already closed; `409` while the balance is not zero. The account stays as `CLOSED` and its cards are cancelled |
+| `POST` | `/api/accounts/{iban}/cards` | The owner or an admin. No body: `201` + `Location` with a debit card that shows only the last four digits of its number; `409` account not active |
+| `GET` | `/api/accounts/{iban}/cards` | The owner or an admin. `200` with the list, `[]` when there is none |
+| `GET` | `/api/cards/{id}` | The owner of its account or an admin. `200`; another customer gets `403`, an admin `404` for an unknown id |
+| `PUT` | `/api/cards/{id}/status` | The owner or an admin. `{status}`: `ACTIVE` and `BLOCKED` go back and forth, `CANCELLED` is final. `200`; `409` once cancelled; `400` unknown status |
+| `POST` | `/api/accounts/{iban}/deposits` | The owner only (an admin gets `403`). `{amount, description}` → `201` + `Location` `/api/transactions/{id}`, the movement with `balanceAfter`; `400` amount not positive or with more than two decimals; `409` account not active |
+| `POST` | `/api/accounts/{iban}/withdrawals` | As deposits, plus `422` insufficient funds, with the current balance in the problem |
+| `GET` | `/api/transactions/{id}` | The owner of its account or an admin. `200` |
+| `POST` | `/api/transfers` | The owner of the source account; anyone may receive. `Idempotency-Key` header (a UUID) and `{fromIban, toIban, amount, description}` → `201` + `Location`. The same key again returns the same transfer and moves nothing; the same key with another transfer is `422`. `400` same account, invalid IBAN or no key; `409` different currencies, an account not active or a change to the same account at the same time; `422` insufficient funds |
+| `GET` | `/api/transfers/{id}` | Either side or an admin. `200` |
+| `GET` | `/api/accounts/{iban}/transactions?page=0&size=20&type=DEPOSIT&description=rent` | The owner or an admin. `200` with one page, newest first, 20 by default and 100 at most. `type` must match and `description` must contain the text, whatever the case (Query by Example) |
+| `GET` | `/api/accounts/{iban}/transactions/feed?cursor=&limit=20` | The same history as a cursor feed for infinite scrolling: `200` with `{data, nextCursor}`; send `nextCursor` back as `cursor` for the older ones. `limit` from 1 to 100, `400` outside |
+| `GET` | `/api/notifications/stream` | Customers only (an admin gets `403`). `text/event-stream`: `connected`, then `transfer-received` and `transfer-sent` for the customer's own transfers, and a heartbeat comment every 20 seconds. The stream ends when the access token expires |
 
 The access token lasts 15 minutes. The refresh token lasts 7 days and travels only in a cookie that is
 `HttpOnly` (no script in the page can read it), `Secure`, `SameSite=Strict` and limited to `/api/auth`; the
@@ -186,7 +205,8 @@ back, someone holds a copy, so the whole login is ended. The one exception is a 
 Errors follow RFC 9457 (`application/problem+json`). Validation errors list each wrong field in `errors`.
 
 Every endpoint needs the access token from `POST /api/auth/login` in an `Authorization: Bearer <accessToken>`
-header, except registering (`POST /api/customers`), logging in, the API docs and `/actuator/health`. Without a
+header, except registering (`POST /api/customers`), logging in, refreshing, logging out, the API docs and
+`/actuator/health`. Without a
 valid token (missing, expired, tampered with or issued by someone else) the answer is a `401` problem with a
 `WWW-Authenticate: Bearer` header. A valid token that may not do something gets a `403` problem: a customer
 reaches only their own record (the token's `sub` is the customer id), even an id that does not exist is `403`
