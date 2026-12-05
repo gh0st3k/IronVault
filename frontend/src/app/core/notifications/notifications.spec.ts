@@ -5,6 +5,7 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { eventually, FakeStreams } from '../../../testing/fake-stream';
 import { logInAs } from '../../../testing/log-in';
+import { fakeJwt } from '../../../testing/fake-jwt';
 import { Session } from '../auth/session';
 import { Notifications, NOTIFICATION_FETCH, NOTIFICATION_WAIT } from './notifications';
 
@@ -29,16 +30,25 @@ describe('Notifications', () => {
   let service: Notifications;
   let snackBar: MatSnackBar;
   let open: ReturnType<typeof vi.spyOn>;
+  // The waits the service asked for before trying again, in milliseconds
+  let delays: number[];
 
   beforeEach(() => {
     streams = new FakeStreams();
+    delays = [];
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: NOTIFICATION_FETCH, useValue: streams.fetch },
-        { provide: NOTIFICATION_WAIT, useValue: () => Promise.resolve() },
+        {
+          provide: NOTIFICATION_WAIT,
+          useValue: (ms: number) => {
+            delays.push(ms);
+            return Promise.resolve();
+          },
+        },
       ],
     });
     snackBar = TestBed.inject(MatSnackBar);
@@ -161,10 +171,154 @@ describe('Notifications', () => {
     expect(streams.connections.length).toBe(1);
   });
 
+  it('starts again, with an empty list, when another customer logs in', async () => {
+    const connection = await connected();
+    connection.push(transfer('received'));
+    await eventually(() => expect(service.unread()).toBe(1));
+
+    const other = fakeJwt({ sub: '43', roles: ['CUSTOMER'], exp: 1_900_000_000 });
+    const login = TestBed.inject(Session).login({ email: 'luis@example.com', password: 'a-long-password' });
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/auth/login')
+      .flush({ accessToken: other, tokenType: 'Bearer', expiresIn: 900 });
+    await login;
+    TestBed.tick();
+
+    expect(connection.signal.aborted).toBe(true);
+    expect(service.items()).toEqual([]);
+    await eventually(() => expect(streams.connections.length).toBe(2));
+    expect(streams.last.authorization).toBe(`Bearer ${other}`);
+  });
+
   it('never opens the stream for an administrator', async () => {
     await start(['ADMIN']);
 
     await new Promise((resolve) => setTimeout(resolve));
     expect(streams.connections.length).toBe(0);
+  });
+
+  describe('when the stream ends or fails', () => {
+    function renewedToken(): string {
+      return fakeJwt({ sub: '42', roles: ['CUSTOMER'], exp: 1_900_000_500 });
+    }
+
+    function answerRefresh(token: string): void {
+      TestBed.inject(HttpTestingController)
+        .expectOne('/api/auth/refresh')
+        .flush({ accessToken: token, tokenType: 'Bearer', expiresIn: 900 });
+    }
+
+    it('opens it again after one second', async () => {
+      const connection = await connected();
+
+      connection.end();
+
+      await eventually(() => expect(streams.connections.length).toBe(2));
+      expect(delays).toEqual([1000]);
+    });
+
+    it('waits longer after each failure, up to 30 seconds', async () => {
+      streams.answerNext(500, 500, 500, 500, 500, 500);
+
+      await start();
+
+      await eventually(() => expect(streams.connections.length).toBe(7));
+      expect(delays).toEqual([1000, 2000, 5000, 10000, 30000, 30000]);
+    });
+
+    it('starts again from one second after a good connection', async () => {
+      streams.answerNext(500, 500);
+      await start();
+      await eventually(() => expect(streams.connections.length).toBe(3));
+      streams.last.push('event: connected\ndata: {}\n\n');
+
+      streams.last.fail(new TypeError('network'));
+
+      await eventually(() => expect(streams.connections.length).toBe(4));
+      expect(delays).toEqual([1000, 2000, 1000]);
+    });
+
+    it('uses the token the session has by then', async () => {
+      const connection = await connected();
+      const renewed = renewedToken();
+      const refresh = TestBed.inject(Session).refresh();
+      answerRefresh(renewed);
+      await refresh;
+
+      connection.end();
+
+      await eventually(() => expect(streams.connections.length).toBe(2));
+      expect(streams.last.authorization).toBe(`Bearer ${renewed}`);
+    });
+
+    it('renews an expired token through the session before it connects', async () => {
+      const expired = fakeJwt({ sub: '42', roles: ['CUSTOMER'], exp: 1_000 });
+      const login = TestBed.inject(Session).login({ email: 'ana@example.com', password: 'a-long-password' });
+      TestBed.inject(HttpTestingController)
+        .expectOne('/api/auth/login')
+        .flush({ accessToken: expired, tokenType: 'Bearer', expiresIn: 900 });
+      await login;
+      TestBed.tick();
+      const renewed = renewedToken();
+
+      await eventually(() => answerRefresh(renewed));
+
+      await eventually(() => expect(streams.connections.length).toBe(1));
+      expect(streams.last.authorization).toBe(`Bearer ${renewed}`);
+    });
+
+    it('stops when the session cannot be renewed', async () => {
+      const expired = fakeJwt({ sub: '42', roles: ['CUSTOMER'], exp: 1_000 });
+      const login = TestBed.inject(Session).login({ email: 'ana@example.com', password: 'a-long-password' });
+      TestBed.inject(HttpTestingController)
+        .expectOne('/api/auth/login')
+        .flush({ accessToken: expired, tokenType: 'Bearer', expiresIn: 900 });
+      await login;
+      TestBed.tick();
+
+      await eventually(() =>
+        TestBed.inject(HttpTestingController)
+          .expectOne('/api/auth/refresh')
+          .flush({ status: 401 }, { status: 401, statusText: 'Unauthorized' }),
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(streams.connections.length).toBe(0);
+      expect(delays).toEqual([]);
+    });
+
+    it('renews the token once on a 401 and connects again at once', async () => {
+      streams.answerNext(401);
+      await start();
+      const renewed = renewedToken();
+
+      await eventually(() => answerRefresh(renewed));
+
+      await eventually(() => expect(streams.connections.length).toBe(2));
+      expect(streams.last.authorization).toBe(`Bearer ${renewed}`);
+      expect(delays).toEqual([]);
+    });
+
+    it('stops when the renewed token is refused too', async () => {
+      streams.answerNext(401, 401);
+      await start();
+      await eventually(() => answerRefresh(renewedToken()));
+      await eventually(() => expect(streams.connections.length).toBe(2));
+
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(streams.connections.length).toBe(2);
+      expect(delays).toEqual([]);
+    });
+
+    it('stops on a 403 without trying again', async () => {
+      streams.answerNext(403);
+
+      await start();
+
+      await eventually(() => expect(streams.connections.length).toBe(1));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(streams.connections.length).toBe(1);
+      expect(delays).toEqual([]);
+    });
   });
 });

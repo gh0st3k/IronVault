@@ -16,6 +16,9 @@ import { parseSse, SSE_START, SseEvent } from './sse-parser';
 
 const STREAM_URL = '/api/notifications/stream';
 const KEPT = 20;
+// The waits before connecting again after the stream ends or fails; the last one repeats. A good
+// connection starts the list again
+const RECONNECT_DELAYS = [1_000, 2_000, 5_000, 10_000, 30_000];
 
 // fetch and the wait between two attempts are injected so that the tests can drive the stream: they
 // are the two things a test cannot get from the real browser without real time and a real server
@@ -73,6 +76,7 @@ export class Notifications {
   private readonly snackBar = inject(MatSnackBar);
   private readonly locale = inject(LOCALE_ID);
   private readonly connect = inject(NOTIFICATION_FETCH);
+  private readonly wait = inject(NOTIFICATION_WAIT);
 
   private readonly list = signal<readonly TransferNotice[]>([]);
   private readonly unreadCount = signal(0);
@@ -111,19 +115,61 @@ export class Notifications {
     this.unreadCount.set(0);
   }
 
+  // Connects, reads until the stream ends or breaks, waits and connects again, until the signal says
+  // the session is over. Every attempt takes the token the session has at that moment
   private async run(signal: AbortSignal): Promise<void> {
-    try {
-      const response = await this.connect(STREAM_URL, {
-        headers: { Authorization: `Bearer ${this.session.token()}`, Accept: 'text/event-stream' },
-        signal,
-      });
-      await this.read(response, signal);
-    } catch {
-      // Ended or broken: nothing more to do until the stream is opened again
+    let failures = 0;
+    let renewed = false;
+    const good = () => {
+      failures = 0;
+      renewed = false;
+    };
+    while (!signal.aborted) {
+      try {
+        const token = await this.freshToken();
+        if (token === null || signal.aborted) {
+          return;
+        }
+        const response = await this.connect(STREAM_URL, {
+          headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
+          signal,
+        });
+        if (response.status === 403) {
+          return;
+        }
+        if (response.status === 401) {
+          // The access token is short-lived: renew it once and connect again at once. A renewed
+          // token that is refused too means the session is over
+          if (renewed || (await this.session.renew(token)) === null) {
+            return;
+          }
+          renewed = true;
+          continue;
+        }
+        if (response.ok) {
+          await this.read(response, signal, good);
+        }
+      } catch {
+        // The connection broke, or the token could not be renewed just now: try again below
+      }
+      if (signal.aborted) {
+        return;
+      }
+      await this.wait(RECONNECT_DELAYS[Math.min(failures, RECONNECT_DELAYS.length - 1)], signal);
+      failures++;
     }
   }
 
-  private async read(response: Response, signal: AbortSignal): Promise<void> {
+  // The token to connect with: the session's own, renewed first when its time is up. Null when the
+  // API says the session is over; a renewal that cannot be asked throws and is tried again later
+  private async freshToken(): Promise<string | null> {
+    if (this.session.hasExpired() && !(await this.session.refresh())) {
+      return null;
+    }
+    return this.session.token();
+  }
+
+  private async read(response: Response, signal: AbortSignal, onConnected: () => void): Promise<void> {
     const reader = response.body?.getReader();
     if (!reader) {
       return;
@@ -140,7 +186,7 @@ export class Notifications {
         state = parsed.state;
         for (const event of parsed.events) {
           if (!signal.aborted) {
-            this.handle(event);
+            this.handle(event, onConnected);
           }
         }
       }
@@ -149,7 +195,11 @@ export class Notifications {
     }
   }
 
-  private handle(event: SseEvent): void {
+  private handle(event: SseEvent, onConnected: () => void): void {
+    if (event.event === 'connected') {
+      onConnected();
+      return;
+    }
     if (event.event !== 'transfer-received' && event.event !== 'transfer-sent') {
       return;
     }
