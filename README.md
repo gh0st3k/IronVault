@@ -90,7 +90,14 @@ Docker must be running: the integration tests start their own PostgreSQL 18 with
 | `GET` | `/api/customers/{id}` | The customer themselves or an admin. `200` (with `closedAt`, null while active), or `404` |
 | `PATCH` | `/api/customers/{id}` | The customer themselves or an admin. JSON Patch (`application/json-patch+json`) on `/email`, `/phone`, `/address`: `204`, `400` malformed patch, `404`, `409` failed `test`, email of another customer or closed customer, `415` other media type, `422` other path or invalid result |
 | `DELETE` | `/api/customers/{id}` | The customer themselves or an admin. `204`, also when already closed (the first closing date is kept); the customer stays as a record with `closedAt`, and its document and email stay taken, so registering them again is `409`; `404` |
-| `POST` | `/api/auth/login` | `{email, password}` → `200` with `{accessToken, tokenType: "Bearer", expiresIn: 900}` (JWT: `sub` = customer id, or `admin` for the administrator, and `roles`); `401` wrong email or password or closed customer (one message for all); `400` blank field |
+| `POST` | `/api/auth/login` | `{email, password}` → `200` with `{accessToken, tokenType: "Bearer", expiresIn: 900}` (JWT: `sub` = customer id, or `admin` for the administrator, and `roles`); `401` wrong email or password or closed customer (one message for all); `400` blank field. Also sets the `refresh_token` cookie (below) |
+| `POST` | `/api/auth/refresh` | No access token, only the `refresh_token` cookie. `200` with a new access token and a new cookie; the cookie sent is used up. `401` "Session ended" when the cookie is missing, unknown, expired, already used (then every token of that login is revoked) or the customer was closed |
+| `POST` | `/api/auth/logout` | Revokes every refresh token of that login and clears the cookie. `204`, also without a cookie |
+
+The access token lasts 15 minutes. The refresh token lasts 7 days and travels only in a cookie that is
+`HttpOnly` (no script in the page can read it), `Secure`, `SameSite=Strict` and limited to `/api/auth`; the
+server keeps only its SHA-256. Each refresh token works once (rotation, course page 26): if a used one comes
+back, someone holds a copy, so the whole login is ended.
 
 Errors follow RFC 9457 (`application/problem+json`). Validation errors list each wrong field in `errors`.
 
