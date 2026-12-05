@@ -72,6 +72,9 @@ class NotificationStreamTest {
     @Autowired
     private CardRepository cardRepository;
 
+    @Autowired
+    private NotificationService notificationService;
+
     private final HttpClient http = HttpClient.newHttpClient();
 
     private final List<Stream<String>> openStreams = new ArrayList<>();
@@ -142,6 +145,18 @@ class NotificationStreamTest {
         nextEvent(beaStream);
         Event beaSecond = nextEvent(beaStream);
         assertThat(((Number) JsonPath.read(beaSecond.data(), "$.transferId")).longValue()).isEqualTo(toBea);
+    }
+
+    // The scheduler calls it every 20 seconds; called here directly so the test does not wait
+    @Test
+    void heartbeat_writesACommentOnEveryOpenStream() throws Exception {
+        long ana = saveCustomer();
+        BlockingQueue<String> stream = openStream(tokenOf(ana));
+        nextEvent(stream);
+
+        notificationService.heartbeat();
+
+        assertThat(stream.poll(10, TimeUnit.SECONDS)).isEqualTo(":heartbeat");
     }
 
     @Test

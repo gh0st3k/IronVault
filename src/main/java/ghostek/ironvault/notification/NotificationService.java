@@ -3,6 +3,7 @@ package ghostek.ironvault.notification;
 import ghostek.ironvault.notification.dto.TransferNotification;
 import ghostek.ironvault.transaction.TransferCompleted;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 // The open streams of each customer, and what is sent on them. The customer id is stored with the emitter
@@ -46,6 +48,14 @@ public class NotificationService {
         TransferNotification notification = TransferNotification.from(event);
         sendToCustomer(event.fromCustomerId(), () -> SseEmitter.event().name("transfer-sent").data(notification));
         sendToCustomer(event.toCustomerId(), () -> SseEmitter.event().name("transfer-received").data(notification));
+    }
+
+    // A comment line every 20 seconds: proxies do not close a quiet connection, and a client that left is
+    // found because the write fails
+    @Scheduled(fixedRate = 20, timeUnit = TimeUnit.SECONDS)
+    public void heartbeat() {
+        streams.forEach((customerId, own) -> own.forEach(emitter ->
+                send(customerId, emitter, () -> SseEmitter.event().comment("heartbeat"))));
     }
 
     private void sendToCustomer(Long customerId, Supplier<SseEmitter.SseEventBuilder> event) {
