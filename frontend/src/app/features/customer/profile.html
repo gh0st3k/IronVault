@@ -75,4 +75,20 @@
       </button>
     </div>
   </form>
+
+  <section class="danger iv-panel" aria-labelledby="danger-heading">
+    <h2 id="danger-heading">Close your customer profile</h2>
+    <p class="quiet">
+      Every account of yours must be closed first. Closing the profile cannot be undone.
+    </p>
+    @if (closeProblem()) {
+      <p class="iv-message iv-message--problem" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <span>{{ closeProblem() }}</span>
+      </p>
+    }
+    <button matButton="outlined" type="button" [disabled]="closing()" (click)="askToClose()">
+      Close my customer profile
+    </button>
+  </section>
 }

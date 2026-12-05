@@ -6,11 +6,13 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { logInAs } from '../../../testing/log-in';
+import { Session } from '../../core/auth/session';
 import { CustomerDetail } from './models';
 import { Profile } from './profile';
 
@@ -276,6 +278,93 @@ describe('Profile', () => {
       expect(phoneField?.querySelector('mat-error')?.textContent).toContain(
         'Phone number must be at most 50 characters',
       );
+    });
+  });
+
+  describe('closing the customer profile', () => {
+    beforeEach(() => answer(DETAIL));
+
+    async function pressClose(): Promise<MatDialogHarness> {
+      await (
+        await loader.getHarness(MatButtonHarness.with({ text: 'Close my customer profile' }))
+      ).click();
+      return screen.getHarness(MatDialogHarness);
+    }
+
+    async function confirm(dialog: MatDialogHarness): Promise<void> {
+      await (await dialog.getHarness(MatButtonHarness.with({ text: 'Close my profile' }))).click();
+    }
+
+    it('asks first, saying every account must be closed and that it cannot be undone', async () => {
+      const dialog = await pressClose();
+
+      const text = await (await dialog.host()).text();
+      expect(text).toMatch(/every account/i);
+      expect(text).toContain('cannot be undone');
+      backend.expectNone('/api/customers/42');
+    });
+
+    it('sends nothing when the customer keeps the profile', async () => {
+      const dialog = await pressClose();
+
+      await (await dialog.getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+
+      backend.expectNone('/api/customers/42');
+      expect(TestBed.inject(Session).loggedIn()).toBe(true);
+    });
+
+    it('closes it, logs out through the session and goes to the login page with a notice', async () => {
+      const dialog = await pressClose();
+
+      await confirm(dialog);
+      const request = backend.expectOne('/api/customers/42');
+      expect(request.request.method).toBe('DELETE');
+      request.flush(null, NO_CONTENT);
+      await settle();
+      backend.expectOne('/api/auth/logout').flush(null, NO_CONTENT);
+      await settle();
+      await harness.fixture.whenStable();
+
+      expect(TestBed.inject(Session).loggedIn()).toBe(false);
+      expect(TestBed.inject(Router).url).toBe('/login');
+      expect(TestBed.inject(Session).notice()).toBe('Your customer profile is closed.');
+    });
+
+    it('shows why the API refuses, and stays logged in', async () => {
+      const dialog = await pressClose();
+
+      await confirm(dialog);
+      backend.expectOne('/api/customers/42').flush(
+        {
+          title: 'Business rule violated',
+          status: 409,
+          detail: 'Customer 42 still has open accounts',
+        },
+        CONFLICT,
+      );
+      await settle();
+      await harness.fixture.whenStable();
+
+      expect(page().querySelector('.danger [role="alert"]')?.textContent).toContain(
+        'Customer 42 still has open accounts',
+      );
+      expect(TestBed.inject(Session).loggedIn()).toBe(true);
+      expect(TestBed.inject(Router).url).toBe('/profile');
+    });
+
+    it('disables the button while the request runs', async () => {
+      const dialog = await pressClose();
+
+      await confirm(dialog);
+
+      const button = await loader.getHarness(
+        MatButtonHarness.with({ text: 'Close my customer profile' }),
+      );
+      expect(await button.isDisabled()).toBe(true);
+      backend.expectOne('/api/customers/42').flush(null, NO_CONTENT);
+      await settle();
+      backend.expectOne('/api/auth/logout').flush(null, NO_CONTENT);
+      await settle();
     });
   });
 });

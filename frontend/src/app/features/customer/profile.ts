@@ -11,12 +11,15 @@ import {
   ValidationError,
 } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatError, MatFormField, MatInput, MatLabel } from '@angular/material/input';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { Router } from '@angular/router';
 import { Session } from '../../core/auth/session';
 import { problemMessage, problemOf } from '../../core/problem-detail';
+import { ConfirmData, ConfirmDialog } from '../../shared/confirm-dialog';
 import { LoadError } from '../../shared/load-error';
 import { contactPatch } from './contact-patch';
 import { CustomerApi } from './customer-api';
@@ -24,6 +27,7 @@ import { filledIn } from './filled-in';
 import { ContactDetails, CustomerDetail } from './models';
 
 const CHANGED_MEANWHILE = 'Your profile changed meanwhile; it has been loaded again';
+const PROFILE_CLOSED = 'Your customer profile is closed.';
 
 // /profile: the customer's own record. The personal data is shown and cannot be changed here; the
 // contact details are a form that sends a JSON Patch, and the profile can be closed
@@ -48,6 +52,8 @@ const CHANGED_MEANWHILE = 'Your profile changed meanwhile; it has been loaded ag
 export class Profile {
   private readonly api = inject(CustomerApi);
   private readonly session = inject(Session);
+  private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
   private readonly id = computed(() => this.session.claims()?.sub);
@@ -95,6 +101,9 @@ export class Profile {
     const detail = this.detail();
     return detail !== undefined && contactPatch(detail, this.contact()).length > 0;
   });
+
+  protected readonly closing = signal(false);
+  protected readonly closeProblem = signal('');
 
   private async save(): Promise<TreeValidationResult> {
     const detail = this.detail();
@@ -144,5 +153,45 @@ export class Profile {
         message,
         fieldTree: this.contactForm[name as keyof ContactDetails],
       }));
+  }
+
+  protected askToClose(): void {
+    this.dialog
+      .open<ConfirmDialog, ConfirmData, boolean>(ConfirmDialog, {
+        data: {
+          title: 'Close your customer profile?',
+          message:
+            'Every account of yours must be closed first. Closing the profile cannot be undone: you will be logged out and will no longer be able to log in.',
+          confirm: 'Close my profile',
+        },
+        width: '28rem',
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (confirmed) {
+          void this.close();
+        }
+      });
+  }
+
+  private async close(): Promise<void> {
+    const id = this.id();
+    if (id === undefined || this.closing()) {
+      return;
+    }
+    this.closeProblem.set('');
+    this.closing.set(true);
+    try {
+      await this.api.close(id);
+    } catch (error) {
+      this.closeProblem.set(problemMessage(error));
+      this.closing.set(false);
+      return;
+    }
+    // The customer is closed: the session goes with it, and the login page says why
+    await this.session.logout();
+    const warning = this.session.notice();
+    this.session.leaveNotice(warning ? `${PROFILE_CLOSED} ${warning}` : PROFILE_CLOSED);
+    await this.router.navigateByUrl('/login');
   }
 }
