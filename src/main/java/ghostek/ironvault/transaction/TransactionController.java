@@ -1,8 +1,11 @@
 package ghostek.ironvault.transaction;
 
 import ghostek.ironvault.transaction.dto.MovementRequest;
+import ghostek.ironvault.transaction.dto.TransactionFeed;
 import ghostek.ironvault.transaction.dto.TransactionResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -50,6 +53,15 @@ public class TransactionController {
             @RequestParam(required = false) String description,
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         return new PagedModel<>(transactionService.history(iban, type, description, pageable));
+    }
+
+    // GET /api/accounts/{iban}/transactions/feed?cursor=<id>&limit=20: the feed for infinite scrolling.
+    // @Min/@Max on the parameters: Spring MVC validates them itself and answers 400 when they fail
+    @GetMapping("/accounts/{iban}/transactions/feed")
+    public TransactionFeed feed(@PathVariable String iban,
+                                @RequestParam(required = false) Long cursor,
+                                @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
+        return transactionService.feed(iban, cursor, limit);
     }
 
     @GetMapping("/transactions/{id}")

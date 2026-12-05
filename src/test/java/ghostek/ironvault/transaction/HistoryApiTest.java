@@ -7,6 +7,8 @@ import ghostek.ironvault.account.Iban;
 import ghostek.ironvault.card.CardRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -15,6 +17,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -105,7 +109,7 @@ class HistoryApiTest {
     }
 
     @Test
-    void history_emptyAccount_returns200WithAnEmptyPage() throws Exception {
+    void history_emptyAccount_returns200WithAnEmptyPageAndFeed() throws Exception {
         long ana = registerCustomer();
         String iban = openAccount(ana);
 
@@ -113,6 +117,53 @@ class HistoryApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(0))
                 .andExpect(jsonPath("$.page.totalElements").value(0));
+        mockMvc.perform(get("/api/accounts/{iban}/transactions/feed", iban).with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0))
+                .andExpect(jsonPath("$.nextCursor").isEmpty());
+    }
+
+    // Walking the feed with the cursor gives every movement exactly once, newest first, and ends with null
+    @Test
+    void feed_walkWithTheCursor_returnsAll25OnceInOrderAndEndsWithNull() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        for (int i = 1; i <= 25; i++) {
+            move(ana, iban, "deposits", "1.00", null);
+        }
+
+        List<Long> seen = new ArrayList<>();
+        Long cursor = null;
+        int calls = 0;
+        do {
+            var request = get("/api/accounts/{iban}/transactions/feed", iban).param("limit", "10")
+                    .with(asCustomer(ana));
+            if (cursor != null) {
+                request = request.param("cursor", cursor.toString());
+            }
+            String body = mockMvc.perform(request).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            List<Number> ids = JsonPath.read(body, "$.data[*].id");
+            ids.forEach(id -> seen.add(id.longValue()));
+            Number next = JsonPath.read(body, "$.nextCursor");
+            cursor = next == null ? null : next.longValue();
+            calls++;
+        } while (cursor != null && calls < 10);
+
+        assertThat(calls).isEqualTo(3);
+        assertThat(seen).hasSize(25).doesNotHaveDuplicates();
+        assertThat(seen).isSortedAccordingTo((a, b) -> Long.compare(b, a));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "101"})
+    void feed_limitOutOfRange_returns400(String limit) throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+
+        mockMvc.perform(get("/api/accounts/{iban}/transactions/feed", iban).param("limit", limit)
+                        .with(asCustomer(ana)))
+                .andExpect(status().isBadRequest());
     }
 
     // Reading the history follows the account's read rule: owner or admin; another customer gets 403
@@ -125,9 +176,13 @@ class HistoryApiTest {
 
         mockMvc.perform(get("/api/accounts/{iban}/transactions", iban).with(asCustomer(bea)))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/accounts/{iban}/transactions/feed", iban).with(asCustomer(bea)))
+                .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/accounts/{iban}/transactions", iban).with(asAdmin()))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/accounts/{iban}/transactions", unknown).with(asAdmin()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/accounts/{iban}/transactions/feed", unknown).with(asAdmin()))
                 .andExpect(status().isNotFound());
     }
 
