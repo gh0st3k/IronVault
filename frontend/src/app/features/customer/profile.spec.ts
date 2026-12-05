@@ -284,6 +284,8 @@ describe('Profile', () => {
     it('puts an email that belongs to another customer under the email field', async () => {
       await (await field('email')).setValue('taken@example.com');
 
+      // The focus is elsewhere when the refusal comes back
+      page().querySelector<HTMLElement>('input.phone')!.focus();
       await save();
       backend
         .expectOne('/api/customers/42')
@@ -300,6 +302,74 @@ describe('Profile', () => {
       );
       // Nothing was lost: the typed value stays, and the record is not read again
       expect(await (await field('email')).getValue()).toBe('taken@example.com');
+      expect(document.activeElement).toBe(page().querySelector('input.email'));
+    });
+
+    it('puts the unique-constraint conflict of a race under the email field when the email was sent', async () => {
+      await (await field('email')).setValue('taken@example.com');
+
+      // The focus is elsewhere when the refusal comes back
+      page().querySelector<HTMLElement>('input.phone')!.focus();
+      await save();
+      backend.expectOne('/api/customers/42').flush(
+        {
+          title: 'Conflict',
+          status: 409,
+          detail: 'The request conflicts with the data already stored',
+        },
+        CONFLICT,
+      );
+      await settle();
+      await harness.fixture.whenStable();
+
+      const emailField = page().querySelector('mat-form-field:has(.email)');
+      expect(emailField?.querySelector('mat-error')?.textContent).toContain(
+        'The request conflicts with the data already stored',
+      );
+      expect(document.activeElement).toBe(page().querySelector('input.email'));
+      expect(page().querySelector('form > [role="alert"]')).toBeNull();
+    });
+
+    it('shows that same conflict on top of the form when the email was not sent', async () => {
+      await (await field('phone')).setValue('+34 611 111 111');
+
+      await save();
+      backend.expectOne('/api/customers/42').flush(
+        {
+          title: 'Conflict',
+          status: 409,
+          detail: 'The request conflicts with the data already stored',
+        },
+        CONFLICT,
+      );
+      await settle();
+      await harness.fixture.whenStable();
+
+      expect(page().querySelector('form > [role="alert"]')?.textContent).toContain(
+        'The request conflicts with the data already stored',
+      );
+      expect(page().querySelector('mat-form-field:has(.email) mat-error')?.textContent ?? '').toBe('');
+    });
+
+    it('focuses the email field when a 422 names it', async () => {
+      await (await field('email')).setValue('ana.new@example.com');
+
+      // The focus is elsewhere when the refusal comes back
+      page().querySelector<HTMLElement>('input.phone')!.focus();
+      await save();
+      backend.expectOne('/api/customers/42').flush(
+        {
+          title: 'Invalid patch',
+          status: 422,
+          detail: 'The patch would leave the contact data invalid',
+          errors: { email: 'Email must be well-formed' },
+        },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+      await settle();
+      await harness.fixture.whenStable();
+
+      expect(document.activeElement).toBe(page().querySelector('input.email'));
     });
 
     it('shows the detail of any other refusal on top of the form', async () => {

@@ -125,7 +125,7 @@ export class Profile {
     try {
       await this.api.patch(id, operations);
     } catch (error) {
-      return this.refused(error);
+      return this.refused(error, operations.some((each) => each.path === '/email'));
     } finally {
       this.saving.set(false);
     }
@@ -139,13 +139,19 @@ export class Profile {
     return undefined;
   }
 
-  // A 409 says one of three things, told apart by its detail: the email belongs to someone else (the
-  // field it is about), a test operation failed because the record changed (read it again), or the
-  // customer is closed. Anything else shows the detail, and a 422 also names its fields
-  private refused(error: unknown): TreeValidationResult {
+  // A 409 says one of four things, told apart by its detail: the email belongs to someone else, or
+  // the database refused a duplicate that another request got in first (both about the email field,
+  // when an email was sent), a test operation failed because the record changed (read it again), or
+  // the customer is closed. Anything else shows the detail, and a 422 also names its fields. Whatever
+  // is about the email gets the focus, as on the register page
+  private refused(error: unknown, emailSent: boolean): TreeValidationResult {
     const detail = problemOf(error)?.detail ?? '';
     if (error instanceof HttpErrorResponse && error.status === 409) {
-      if (/already exists/i.test(detail)) {
+      const taken =
+        /already exists/i.test(detail) ||
+        (emailSent && /conflicts with the data already stored/i.test(detail));
+      if (taken) {
+        this.contactForm.email().focusBoundControl();
         return { kind: 'server', message: detail, fieldTree: this.contactForm.email };
       }
       if (/not the expected one|nothing to patch/i.test(detail)) {
@@ -156,13 +162,17 @@ export class Profile {
     }
     this.problem.set(problemMessage(error));
     const errors = Object.entries(problemOf(error)?.errors ?? {});
-    return errors
-      .filter(([name]) => name === 'email' || name === 'phone' || name === 'address')
-      .map(([name, message]): ValidationError.WithOptionalFieldTree => ({
-        kind: 'server',
-        message,
-        fieldTree: this.contactForm[name as keyof ContactDetails],
-      }));
+    const named = errors.filter(
+      ([name]) => name === 'email' || name === 'phone' || name === 'address',
+    );
+    if (named.some(([name]) => name === 'email')) {
+      this.contactForm.email().focusBoundControl();
+    }
+    return named.map(([name, message]): ValidationError.WithOptionalFieldTree => ({
+      kind: 'server',
+      message,
+      fieldTree: this.contactForm[name as keyof ContactDetails],
+    }));
   }
 
   protected askToClose(): void {
