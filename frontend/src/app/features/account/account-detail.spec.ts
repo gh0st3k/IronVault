@@ -15,6 +15,8 @@ import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { NOTIFICATION_FETCH, NOTIFICATION_WAIT } from '../../core/notifications/notifications';
+import { eventually, FakeStreams, transferEvent } from '../../../testing/fake-stream';
 import { logInAs } from '../../../testing/log-in';
 import { AccountDetail } from './account-detail';
 import { AccountResponse } from './models';
@@ -39,8 +41,10 @@ function account(overrides: Partial<AccountResponse> = {}): AccountResponse {
 describe('AccountDetail', () => {
   let harness: RouterTestingHarness;
   let backend: HttpTestingController;
+  let streams: FakeStreams;
 
   beforeEach(async () => {
+    streams = new FakeStreams();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -50,6 +54,8 @@ describe('AccountDetail', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: NOTIFICATION_FETCH, useValue: streams.fetch },
+        { provide: NOTIFICATION_WAIT, useValue: () => new Promise<void>(() => undefined) },
       ],
     });
     backend = TestBed.inject(HttpTestingController);
@@ -102,6 +108,40 @@ describe('AccountDetail', () => {
     expect(page().querySelector('[role="alert"]')?.textContent).toContain(
       'You may not access this resource',
     );
+  });
+
+  describe('when a transfer is announced', () => {
+    const FRIEND = 'ES5399990001450000000002';
+
+    it('reads the account and its activity again if it names this account', async () => {
+      await answer(account());
+      await eventually(() => expect(streams.connections.length).toBe(1));
+
+      streams.last.push(transferEvent('received', FRIEND, IBAN));
+
+      await eventually(() => backend.expectOne(`/api/accounts/${IBAN}`).flush(account({ balance: 2525 })));
+      await settle();
+      const feeds = backend.match((r) => r.url === `/api/accounts/${IBAN}/transactions/feed`);
+      expect(feeds.length).toBe(1);
+      feeds[0].flush({ data: [], nextCursor: null });
+      await harness.fixture.whenStable();
+      expect(page().querySelector('.summary .iv-amount')?.textContent?.trim()).toBe('$2,525.00');
+    });
+
+    it('leaves the page alone if it names other accounts', async () => {
+      await answer(account());
+      await eventually(() => expect(streams.connections.length).toBe(1));
+
+      streams.last.push(transferEvent('received', FRIEND, 'ES2799990001450000000003'));
+      streams.last.push(transferEvent('received', FRIEND, IBAN));
+
+      // Only the second one reloads: a request for the first one would make expectOne fail
+      await eventually(() => backend.expectOne(`/api/accounts/${IBAN}`).flush(account()));
+      await settle();
+      backend
+        .match((r) => r.url === `/api/accounts/${IBAN}/transactions/feed`)
+        .forEach((feed) => feed.flush({ data: [], nextCursor: null }));
+    });
   });
 
   describe('moving money', () => {

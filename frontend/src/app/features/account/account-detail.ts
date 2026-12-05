@@ -9,6 +9,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { Session } from '../../core/auth/session';
+import { reloadOnTransfer } from '../../core/notifications/reload-on-transfer';
 import { problemMessage } from '../../core/problem-detail';
 import { ConfirmData, ConfirmDialog } from '../../shared/confirm-dialog';
 import { formatIban, IbanPipe } from '../../shared/iban-pipe';
@@ -57,6 +58,20 @@ export class AccountDetail {
   // The router reuses this page from one IBAN to the next, so both start again with each account
   protected readonly problem = linkedSignal({ source: this.iban, computation: () => '' });
   protected readonly closing = linkedSignal({ source: this.iban, computation: () => false });
+
+  constructor() {
+    // A transfer on this account changes its balance and adds a movement: read both again
+    reloadOnTransfer(
+      () => {
+        const iban = this.iban();
+        return iban === undefined ? [] : [iban];
+      },
+      () => {
+        this.account.reload();
+        this.activity()?.refresh();
+      },
+    );
+  }
 
   protected move(account: AccountResponse, kind: MovementData['kind']): void {
     this.dialog
