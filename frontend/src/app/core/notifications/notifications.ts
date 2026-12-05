@@ -18,6 +18,8 @@ const STREAM_URL = '/api/notifications/stream';
 const KEPT = 20;
 // The waits before connecting again after the stream ends or fails; the last one repeats
 const RECONNECT_DELAYS = [1_000, 2_000, 5_000, 10_000, 30_000];
+// A stream silent for this long is given up on: the heartbeat comes every 20 seconds
+const SILENCE_MS = 45_000;
 // How long a stream must stay up for the waits to start again from the first
 const STABLE_MS = 30_000;
 
@@ -180,7 +182,7 @@ export class Notifications {
                 failures = 0;
               }
             });
-          await this.read(response, attempt.signal, onConnected);
+          await this.read(response, attempt, onConnected);
         } else {
           void response.body?.cancel().catch(() => undefined);
           if (response.status === 403) {
@@ -220,28 +222,49 @@ export class Notifications {
     return this.session.token();
   }
 
-  private async read(response: Response, signal: AbortSignal, onConnected: () => void): Promise<void> {
+  // Reads the body until it ends. The server sends a heartbeat every 20 seconds, so a stream that is
+  // silent for much longer is dead even if nobody told us (the computer slept, the Wi-Fi dropped):
+  // the attempt is ended and the loop connects again. Every chunk, a comment included, starts the
+  // count again
+  private async read(
+    response: Response,
+    attempt: AbortController,
+    onConnected: () => void,
+  ): Promise<void> {
     const reader = response.body?.getReader();
     if (!reader) {
       return;
     }
     const decoder = new TextDecoder();
     let state = SSE_START;
+    let watchdog = new AbortController();
+    const watch = () => {
+      watchdog.abort();
+      const current = (watchdog = new AbortController());
+      void this.timer(SILENCE_MS, current.signal).then((elapsed) => {
+        if (elapsed) {
+          attempt.abort();
+        }
+      });
+    };
+    watch();
     try {
       for (;;) {
         const { done, value } = await reader.read();
         if (done) {
           return;
         }
+        watch();
         const parsed = parseSse(state, decoder.decode(value, { stream: true }));
         state = parsed.state;
         for (const event of parsed.events) {
-          if (!signal.aborted) {
+          if (!attempt.signal.aborted) {
             this.handle(event, onConnected);
           }
         }
       }
     } finally {
+      watchdog.abort();
       void reader.cancel().catch(() => undefined);
     }
   }

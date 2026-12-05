@@ -371,6 +371,29 @@ describe('Notifications', () => {
       expect(streams.connections[0].signal.aborted).toBe(true);
     });
 
+    it('gives up on a stream that sends nothing for 45 seconds and connects again', async () => {
+      const connection = await connected();
+      connection.push(':heartbeat\n\n');
+      await eventually(() => expect(timers.waiting(45_000).length).toBe(1));
+
+      timers.fire(45_000);
+
+      await eventually(() => expect(streams.connections.length).toBe(2));
+      expect(connection.signal.aborted).toBe(true);
+      expect(delays).toEqual([1000]);
+    });
+
+    it('starts the 45 seconds again with every chunk, comments included', async () => {
+      const connection = await connected();
+      await eventually(() => expect(timers.waiting(45_000).length).toBe(1));
+      const first = timers.waiting(45_000)[0];
+
+      connection.push(':heartbeat\n\n');
+
+      await eventually(() => expect(timers.waiting(45_000)[0]).not.toBe(first));
+      expect(timers.waiting(45_000).length).toBe(1);
+    });
+
     it('stops on a 403 without trying again', async () => {
       streams.answerNext(403);
 
