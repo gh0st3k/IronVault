@@ -10,7 +10,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { fakeJwt } from '../../../testing/fake-jwt';
 import { logInAs } from '../../../testing/log-in';
-import { adminGuard, guestGuard, loggedInGuard } from './guards';
+import { adminGuard, customerGuard, guestGuard, loggedInGuard } from './guards';
 import { Session } from './session';
 
 @Component({ template: '' })
@@ -23,6 +23,7 @@ describe('guards', () => {
         provideRouter([
           { path: 'login', canMatch: [guestGuard], component: Blank },
           { path: 'admin', canMatch: [adminGuard], component: Blank },
+          { path: 'mine', canMatch: [customerGuard], component: Blank },
           { path: '', canMatch: [loggedInGuard], children: [{ path: '**', component: Blank }] },
         ]),
         provideHttpClient(),
@@ -131,6 +132,31 @@ describe('guards', () => {
       const session = TestBed.inject(Session);
       expect(session.loggedIn()).toBe(false);
       expect(session.notice()).toBe('Your session has ended. Log in again.');
+    });
+  });
+
+  describe('customerGuard', () => {
+    it('lets a customer in', async () => {
+      await logInAs(['CUSTOMER']);
+
+      expect(await landingOf('/mine')).toBe('/mine');
+    });
+
+    it('sends the administrator back to the home page', async () => {
+      await logInAs(['ADMIN']);
+
+      expect(await landingOf('/mine')).toBe('/');
+    });
+
+    it('sends an anonymous user to the login page', async () => {
+      expect(await landingOf('/mine')).toBe('/login');
+    });
+
+    it('sends a customer whose token has expired to the login page', async () => {
+      await logInAs(['CUSTOMER']);
+      letTheTokenExpire();
+
+      expect(await landingAfterRefresh('/mine', sessionEnded)).toBe('/login');
     });
   });
 
