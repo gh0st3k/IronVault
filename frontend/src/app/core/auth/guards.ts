@@ -8,3 +8,13 @@ import { Session } from './session';
 
 export const loggedInGuard: CanMatchFn = () =>
   inject(Session).loggedIn() || inject(Router).parseUrl('/login');
+
+// For the administrator's pages. A customer who types such an address lands on the home page, and
+// someone not logged in on the login page
+export const adminGuard: CanMatchFn = () => {
+  const session = inject(Session);
+  if (session.isAdmin()) {
+    return true;
+  }
+  return inject(Router).parseUrl(session.loggedIn() ? '/' : '/login');
+};
