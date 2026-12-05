@@ -69,8 +69,8 @@ describe('app routes', () => {
       expect(TestBed.inject(Router).url).toBe('/accounts');
     });
 
-    it('keeps the login page away while the session is open', async () => {
-      await harness.navigateByUrl('/login');
+    it.each(['/login', '/register'])('keeps %s away while the session is open', async (url) => {
+      await harness.navigateByUrl(url);
 
       expect(TestBed.inject(Router).url).toBe('/accounts');
       expect(heading(harness)).toBe('Accounts');
@@ -87,10 +87,14 @@ describe('app routes', () => {
       },
     );
 
-    it('shows the login page without the navigation', async () => {
-      await harness.navigateByUrl('/login');
+    it.each([
+      ['/login', 'Log in'],
+      ['/register', 'Open your IronVault account'],
+    ])('shows %s without the navigation', async (url, title) => {
+      await harness.navigateByUrl(url);
 
-      expect(heading(harness)).toBe('Log in');
+      expect(TestBed.inject(Router).url).toBe(url);
+      expect(heading(harness)).toBe(title);
       expect(mainNavigation(harness)).toBeNull();
     });
   });
