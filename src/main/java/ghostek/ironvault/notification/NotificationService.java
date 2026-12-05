@@ -10,6 +10,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -30,9 +32,11 @@ public class NotificationService {
     // CopyOnWriteArrayList as in the course: sending walks the list while subscriptions come and go
     private final Map<Long, List<SseEmitter>> streams = new ConcurrentHashMap<>();
 
-    public SseEmitter subscribe(Long customerId) {
-        // 0: no timeout, the connection stays open until the client leaves or a send fails
-        SseEmitter emitter = new SseEmitter(0L);
+    public SseEmitter subscribe(Long customerId, Instant tokenExpiresAt) {
+        // The stream lives as long as the token that opened it, not forever as on page 28: the token was
+        // only checked when the stream opened, so after it expires the client must reconnect with a valid one
+        long lifetime = Math.max(1, Duration.between(Instant.now(), tokenExpiresAt).toMillis());
+        SseEmitter emitter = new SseEmitter(lifetime);
         // compute: the cap and the add run atomically with remove() on the list that is in the map, so a
         // stream closing at the same moment can neither orphan this one nor empty the list under the cap
         List<SseEmitter> evicted = new ArrayList<>();
@@ -48,7 +52,12 @@ public class NotificationService {
         evicted.forEach(SseEmitter::complete);
 
         emitter.onCompletion(() -> remove(customerId, emitter));
-        emitter.onTimeout(() -> remove(customerId, emitter));
+        // Completing on timeout ends the stream cleanly; otherwise Spring would try to write an error response
+        // on a stream that already started
+        emitter.onTimeout(() -> {
+            remove(customerId, emitter);
+            emitter.complete();
+        });
         emitter.onError(error -> remove(customerId, emitter));
 
         // The first event tells the client the stream is open, and sends the response headers at once

@@ -18,6 +18,11 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -25,6 +30,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,6 +62,9 @@ class NotificationStreamTest {
 
     @Autowired
     private JwtService jwtService;
+
+    @Autowired
+    private JwtEncoder jwtEncoder;
 
     @Autowired
     private CustomerRepository customerRepository;
@@ -180,6 +189,31 @@ class NotificationStreamTest {
         assertThat(oldest).isEqualTo(CLOSED);
         notificationService.heartbeat();
         assertThat(streams.get(1).poll(10, TimeUnit.SECONDS)).isEqualTo(":heartbeat");
+    }
+
+    // A stream lives as long as the token that opened it: after that the client has to come back with a
+    // valid token, so an expired session stops receiving events
+    @Test
+    void stream_endsWhenItsTokenExpires() throws Exception {
+        long ana = saveCustomer();
+        Instant now = Instant.now();
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(JwtService.ISSUER)
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(2))
+                .subject(String.valueOf(ana))
+                .claim("roles", List.of("CUSTOMER"))
+                .build();
+        String shortToken = jwtEncoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+        BlockingQueue<String> stream = openStream(shortToken);
+        nextEvent(stream);
+
+        String line = stream.poll(10, TimeUnit.SECONDS);
+        while ("".equals(line) || ":heartbeat".equals(line)) {
+            line = stream.poll(10, TimeUnit.SECONDS);
+        }
+        assertThat(line).isEqualTo(CLOSED);
     }
 
     @Test
