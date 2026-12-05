@@ -1,15 +1,15 @@
 import { Routes } from '@angular/router';
 import { loggedInGuard } from './core/auth/guards';
-import { Shell } from './core/shell/shell';
 
 // Each feature brings its own routes file, loaded only when the user first opens that section, so
 // work on a feature never needs to touch this file
 export const routes: Routes = [
   { path: 'login', loadChildren: () => import('./features/auth/auth.routes') },
   {
-    // Everything inside the shell needs someone logged in; anyone else lands on /login
+    // Everything inside the shell needs someone logged in; anyone else lands on /login. The shell
+    // itself is lazy too, so the login page does not download the frame it does not show
     path: '',
-    component: Shell,
+    loadComponent: () => import('./core/shell/shell').then((m) => m.Shell),
     canMatch: [loggedInGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'accounts' },
