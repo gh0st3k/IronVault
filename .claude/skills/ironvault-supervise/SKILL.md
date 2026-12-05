@@ -64,6 +64,10 @@ Then read `gh pr diff <n>` against the issue's acceptance checklist, point by po
 - frontend PRs: `ironvault-frontend` rules, `npm run build` and the tests green, every state of each page
   (loading, empty, error) handled
 
+Since 5 Dec (#89): approve and merge it yourself once CI is green (`gh pr merge <n> --merge`, its head pinned
+with `--match-head-commit`), retargeting any PR stacked on it to `main` first. Small findings become follow-up
+issues; request changes only for a real bug or a security hole.
+
 Use the `code-review` skill on the PR for a second look when it is available; report only findings you
 checked yourself. Post the review (`gh pr review <n> --approve|--request-changes --body ...`): short,
 specific, written plainly, like a teammate. Then tell Hugo in a few lines.
