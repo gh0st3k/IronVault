@@ -31,7 +31,8 @@ interface LoggedIn {
 
 // Who is logged in. The token lives only in this signal, in memory: never in localStorage,
 // sessionStorage or a cookie written by JavaScript, where any script on the page could read it.
-// A reload therefore logs the user out, until refresh tokens restore the session from an httpOnly cookie
+// A reload therefore starts without it, and the HttpOnly refresh cookie brings it back
+// (restore-session.ts)
 @Service()
 export class Session {
   private readonly http = inject(HttpClient);
