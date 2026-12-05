@@ -23,6 +23,8 @@ function notice(id: number, ownIban: string, otherIban: string): TransferNotice 
 describe('reloadOnTransfer', () => {
   // The list of the service, newest first. A test adds to it as events arrive
   const items = signal<readonly TransferNotice[]>([]);
+  // Goes up when the stream came back after a gap and may have missed events
+  const resync = signal(0);
   let reloads: number;
 
   @Component({ template: '' })
@@ -43,9 +45,10 @@ describe('reloadOnTransfer', () => {
 
   beforeEach(() => {
     items.set([]);
+    resync.set(0);
     reloads = 0;
     TestBed.configureTestingModule({
-      providers: [{ provide: Notifications, useValue: { items } }],
+      providers: [{ provide: Notifications, useValue: { items, resync } }],
     });
   });
 
@@ -114,5 +117,22 @@ describe('reloadOnTransfer', () => {
     TestBed.tick();
 
     expect(reloads).toBe(1);
+  });
+
+  it('reloads when the stream came back after a gap, whatever the IBANs', () => {
+    create();
+
+    resync.set(1);
+    TestBed.tick();
+
+    expect(reloads).toBe(1);
+  });
+
+  it('does not count the resync the page found when it opened', () => {
+    resync.set(3);
+
+    create();
+
+    expect(reloads).toBe(0);
   });
 });

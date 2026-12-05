@@ -278,6 +278,27 @@ describe('Notifications', () => {
       expect(delays).toEqual([1000, 2000, 5000]);
     });
 
+    it('counts a resync for each connection after the first, not for the first', async () => {
+      const connection = await connected();
+      await eventually(() => expect(timers.waiting(45_000).length).toBe(1));
+      expect(service.resync()).toBe(0);
+
+      connection.end();
+      await eventually(() => expect(streams.connections.length).toBe(2));
+      streams.last.push('event: connected\ndata: {}\n\n');
+
+      await eventually(() => expect(service.resync()).toBe(1));
+    });
+
+    it('does not count a resync until the new connection has said hello', async () => {
+      const connection = await connected();
+
+      connection.end();
+
+      await eventually(() => expect(streams.connections.length).toBe(2));
+      expect(service.resync()).toBe(0);
+    });
+
     it('uses the token the session has by then', async () => {
       const connection = await connected();
       const renewed = renewedToken();

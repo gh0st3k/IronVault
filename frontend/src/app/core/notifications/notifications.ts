@@ -116,12 +116,17 @@ export class Notifications {
 
   private readonly list = signal<readonly TransferNotice[]>([]);
   private readonly unreadCount = signal(0);
+  private readonly resyncCount = signal(0);
   private sequence = 0;
 
   // The newest first, at most the last 20
   readonly items = this.list.asReadonly();
   // How many received transfers the customer has not seen yet; sent ones are their own doing
   readonly unread = this.unreadCount.asReadonly();
+  // Goes up each time the stream is back after a gap. The server closes it whenever the access token
+  // expires, and transfers made meanwhile are not sent again: the pages that show accounts read their
+  // data again. The list of the bell does not fill the gap
+  readonly resync = this.resyncCount.asReadonly();
 
   // Who the stream runs for. The access token changes every few minutes; the stream must not restart
   // for that, only when the user is another one or nobody
@@ -154,6 +159,7 @@ export class Notifications {
   private async run(signal: AbortSignal): Promise<void> {
     let failures = 0;
     let renewed = false;
+    let connectedBefore = false;
     while (!signal.aborted) {
       // One controller for each attempt: whatever ends it, the connection is let go of, and ending the
       // session ends it too
@@ -174,12 +180,17 @@ export class Notifications {
           // A stream that stays up this long was a good one, and the next failure starts the waits
           // again. One that ends sooner counts as a failure: with more than five tabs the server
           // drops the oldest stream, and waiting longer each time ends that loop
-          const onConnected = () =>
+          const onConnected = () => {
+            if (connectedBefore) {
+              this.resyncCount.update((count) => count + 1);
+            }
+            connectedBefore = true;
             void this.timer(STABLE_MS, attempt.signal).then((elapsed) => {
               if (elapsed) {
                 failures = 0;
               }
             });
+          };
           await this.read(response, attempt, onConnected);
         } else {
           void response.body?.cancel().catch(() => undefined);
