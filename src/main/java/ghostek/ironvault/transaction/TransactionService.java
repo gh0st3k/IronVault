@@ -6,14 +6,21 @@ import ghostek.ironvault.account.AccountStatus;
 import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.transaction.dto.MovementRequest;
+import ghostek.ironvault.transaction.dto.TransactionFeed;
 import ghostek.ironvault.transaction.dto.TransactionResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Example;
+import org.springframework.data.domain.ExampleMatcher;
+import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 // Every movement of money changes a balance and writes its ledger row in the same transaction (course page
 // 23): both happen or neither does. Two movements on one account at the same time are caught by @Version on
@@ -62,6 +69,46 @@ public class TransactionService {
         return transactionRepository.findById(id)
                 .map(TransactionResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Transaction " + id + " not found"));
+    }
+
+    // Page-based history with Query by Example (course page 12): a probe movement holds the filters, and null
+    // fields are left out of the query. The probe's account carries only its id, so only the id is compared.
+    // Owner or admin, like reading the account
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or @accountAccess.isOwner(#iban, authentication)")
+    public Page<TransactionResponse> history(String iban, TransactionType type, String description,
+                                             Pageable pageable) {
+        Account account = accountService.getEntityByIban(iban);
+        Account accountProbe = new Account();
+        accountProbe.setId(account.getId());
+
+        Transaction probe = new Transaction();
+        probe.setAccount(accountProbe);
+        probe.setType(type);
+        probe.setDescription(StringUtils.hasText(description) ? description.strip() : null);
+
+        // Every field exact except description: contains, whatever the case ("rent" finds "Rent March")
+        ExampleMatcher matcher = ExampleMatcher.matching()
+                .withIgnoreNullValues()
+                .withMatcher("description", match -> match.contains().ignoreCase());
+        return transactionRepository.findAll(Example.of(probe, matcher), pageable).map(TransactionResponse::from);
+    }
+
+    // Cursor feed (course page 13): newest first, then older than the cursor. One extra row is read to know
+    // whether there is a next page, so nextCursor is null exactly on the last one
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or @accountAccess.isOwner(#iban, authentication)")
+    public TransactionFeed feed(String iban, Long cursor, int limit) {
+        Account account = accountService.getEntityByIban(iban);
+        List<Transaction> rows = cursor == null
+                ? transactionRepository.findByAccountIdOrderByIdDesc(account.getId(), Limit.of(limit + 1))
+                : transactionRepository.findByAccountIdAndIdLessThanOrderByIdDesc(account.getId(), cursor,
+                        Limit.of(limit + 1));
+
+        boolean more = rows.size() > limit;
+        List<Transaction> page = more ? rows.subList(0, limit) : rows;
+        Long nextCursor = more ? page.getLast().getId() : null;
+        return new TransactionFeed(page.stream().map(TransactionResponse::from).toList(), nextCursor);
     }
 
     // A frozen or closed account keeps its money where it is: the request is understood but breaks a rule (409)
