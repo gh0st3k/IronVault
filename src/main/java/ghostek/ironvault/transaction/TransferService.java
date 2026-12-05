@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 import java.util.UUID;
 
 // A transfer is one @Transactional method (course page 23): both balances, the transfer row, both ledger rows
@@ -45,6 +46,13 @@ public class TransferService {
         }
         // Two decimals, like the column; setScale without rounding is safe after @Digits
         BigDecimal amount = request.amount().setScale(2);
+
+        // A replay of a request already served: answer the original transfer, move nothing, announce nothing.
+        // Two replays racing each other both miss here; the UNIQUE key then stops the second insert (409)
+        Optional<Transfer> previous = transferRepository.findByIdempotencyKey(idempotencyKey);
+        if (previous.isPresent()) {
+            return replay(previous.get(), idempotencyKey, fromIban, toIban, amount);
+        }
 
         Account from = accountService.getEntityByIban(fromIban);
         Account to = accountService.getEntityByIban(toIban);
@@ -79,6 +87,18 @@ public class TransferService {
                 from.getCustomer().getId(), to.getCustomer().getId(), amount, transfer.getCurrency(),
                 transfer.getCreatedAt()));
         return TransferResponse.from(transfer);
+    }
+
+    // The key must come back with the same transfer: same accounts and amount (the description is free text)
+    private static TransferResponse replay(Transfer previous, UUID key, String fromIban, String toIban,
+                                           BigDecimal amount) {
+        boolean same = previous.getFromAccount().getIban().equals(fromIban)
+                && previous.getToAccount().getIban().equals(toIban)
+                && previous.getAmount().compareTo(amount) == 0;
+        if (!same) {
+            throw new IdempotencyKeyReusedException(key);
+        }
+        return TransferResponse.from(previous);
     }
 
     // One side of the transfer in the ledger: the balance right after it, the other account and the transfer id

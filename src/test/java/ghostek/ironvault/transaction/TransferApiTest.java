@@ -136,6 +136,51 @@ class TransferApiTest {
         });
     }
 
+    // A client that did not get the answer (timeout, lost connection) sends the same request again with the
+    // same key: it gets the original transfer back and the money moves only once
+    @Test
+    void transfer_replayedWithTheSameKey_returnsTheOriginalAndMovesTheMoneyOnce() throws Exception {
+        long ana = registerCustomer();
+        long bea = registerCustomer();
+        String from = openAccount(ana, "EUR");
+        String to = openAccount(bea, "EUR");
+        deposit(ana, from, "100.00");
+        UUID key = UUID.randomUUID();
+
+        long first = idOf(transfer(asCustomer(ana), key, from, to, "30.00", null)
+                .andExpect(status().isCreated()).andReturn());
+        MvcResult again = transfer(asCustomer(ana), key, from, to, "30.00", null)
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        assertThat(idOf(again)).isEqualTo(first);
+        assertThat(again.getResponse().getHeader("Location")).endsWith("/api/transfers/" + first);
+        assertThat(balanceOf(from)).isEqualByComparingTo("70.00");
+        assertThat(balanceOf(to)).isEqualByComparingTo("30.00");
+        assertThat(transferRepository.count()).isEqualTo(1);
+        assertThat(events.stream(TransferCompleted.class)).hasSize(1);
+    }
+
+    // The same key for a different transfer is a client bug: refuse it instead of guessing which one was meant
+    @Test
+    void transfer_sameKeyWithAnotherAmount_returns422AndMovesNothingMore() throws Exception {
+        long ana = registerCustomer();
+        long bea = registerCustomer();
+        String from = openAccount(ana, "EUR");
+        String to = openAccount(bea, "EUR");
+        deposit(ana, from, "100.00");
+        UUID key = UUID.randomUUID();
+        transfer(asCustomer(ana), key, from, to, "30.00", null).andExpect(status().isCreated());
+
+        transfer(asCustomer(ana), key, from, to, "31.00", null)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Idempotency key already used"));
+
+        assertThat(balanceOf(from)).isEqualByComparingTo("70.00");
+        assertThat(transferRepository.count()).isEqualTo(1);
+    }
+
     @Test
     void transfer_moreThanTheBalance_returns422ChangesNothingAndAnnouncesNothing() throws Exception {
         long ana = registerCustomer();
