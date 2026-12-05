@@ -109,6 +109,24 @@ Content-Type: application/json
 GET http://localhost:8080/api/customers?page=1&size=5
 Authorization: Bearer {{adminToken}}
 
+### Open an account for Ana (customer 1): 201 Created + Location /api/accounts/{iban}
+POST http://localhost:8080/api/customers/1/accounts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "type": "CHECKING",
+  "currency": "EUR"
+}
+
+### Read an account by IBAN (the first one opened is ES80 9999 0001 4500 0000 0001): 200, or 404
+GET http://localhost:8080/api/accounts/ES8099990001450000000001
+Authorization: Bearer {{token}}
+
+### List the accounts of customer 1: 200, [] if it has none, 404 for an unknown customer
+GET http://localhost:8080/api/customers/1/accounts
+Authorization: Bearer {{token}}
+
 ### Change the phone and address of customer 1: 204 No Content
 PATCH http://localhost:8080/api/customers/1
 Authorization: Bearer {{token}}
