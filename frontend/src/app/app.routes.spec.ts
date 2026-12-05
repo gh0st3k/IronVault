@@ -1,51 +1,75 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { logInAs } from '../testing/log-in';
 import { routes } from './app.routes';
 
 function heading(harness: RouterTestingHarness): string | undefined {
   return harness.fixture.nativeElement.querySelector('h1')?.textContent?.trim();
 }
 
+function mainNavigation(harness: RouterTestingHarness): Element | null {
+  return harness.fixture.nativeElement.querySelector('nav[aria-label="Main"]');
+}
+
 describe('app routes', () => {
   let harness: RouterTestingHarness;
 
   beforeEach(async () => {
-    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+    });
     harness = await RouterTestingHarness.create();
   });
 
-  it('opens the accounts at the root of the app', async () => {
-    await harness.navigateByUrl('/');
+  describe('for a logged-in customer', () => {
+    beforeEach(() => logInAs(['CUSTOMER']));
 
-    expect(TestBed.inject(Router).url).toBe('/accounts');
-    expect(heading(harness)).toBe('Accounts');
+    it('opens the accounts at the root of the app', async () => {
+      await harness.navigateByUrl('/');
+
+      expect(TestBed.inject(Router).url).toBe('/accounts');
+      expect(heading(harness)).toBe('Accounts');
+    });
+
+    it.each([
+      ['/accounts', 'Accounts'],
+      ['/cards', 'Cards'],
+      ['/transactions', 'Transactions'],
+      ['/exchange', 'Exchange'],
+      ['/notifications', 'Notifications'],
+      ['/customers', 'Profile'],
+    ])('loads the page of %s inside the shell', async (url, title) => {
+      await harness.navigateByUrl(url);
+
+      expect(heading(harness)).toBe(title);
+      expect(mainNavigation(harness)).not.toBeNull();
+    });
+
+    it('sends an unknown address back to the accounts', async () => {
+      await harness.navigateByUrl('/no-such-page');
+
+      expect(TestBed.inject(Router).url).toBe('/accounts');
+    });
   });
 
-  it.each([
-    ['/accounts', 'Accounts'],
-    ['/cards', 'Cards'],
-    ['/transactions', 'Transactions'],
-    ['/exchange', 'Exchange'],
-    ['/notifications', 'Notifications'],
-    ['/customers', 'Profile'],
-  ])('loads the page of %s inside the shell', async (url, title) => {
-    await harness.navigateByUrl(url);
+  describe('for a visitor who is not logged in', () => {
+    it.each(['/', '/accounts', '/customers', '/no-such-page'])(
+      'sends %s to the login page',
+      async (url) => {
+        await harness.navigateByUrl(url);
 
-    expect(heading(harness)).toBe(title);
-    expect(harness.fixture.nativeElement.querySelector('nav[aria-label="Main"]')).not.toBeNull();
-  });
+        expect(TestBed.inject(Router).url).toBe('/login');
+      },
+    );
 
-  it('shows the login page without the navigation', async () => {
-    await harness.navigateByUrl('/login');
+    it('shows the login page without the navigation', async () => {
+      await harness.navigateByUrl('/login');
 
-    expect(heading(harness)).toBe('Log in');
-    expect(harness.fixture.nativeElement.querySelector('nav[aria-label="Main"]')).toBeNull();
-  });
-
-  it('sends an unknown address back to the accounts', async () => {
-    await harness.navigateByUrl('/no-such-page');
-
-    expect(TestBed.inject(Router).url).toBe('/accounts');
+      expect(heading(harness)).toBe('Log in');
+      expect(mainNavigation(harness)).toBeNull();
+    });
   });
 });

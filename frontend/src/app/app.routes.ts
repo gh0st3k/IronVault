@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { loggedInGuard } from './core/auth/guards';
 import { Shell } from './core/shell/shell';
 
 // Each feature brings its own routes file, loaded only when the user first opens that section, so
@@ -6,8 +7,10 @@ import { Shell } from './core/shell/shell';
 export const routes: Routes = [
   { path: 'login', loadChildren: () => import('./features/auth/auth.routes') },
   {
+    // Everything inside the shell needs someone logged in; anyone else lands on /login
     path: '',
     component: Shell,
+    canMatch: [loggedInGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'accounts' },
       { path: 'accounts', loadChildren: () => import('./features/account/account.routes') },
