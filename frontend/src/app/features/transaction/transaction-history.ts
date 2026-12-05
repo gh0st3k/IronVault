@@ -1,8 +1,8 @@
 import { Component, computed, inject, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { form, FormField } from '@angular/forms/signals';
+import { debounce, form, FormField } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
-import { MatFormField, MatLabel } from '@angular/material/input';
+import { MatFormField, MatInput, MatLabel } from '@angular/material/input';
 import { MatPaginator, PageEvent } from '@angular/material/paginator';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { MatOption, MatSelect } from '@angular/material/select';
@@ -14,13 +14,25 @@ import { LoadError } from '../../shared/load-error';
 import { PageRequest, Paged } from '../../shared/paged';
 import { AccountApi } from '../account/account-api';
 import { ACCOUNT_STATUS_LABELS, AccountResponse } from '../account/models';
-import { TransactionResponse } from './models';
+import { TRANSACTION_TYPE_LABELS, TransactionResponse, TransactionType } from './models';
 import { MovementTable } from './movement-table';
 import { TransactionApi } from './transaction-api';
 
 interface HistoryFilters {
   readonly iban: string;
+  // An empty type shows every type
+  readonly type: TransactionType | '';
+  readonly description: string;
 }
+
+// The types a customer filters by; automated payments are not offered yet
+const FILTER_TYPES: readonly TransactionType[] = [
+  'DEPOSIT',
+  'WITHDRAWAL',
+  'TRANSFER_IN',
+  'TRANSFER_OUT',
+  'CARD_PAYMENT',
+];
 
 // /transactions?iban=<iban>: the whole history of one account in numbered pages, newest first
 @Component({
@@ -31,6 +43,7 @@ interface HistoryFilters {
     LoadError,
     MatButton,
     MatFormField,
+    MatInput,
     MatLabel,
     MatOption,
     MatPaginator,
@@ -54,9 +67,13 @@ export class TransactionHistory {
     computed(() => this.session.claims()?.sub),
   );
   protected readonly statusLabels = ACCOUNT_STATUS_LABELS;
+  protected readonly types = FILTER_TYPES.map((type) => ({
+    type,
+    label: TRANSACTION_TYPE_LABELS[type],
+  }));
 
   // What the user is looking at. The account starts as the one in the address, or else the first
-  // active one, since a closed account rarely has anything new
+  // active one, since a closed account rarely has anything new; the other filters start empty
   private readonly filters = linkedSignal<
     { accounts: readonly AccountResponse[]; wanted: string },
     HistoryFilters
@@ -65,7 +82,9 @@ export class TransactionHistory {
       accounts: this.accounts.hasValue() ? this.accounts.value() : [],
       wanted: this.wanted(),
     }),
-    computation: ({ accounts, wanted }) => ({
+    computation: ({ accounts, wanted }, previous) => ({
+      type: previous?.value.type ?? '',
+      description: previous?.value.description ?? '',
       iban:
         accounts.find((account) => account.iban === wanted)?.iban ??
         accounts.find((account) => account.status === 'ACTIVE')?.iban ??
@@ -73,7 +92,8 @@ export class TransactionHistory {
         '',
     }),
   });
-  protected readonly filterForm = form(this.filters);
+  // The description reaches the filters 300 ms after the last key, so typing a word is one request
+  protected readonly filterForm = form(this.filters, (path) => debounce(path.description, 300));
 
   protected readonly pageSizes = [10, 20, 50];
   // Any change of what is shown starts again from the first page, keeping the page size
@@ -83,8 +103,16 @@ export class TransactionHistory {
   });
 
   protected readonly history = this.api.history(() => {
-    const { iban } = this.filters();
-    return iban ? { iban, ...this.pageRequest() } : undefined;
+    const { iban, type, description } = this.filters();
+    if (!iban) {
+      return undefined;
+    }
+    return {
+      iban,
+      ...this.pageRequest(),
+      type: type || undefined,
+      description: description.trim() || undefined,
+    };
   });
   // The page on screen: kept while the next one loads, so the rows and the paginator stay in place
   protected readonly shown = linkedSignal<

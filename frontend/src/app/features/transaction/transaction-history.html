@@ -29,6 +29,21 @@
           }
         </mat-select>
       </mat-form-field>
+
+      <mat-form-field appearance="outline" class="type" subscriptSizing="dynamic">
+        <mat-label>Type</mat-label>
+        <mat-select [formField]="filterForm.type">
+          <mat-option value="">All types</mat-option>
+          @for (option of types; track option.type) {
+            <mat-option [value]="option.type">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="description" subscriptSizing="dynamic">
+        <mat-label>Description contains</mat-label>
+        <input matInput type="search" autocomplete="off" [formField]="filterForm.description" />
+      </mat-form-field>
     </div>
 
     @if (history.isLoading()) {
@@ -41,7 +56,7 @@
       @if (found.page.totalElements === 0) {
         <section class="empty iv-panel">
           <h2>No movements match</h2>
-          <p>Deposits, withdrawals, transfers and card payments of this account appear here.</p>
+          <p>Try another type or description, or another account.</p>
         </section>
       } @else {
         <div class="movements iv-panel">

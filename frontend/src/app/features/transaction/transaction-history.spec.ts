@@ -180,6 +180,68 @@ describe('TransactionHistory', () => {
     expect(rows()).toEqual(['Movement 3']);
   });
 
+  describe('filters', () => {
+    async function onSecondPage(): Promise<void> {
+      await open('/transactions');
+      await answer(historyOf(MAIN), paged([movement(45)], 0, 45));
+      page().querySelector<HTMLButtonElement>('button[aria-label="Next page"]')!.click();
+      await settle();
+      await answer(historyOf(MAIN), paged([movement(25)], 1, 45));
+    }
+
+    it('shows one type of movement from the first page, and all of them again', async () => {
+      await onSecondPage();
+
+      await choose(page().querySelector('.type mat-select')!, 'Transfer out');
+      const filtered = historyOf(MAIN);
+      expect(filtered.request.params.get('type')).toBe('TRANSFER_OUT');
+      expect(filtered.request.params.get('page')).toBe('0');
+      await answer(filtered, paged([movement(9)]));
+
+      await choose(page().querySelector('.type mat-select')!, 'All types');
+      const all = historyOf(MAIN);
+      expect(all.request.params.has('type')).toBe(false);
+      await answer(all, paged([movement(9)]));
+    });
+
+    it('offers the types a customer can filter by', async () => {
+      await open('/transactions');
+      await answer(historyOf(MAIN), paged([movement(1)]));
+
+      (page().querySelector('.type .mat-mdc-select-trigger') as HTMLElement).click();
+      await settle();
+      const options = Array.from(document.querySelectorAll('mat-option')).map((option) =>
+        option.textContent?.trim(),
+      );
+      expect(options).toEqual([
+        'All types',
+        'Deposit',
+        'Withdrawal',
+        'Transfer in',
+        'Transfer out',
+        'Card payment',
+      ]);
+    });
+
+    it('searches the description once the user stops typing, from the first page', async () => {
+      await onSecondPage();
+
+      const input = page().querySelector<HTMLInputElement>('.description input')!;
+      input.value = 'rent';
+      input.dispatchEvent(new Event('input'));
+      await settle();
+      backend.expectNone((r) => r.url === `/api/accounts/${MAIN}/transactions`);
+
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      await settle();
+      const request = historyOf(MAIN);
+      expect(request.request.params.get('description')).toBe('rent');
+      expect(request.request.params.get('page')).toBe('0');
+      await answer(request, paged([]));
+      expect(page().querySelector('.empty')?.textContent).toContain('No movements match');
+    });
+  });
+
   it('says so when no movement matches', async () => {
     await open('/transactions');
 
