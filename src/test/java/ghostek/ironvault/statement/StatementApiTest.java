@@ -1,0 +1,240 @@
+package ghostek.ironvault.statement;
+
+import com.jayway.jsonpath.JsonPath;
+import ghostek.ironvault.TestcontainersConfiguration;
+import ghostek.ironvault.account.AccountRepository;
+import ghostek.ironvault.transaction.TransactionRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.time.YearMonth;
+import java.time.ZoneOffset;
+import java.util.Locale;
+import java.util.UUID;
+
+import static ghostek.ironvault.common.security.TestTokens.asAdmin;
+import static ghostek.ironvault.common.security.TestTokens.asCustomer;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// The whole flow: ask for a statement, get 202 at once, then poll its Location until the background job is done.
+// app.statements.delay=0s keeps the job fast; it still runs on another thread
+@SpringBootTest(properties = "app.statements.delay=0s")
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class StatementApiTest {
+
+    private static final String THIS_MONTH = YearMonth.now(ZoneOffset.UTC).toString();
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private StatementRepository statementRepository;
+
+    @Autowired
+    private TransactionRepository transactionRepository;
+
+    @Autowired
+    private AccountRepository accountRepository;
+
+    // Statements and movements point to accounts, so they go first
+    @AfterEach
+    void deleteAll() {
+        statementRepository.deleteAll();
+        transactionRepository.deleteAll();
+        accountRepository.deleteAll();
+    }
+
+    @Test
+    void request_validMonth_returns202WithLocationAndPendingStatement() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+
+        MvcResult result = mockMvc.perform(post("/api/accounts/{iban}/statements", iban)
+                        .param("month", THIS_MONTH)
+                        .with(asCustomer(ana)))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.iban").value(iban))
+                .andExpect(jsonPath("$.month").value(THIS_MONTH))
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.totalIn").isEmpty())
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andReturn();
+
+        long id = ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
+        String location = result.getResponse().getHeader("Location");
+        assertThat(location).endsWith("/api/statements/" + id);
+        // Wait for the job, so it does not write after the cleanup
+        pollUntilDone(ana, location);
+    }
+
+    @Test
+    void poll_depositsAndWithdrawal_isReadyWithTheRightTotals() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        move(ana, iban, "deposits", "100.00");
+        move(ana, iban, "deposits", "50.00");
+        move(ana, iban, "withdrawals", "30.00");
+
+        String location = requestStatement(ana, iban);
+        String body = pollUntilDone(ana, location);
+
+        assertThat((String) JsonPath.read(body, "$.status")).isEqualTo("READY");
+        assertThat(JsonPath.<Number>read(body, "$.openingBalance").doubleValue()).isEqualTo(0.0);
+        assertThat(JsonPath.<Number>read(body, "$.totalIn").doubleValue()).isEqualTo(150.0);
+        assertThat(JsonPath.<Number>read(body, "$.totalOut").doubleValue()).isEqualTo(30.0);
+        assertThat(JsonPath.<Number>read(body, "$.closingBalance").doubleValue()).isEqualTo(120.0);
+        assertThat(JsonPath.<Integer>read(body, "$.movementCount")).isEqualTo(3);
+        assertThat((String) JsonPath.read(body, "$.readyAt")).isNotEmpty();
+    }
+
+    @Test
+    void request_malformedMonth_returns400() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+
+        mockMvc.perform(post("/api/accounts/{iban}/statements", iban).param("month", "2026-13").with(asCustomer(ana)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+        assertThat(statementRepository.count()).isZero();
+    }
+
+    @Test
+    void request_missingMonth_returns400() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+
+        mockMvc.perform(post("/api/accounts/{iban}/statements", iban).with(asCustomer(ana)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void request_futureMonth_returns400AndSavesNothing() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        String nextMonth = YearMonth.now(ZoneOffset.UTC).plusMonths(1).toString();
+
+        mockMvc.perform(post("/api/accounts/{iban}/statements", iban).param("month", nextMonth).with(asCustomer(ana)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+        assertThat(statementRepository.count()).isZero();
+    }
+
+    @Test
+    void request_anotherCustomersAccount_returns403AndSavesNothing() throws Exception {
+        String anasIban = openAccount(registerCustomer());
+        long eva = registerCustomer();
+
+        mockMvc.perform(post("/api/accounts/{iban}/statements", anasIban)
+                        .param("month", THIS_MONTH)
+                        .with(asCustomer(eva)))
+                .andExpect(status().isForbidden());
+        assertThat(statementRepository.count()).isZero();
+    }
+
+    @Test
+    void read_anotherCustomersStatement_returns403() throws Exception {
+        long ana = registerCustomer();
+        String location = requestStatement(ana, openAccount(ana));
+        pollUntilDone(ana, location);
+        long eva = registerCustomer();
+
+        mockMvc.perform(get(location).with(asCustomer(eva)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void read_asAdmin_returns200() throws Exception {
+        long ana = registerCustomer();
+        String location = requestStatement(ana, openAccount(ana));
+        pollUntilDone(ana, location);
+
+        mockMvc.perform(get(location).with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("READY"));
+    }
+
+    @Test
+    void read_unknownStatement_asAdmin_returns404() throws Exception {
+        mockMvc.perform(get("/api/statements/{id}", Long.MAX_VALUE).with(asAdmin()))
+                .andExpect(status().isNotFound());
+    }
+
+    private String requestStatement(long customerId, String iban) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/accounts/{iban}/statements", iban)
+                        .param("month", THIS_MONTH)
+                        .with(asCustomer(customerId)))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        return result.getResponse().getHeader("Location");
+    }
+
+    // Reads the statement every 100 ms, for 5 s at most, until the job has left PENDING
+    private String pollUntilDone(long customerId, String location) throws Exception {
+        for (int attempt = 0; attempt < 50; attempt++) {
+            String body = mockMvc.perform(get(location).with(asCustomer(customerId)))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            if (!"PENDING".equals(JsonPath.read(body, "$.status"))) {
+                return body;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("The statement at " + location + " stayed PENDING");
+    }
+
+    private void move(long customerId, String iban, String kind, String amount) throws Exception {
+        mockMvc.perform(post("/api/accounts/{iban}/" + kind, iban)
+                        .with(asCustomer(customerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\": %s}".formatted(amount)))
+                .andExpect(status().isCreated());
+    }
+
+    private String openAccount(long customerId) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/customers/{id}/accounts", customerId)
+                        .with(asCustomer(customerId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\": \"CHECKING\", \"currency\": \"EUR\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return JsonPath.read(result.getResponse().getContentAsString(), "$.iban");
+    }
+
+    private long registerCustomer() throws Exception {
+        String unique = UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
+        String body = """
+                {
+                  "documentType": "PASSPORT",
+                  "documentCountry": "PT",
+                  "documentNumber": "%s",
+                  "password": "CorrectHorse42!",
+                  "confirmPassword": "CorrectHorse42!",
+                  "firstName": "Ana",
+                  "firstSurname": "Silva",
+                  "email": "%s@example.com",
+                  "phone": "+351 910 000 000",
+                  "address": "Rua Augusta 10, Lisboa",
+                  "birthDate": "1990-05-17"
+                }
+                """.formatted(unique, unique.toLowerCase(Locale.ROOT));
+        MvcResult result = mockMvc.perform(post("/api/customers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
+    }
+}

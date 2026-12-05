@@ -1,0 +1,56 @@
+package ghostek.ironvault.statement;
+
+import ghostek.ironvault.account.Account;
+import ghostek.ironvault.account.AccountService;
+import ghostek.ironvault.common.exception.InvalidInputException;
+import ghostek.ironvault.common.exception.ResourceNotFoundException;
+import ghostek.ironvault.statement.dto.StatementResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.YearMonth;
+import java.time.ZoneOffset;
+
+@Service
+@RequiredArgsConstructor
+public class StatementService {
+
+    private final StatementRepository statementRepository;
+    // Accounts are looked up through their service, which also normalizes the IBAN and answers 404
+    private final AccountService accountService;
+    private final StatementGenerator statementGenerator;
+
+    // Only the account's owner or an admin, the same rule as reading the account.
+    // No @Transactional on purpose: save() commits on its own before the job starts, so the job's thread always
+    // finds the row. Inside one transaction the job could look for the row before it was committed
+    @PreAuthorize("hasRole('ADMIN') or @accountAccess.isOwner(#iban, authentication)")
+    public StatementResponse request(String iban, YearMonth month) {
+        // The current month is allowed (a statement so far); a month that has not started has nothing to show
+        if (month.isAfter(YearMonth.now(ZoneOffset.UTC))) {
+            throw new InvalidInputException("Month " + month + " has not started yet");
+        }
+        Account account = accountService.getEntityByIban(iban);
+
+        Statement statement = new Statement();
+        statement.setAccount(account);
+        statement.setMonth(month.atDay(1));
+        statement.setStatus(StatementStatus.PENDING);
+        // createdAt is set by @CreationTimestamp
+        Statement saved = statementRepository.save(statement);
+
+        // Returns at once: the figures are worked out on another thread
+        statementGenerator.generate(saved.getId());
+        return StatementResponse.from(saved);
+    }
+
+    // readOnly: no dirty checking. The transaction keeps the session open to read the LAZY account's IBAN
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or @statementAccess.isOwner(#id, authentication)")
+    public StatementResponse getById(Long id) {
+        return statementRepository.findById(id)
+                .map(StatementResponse::from)
+                .orElseThrow(() -> new ResourceNotFoundException("Statement " + id + " not found"));
+    }
+}

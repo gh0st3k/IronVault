@@ -28,7 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 // The figures of a statement against a real ledger. Movements are made through the API; one is then moved
 // back to last month with SQL, since createdAt is always set to now when a movement is saved
-@SpringBootTest
+// Same properties as StatementApiTest, so both share one Spring context
+@SpringBootTest(properties = "app.statements.delay=0s")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class StatementCalculatorTest {
