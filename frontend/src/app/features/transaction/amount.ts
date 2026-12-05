@@ -5,6 +5,9 @@ import { PathKind, required, SchemaPath, SchemaPathRules, validate } from '@angu
 // one moves ten trillion through this app
 const AMOUNT = /^\d{1,13}([.,]\d{1,2})?$/;
 const TOO_MANY_DECIMALS = /^\d+[.,]\d{3,}$/;
+// Thousands written with separators: 1,000 or 1,000.50 in English, 1.000,50 in Spanish. 10.005 is left
+// out on purpose: with a point it reads as three decimals
+const THOUSANDS = /^\d{1,3}(,\d{3})+(\.\d{1,2})?$|^\d{1,3}(\.\d{3})+,\d{1,2}$/;
 
 // What is wrong with a typed amount, in words for the field, or undefined when it can be sent.
 // An empty amount is left to the required rule, so the field shows one message at a time; that rule
@@ -13,6 +16,9 @@ export function amountProblem(text: string): string | undefined {
   const value = text.trim();
   if (value === '') {
     return text === '' ? undefined : 'Enter an amount.';
+  }
+  if (THOUSANDS.test(value)) {
+    return 'Leave out thousands separators and use at most 2 decimals, such as 1000.50.';
   }
   if (TOO_MANY_DECIMALS.test(value)) {
     return 'Use at most 2 decimals.';

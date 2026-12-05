@@ -16,9 +16,18 @@ describe('amountProblem', () => {
     expect(amountProblem('   ')).toBe('Enter an amount.');
   });
 
-  it('refuses more than two decimals, as the API does', () => {
-    expect(amountProblem('10.005')).toBe('Use at most 2 decimals.');
+  it.each(['10.005', '1234.567', '1.2345'])('refuses %s: more than two decimals, as the API does', (text) => {
+    expect(amountProblem(text)).toBe('Use at most 2 decimals.');
   });
+
+  it.each(['1,000', '12,345,678', '1,000.50', '1.000,50'])(
+    'says that %s has thousands separators the API does not take',
+    (text) => {
+      expect(amountProblem(text)).toBe(
+        'Leave out thousands separators and use at most 2 decimals, such as 1000.50.',
+      );
+    },
+  );
 
   it.each(['0', '0.00', '0,0'])('refuses %s, which is not more than zero', (text) => {
     expect(amountProblem(text)).toBe('The amount must be greater than zero.');
