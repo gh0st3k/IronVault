@@ -1,7 +1,9 @@
 package ghostek.ironvault.account;
 
+import com.fasterxml.jackson.annotation.JsonView;
 import ghostek.ironvault.account.dto.AccountRequest;
 import ghostek.ironvault.account.dto.AccountResponse;
+import ghostek.ironvault.account.dto.AccountViews;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -27,8 +29,10 @@ public class AccountController {
     private final AccountService accountService;
 
     // POST /api/customers/{customerId}/accounts: the account belongs to that customer.
-    // @Valid answers 400 before the service runs if type or currency is missing
+    // @Valid answers 400 before the service runs if type or currency is missing.
+    // @JsonView on the method picks which fields of the body Jackson writes: here the full detail
     @PostMapping("/customers/{customerId}/accounts")
+    @JsonView(AccountViews.Detail.class)
     public ResponseEntity<AccountResponse> open(@PathVariable Long customerId,
                                                 @Valid @RequestBody AccountRequest request) {
         AccountResponse created = accountService.open(customerId, request);
@@ -46,14 +50,17 @@ public class AccountController {
                 .body(created);
     }
 
-    // GET /api/customers/{customerId}/accounts: 200 with the list, [] when the customer has none
+    // GET /api/customers/{customerId}/accounts: 200 with the list, [] when the customer has none.
+    // A list only needs the summary of each account
     @GetMapping("/customers/{customerId}/accounts")
+    @JsonView(AccountViews.Summary.class)
     public List<AccountResponse> listByCustomer(@PathVariable Long customerId) {
         return accountService.listByCustomer(customerId);
     }
 
     // GET /api/accounts/{iban}: 200 with the account, or 404 as ProblemDetail
     @GetMapping("/accounts/{iban}")
+    @JsonView(AccountViews.Detail.class)
     public AccountResponse getByIban(@PathVariable String iban) {
         return accountService.getByIban(iban);
     }
