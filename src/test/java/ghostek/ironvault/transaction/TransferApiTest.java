@@ -24,8 +24,13 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
@@ -299,6 +304,45 @@ class TransferApiTest {
 
         assertThat(balanceOf(from)).isEqualByComparingTo("10.00");
         assertThat(balanceOf(to)).isEqualByComparingTo("0");
+    }
+
+    // Ten transfers of 20.00 at the same moment from an account with 100.00. Each one reads the balance,
+    // checks it and writes; @Version lets only one writer per version through, the others get 409. Whatever
+    // the interleaving: the balance never goes below zero, no money appears or disappears, and no request
+    // ends in a 500
+    @Test
+    void transfer_tenAtTheSameTime_neverOverdrawsAndConservesTheMoney() throws Exception {
+        long ana = registerCustomer();
+        long bea = registerCustomer();
+        String from = openAccount(ana, "EUR");
+        String to = openAccount(bea, "EUR");
+        deposit(ana, from, "100.00");
+
+        int parallel = 10;
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Integer>> answers = new ArrayList<>();
+        try (ExecutorService pool = Executors.newFixedThreadPool(parallel)) {
+            for (int i = 0; i < parallel; i++) {
+                answers.add(pool.submit(() -> {
+                    start.await();
+                    return transfer(asCustomer(ana), UUID.randomUUID(), from, to, "20.00", null)
+                            .andReturn().getResponse().getStatus();
+                }));
+            }
+            start.countDown();
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> answer : answers) {
+                statuses.add(answer.get());
+            }
+
+            assertThat(statuses).allMatch(code -> code == 201 || code == 409 || code == 422);
+            long done = statuses.stream().filter(code -> code == 201).count();
+            assertThat(done).isBetween(1L, 5L);
+            assertThat(balanceOf(from)).isEqualByComparingTo(new BigDecimal("100.00")
+                    .subtract(new BigDecimal("20.00").multiply(BigDecimal.valueOf(done))));
+            assertThat(balanceOf(from).add(balanceOf(to))).isEqualByComparingTo("100.00");
+            assertThat(transferRepository.count()).isEqualTo(done);
+        }
     }
 
     // Both sides may read a transfer, and an admin; anyone else gets 403 even for an id that does not exist
