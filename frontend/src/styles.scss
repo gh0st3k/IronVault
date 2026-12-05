@@ -1,1 +1,199 @@
-/* You can add global styles to this file, and also import other style files */
+// The theme and the design tokens of IronVault: the plan is in frontend/README.md, under "Look".
+// Components take every color, size and font from here (the --iv-* properties below and the Material
+// --mat-sys-* system variables), never from a literal value of their own.
+@use '@angular/material' as mat;
+@use './theme-colors' as palettes;
+
+:root {
+  // The frame: top bar and navigation rail
+  --iv-color-iron: #18222d;
+  --iv-color-iron-raised: #243344;
+  --iv-color-on-iron: #e6ebf1;
+  --iv-color-on-iron-muted: #a9b4c2;
+  // Brass is the only accent. The bright tone is for marks on iron, the deep one for marks on paper
+  --iv-color-brass: #b8893a;
+  --iv-color-brass-bright: #d5a351;
+  --iv-color-brass-deep: #7e5706;
+
+  // The paper: where everything a customer reads sits
+  --iv-color-paper: #f3f5f7;
+  --iv-color-surface: #ffffff;
+  --iv-color-ink: #16202b;
+  --iv-color-slate: #55606e;
+  --iv-color-hairline: #dde2e8;
+  // Incoming money only; errors use the Material error color
+  --iv-color-credit: #1e6b47;
+
+  --iv-font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  --iv-font-size-xs: 0.75rem;
+  --iv-font-size-sm: 0.875rem;
+  --iv-font-size-md: 1rem;
+  --iv-font-size-lg: 1.25rem;
+  --iv-font-size-xl: 1.5rem;
+  --iv-font-size-xxl: 2rem;
+  --iv-font-weight-regular: 400;
+  --iv-font-weight-medium: 500;
+  --iv-font-weight-strong: 600;
+  --iv-line-height-text: 1.5;
+  --iv-line-height-heading: 1.2;
+
+  // Spacing on a 4 px grid
+  --iv-space-1: 0.25rem;
+  --iv-space-2: 0.5rem;
+  --iv-space-3: 0.75rem;
+  --iv-space-4: 1rem;
+  --iv-space-5: 1.5rem;
+  --iv-space-6: 2rem;
+  --iv-space-7: 3rem;
+
+  // Controls are a little rounded, panels a little more: a bank, not a toy
+  --iv-radius-control: 0.5rem;
+  --iv-radius-panel: 0.75rem;
+  --iv-border-width: 1px;
+  --iv-marker-width: 3px;
+  --iv-focus-width: 2px;
+  --iv-icon-size: 1.5rem;
+
+  --iv-topbar-height: 4rem;
+  --iv-rail-width: 15rem;
+  --iv-content-max-width: 72rem;
+  --iv-motion-duration: 150ms;
+}
+
+html {
+  color-scheme: light;
+  @include mat.theme(
+    (
+      color: (
+        primary: palettes.$primary-palette,
+        tertiary: palettes.$tertiary-palette,
+        theme-type: light,
+      ),
+      typography: (
+        plain-family: (
+          'IBM Plex Sans',
+          system-ui,
+          sans-serif,
+        ),
+        brand-family: (
+          'IBM Plex Sans',
+          system-ui,
+          sans-serif,
+        ),
+        bold-weight: 600,
+        medium-weight: 500,
+        regular-weight: 400,
+      ),
+      density: 0,
+    )
+  );
+
+  // White panels, menus and dialogs on the grey paper
+  @include mat.theme-overrides(
+    (
+      background: var(--iv-color-paper),
+      surface: var(--iv-color-surface),
+      on-surface: var(--iv-color-ink),
+      on-surface-variant: var(--iv-color-slate),
+      outline-variant: var(--iv-color-hairline),
+    )
+  );
+
+  // The frame is iron
+  @include mat.toolbar-overrides(
+    (
+      container-background-color: var(--iv-color-iron),
+      container-text-color: var(--iv-color-on-iron),
+      standard-height: var(--iv-topbar-height),
+      mobile-height: var(--iv-topbar-height),
+    )
+  );
+  @include mat.sidenav-overrides(
+    (
+      container-background-color: var(--iv-color-iron),
+      container-text-color: var(--iv-color-on-iron-muted),
+      container-width: var(--iv-rail-width),
+      container-shape: 0,
+      content-background-color: var(--iv-color-paper),
+      content-text-color: var(--iv-color-ink),
+    )
+  );
+
+  // Square-ish buttons read as serious; the Material default is a pill
+  @include mat.button-overrides(
+    (
+      filled-container-shape: var(--iv-radius-control),
+      outlined-container-shape: var(--iv-radius-control),
+      protected-container-shape: var(--iv-radius-control),
+      text-container-shape: var(--iv-radius-control),
+      tonal-container-shape: var(--iv-radius-control),
+    )
+  );
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--iv-color-paper);
+  color: var(--iv-color-ink);
+  font-family: var(--iv-font-family);
+  font-size: var(--iv-font-size-md);
+  line-height: var(--iv-line-height-text);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: var(--iv-font-weight-strong);
+  line-height: var(--iv-line-height-heading);
+  letter-spacing: -0.01em;
+}
+
+// Material Symbols from npm (angular.json). MatIconRegistry uses this class as the default font set
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  font-size: var(--iv-icon-size);
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}
+
+// Money: right aligned, tabular figures so the digits of a column line up
+.iv-amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--iv-font-weight-strong);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.iv-amount--credit {
+  color: var(--iv-color-credit);
+}
+
+// IBANs, card numbers and references: tabular figures, never broken inside a group
+.iv-figures {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
