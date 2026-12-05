@@ -64,7 +64,7 @@ public class TransactionController {
     @PostMapping("/accounts/{iban}/deposits")
     public ResponseEntity<TransactionResponse> deposit(
             @Parameter(description = "IBAN of the account", example = "ES9121000418450200051332") @PathVariable String iban,
-                                                       @Valid @RequestBody MovementRequest request) {
+            @Valid @RequestBody MovementRequest request) {
         return created(transactionService.deposit(iban, request));
     }
 
@@ -88,7 +88,7 @@ public class TransactionController {
     @PostMapping("/accounts/{iban}/withdrawals")
     public ResponseEntity<TransactionResponse> withdraw(
             @Parameter(description = "IBAN of the account", example = "ES9121000418450200051332") @PathVariable String iban,
-                                                        @Valid @RequestBody MovementRequest request) {
+            @Valid @RequestBody MovementRequest request) {
         return created(transactionService.withdraw(iban, request));
     }
 
