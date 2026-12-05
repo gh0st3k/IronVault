@@ -181,6 +181,36 @@ h3 {
   color: var(--iv-color-slate);
 }
 
+// A white panel on the paper: lists, forms and summaries each sit in one
+.iv-panel {
+  box-sizing: border-box;
+  padding: var(--iv-space-5);
+  border: var(--iv-border-width) solid var(--iv-color-hairline);
+  border-radius: var(--iv-radius-panel);
+  background: var(--iv-color-surface);
+}
+
+// A sentence for the user about what just happened: a quiet notice, or a problem with the API's detail
+.iv-message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--iv-space-2);
+  margin: 0 0 var(--iv-space-5);
+  padding: var(--iv-space-3) var(--iv-space-4);
+  border-radius: var(--iv-radius-control);
+  font-size: var(--iv-font-size-sm);
+}
+
+.iv-message--notice {
+  background: var(--mat-sys-surface-container);
+  color: var(--iv-color-ink);
+}
+
+.iv-message--problem {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
 // Material Symbols from npm (angular.json). MatIconRegistry uses this class as the default font set
 .material-symbols-outlined {
   font-family: 'Material Symbols Outlined';

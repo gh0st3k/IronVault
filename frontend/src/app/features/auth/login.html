@@ -10,13 +10,13 @@
       <p class="iv-lead">Use the email and password of your IronVault account.</p>
 
       @if (notice()) {
-        <p class="message message--notice" role="status">
+        <p class="iv-message iv-message--notice" role="status">
           <mat-icon aria-hidden="true">schedule</mat-icon>
           <span>{{ notice() }}</span>
         </p>
       }
       @if (problem()) {
-        <p class="message message--problem" role="alert">
+        <p class="iv-message iv-message--problem" role="alert">
           <mat-icon aria-hidden="true">error</mat-icon>
           <span>{{ problem() }}</span>
         </p>
