@@ -1,0 +1,146 @@
+<h1>New transfer</h1>
+<p class="iv-lead">Send money from one of your active accounts to another account at IronVault.</p>
+
+@if (accounts.isLoading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading your accounts" />
+}
+
+@if (accounts.error(); as error) {
+  <iv-load-error [error]="error" (retry)="accounts.reload()" />
+} @else if (accounts.hasValue()) {
+  @if (active().length === 0) {
+    <section class="iv-panel">
+      <h2>No active account to send from</h2>
+      <p class="quiet">Open an account and deposit money into it first.</p>
+      <a matButton="outlined" routerLink="/accounts">Go to your accounts</a>
+    </section>
+  } @else {
+    @if (problem()) {
+      <p class="iv-message iv-message--problem" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <span>{{ problem() }}</span>
+      </p>
+    }
+
+    @switch (step()) {
+      @case ('edit') {
+        <form class="iv-panel fields" [formRoot]="transferForm">
+          <mat-form-field appearance="outline">
+            <mat-label>From</mat-label>
+            <mat-select [formField]="transferForm.fromIban">
+              @for (account of active(); track account.iban) {
+                <mat-option [value]="account.iban">
+                  <span class="iv-figures">{{ account.iban | iban }}</span> ·
+                  {{ account.balance | currency: account.currency }}
+                </mat-option>
+              }
+            </mat-select>
+            <mat-error>{{ transferForm.fromIban().errors()[0]?.message }}</mat-error>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>To IBAN</mat-label>
+            <input
+              matInput
+              class="to-iban iv-figures"
+              autocomplete="off"
+              spellcheck="false"
+              [formField]="transferForm.toIban"
+            />
+            <mat-error>{{ transferForm.toIban().errors()[0]?.message }}</mat-error>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Amount</mat-label>
+            <input
+              matInput
+              class="amount"
+              inputmode="decimal"
+              autocomplete="off"
+              [formField]="transferForm.amount"
+            />
+            <span matTextSuffix>&nbsp;{{ fromAccount()?.currency }}</span>
+            <mat-error>{{ transferForm.amount().errors()[0]?.message }}</mat-error>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Description (optional)</mat-label>
+            <input
+              matInput
+              class="description"
+              autocomplete="off"
+              [formField]="transferForm.description"
+            />
+            <mat-error>{{ transferForm.description().errors()[0]?.message }}</mat-error>
+          </mat-form-field>
+
+          <div class="actions">
+            <button matButton="filled" type="submit">Review transfer</button>
+          </div>
+        </form>
+      }
+      @case ('review') {
+        @let transfer = request();
+        <section class="review iv-panel" aria-labelledby="review-title">
+          <h2 id="review-title">Check the transfer</h2>
+          <dl>
+            <dt>From</dt>
+            <dd class="iv-figures">{{ transfer.fromIban | iban }}</dd>
+            <dt>To</dt>
+            <dd class="iv-figures">{{ transfer.toIban | iban }}</dd>
+            <dt>Amount</dt>
+            <dd class="iv-amount">{{ transfer.amount | currency: fromAccount()?.currency }}</dd>
+            @if (transfer.description) {
+              <dt>Description</dt>
+              <dd>{{ transfer.description }}</dd>
+            }
+          </dl>
+          <div class="actions">
+            <button matButton type="button" [disabled]="sending()" (click)="changeDetails()">
+              Change details
+            </button>
+            <button matButton="filled" type="button" [disabled]="sending()" (click)="send()">
+              {{ sending() ? 'Sending' : 'Send' }}
+            </button>
+          </div>
+        </section>
+      }
+      @case ('done') {
+        @if (sent(); as transfer) {
+          <section class="done iv-panel" role="status" aria-labelledby="done-title">
+            <h2 id="done-title">
+              <mat-icon aria-hidden="true">check_circle</mat-icon>
+              Transfer sent
+            </h2>
+            <dl>
+              <dt>Reference</dt>
+              <dd class="iv-figures">{{ transfer.id }}</dd>
+              <dt>From</dt>
+              <dd class="iv-figures">{{ transfer.fromIban | iban }}</dd>
+              <dt>To</dt>
+              <dd class="iv-figures">{{ transfer.toIban | iban }}</dd>
+              <dt>Amount</dt>
+              <dd class="iv-amount">{{ transfer.amount | currency: transfer.currency }}</dd>
+              <dt>New balance</dt>
+              <dd class="iv-amount">
+                @if (balanceAfter.hasValue()) {
+                  {{ balanceAfter.value().balance | currency: balanceAfter.value().currency }}
+                } @else if (balanceAfter.error()) {
+                  <span class="quiet">See the account</span>
+                } @else {
+                  <span class="quiet">Reading</span>
+                }
+              </dd>
+            </dl>
+            <div class="actions">
+              <a matButton="outlined" [routerLink]="['/accounts', transfer.fromIban]">
+                Back to the account
+              </a>
+              <button matButton="filled" type="button" (click)="startAgain()">New transfer</button>
+            </div>
+          </section>
+        }
+      }
+    }
+  }
+}
