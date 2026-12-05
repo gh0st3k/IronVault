@@ -23,6 +23,9 @@ import java.util.function.Supplier;
 @Service
 public class NotificationService {
 
+    // A few tabs or devices per customer; more would only hold connections open
+    static final int MAX_STREAMS_PER_CUSTOMER = 5;
+
     // CopyOnWriteArrayList as in the course: sending walks the list while subscriptions come and go
     private final Map<Long, List<SseEmitter>> streams = new ConcurrentHashMap<>();
 
@@ -30,6 +33,9 @@ public class NotificationService {
         // 0: no timeout, the connection stays open until the client leaves or a send fails
         SseEmitter emitter = new SseEmitter(0L);
         List<SseEmitter> own = streams.computeIfAbsent(customerId, id -> new CopyOnWriteArrayList<>());
+        while (own.size() >= MAX_STREAMS_PER_CUSTOMER) {
+            own.removeFirst().complete();
+        }
         own.add(emitter);
 
         emitter.onCompletion(() -> remove(customerId, emitter));

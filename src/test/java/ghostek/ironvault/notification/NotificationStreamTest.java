@@ -75,6 +75,9 @@ class NotificationStreamTest {
     @Autowired
     private NotificationService notificationService;
 
+    // Put in the queue when the server ends a stream
+    private static final String CLOSED = "<closed by the server>";
+
     private final HttpClient http = HttpClient.newHttpClient();
 
     private final List<Stream<String>> openStreams = new ArrayList<>();
@@ -159,6 +162,26 @@ class NotificationStreamTest {
         assertThat(stream.poll(10, TimeUnit.SECONDS)).isEqualTo(":heartbeat");
     }
 
+    // A sixth stream of the same customer closes the oldest one; the others stay open
+    @Test
+    void subscribe_aSixthStream_closesTheOldest() throws Exception {
+        long ana = saveCustomer();
+        List<BlockingQueue<String>> streams = new ArrayList<>();
+        for (int i = 0; i < NotificationService.MAX_STREAMS_PER_CUSTOMER + 1; i++) {
+            BlockingQueue<String> stream = openStream(tokenOf(ana));
+            nextEvent(stream);
+            streams.add(stream);
+        }
+
+        String oldest = streams.getFirst().poll(10, TimeUnit.SECONDS);
+        while ("".equals(oldest)) {
+            oldest = streams.getFirst().poll(10, TimeUnit.SECONDS);
+        }
+        assertThat(oldest).isEqualTo(CLOSED);
+        notificationService.heartbeat();
+        assertThat(streams.get(1).poll(10, TimeUnit.SECONDS)).isEqualTo(":heartbeat");
+    }
+
     @Test
     void stream_withoutToken_returns401_asAdmin_returns403() throws Exception {
         assertThat(statusOf(null)).isEqualTo(401);
@@ -187,6 +210,7 @@ class NotificationStreamTest {
         Thread.ofVirtual().start(() -> {
             try {
                 response.body().forEach(lines::add);
+                lines.add(CLOSED);
             } catch (RuntimeException closed) {
                 // the test closed the stream
             }
@@ -204,7 +228,7 @@ class NotificationStreamTest {
         StringBuilder data = new StringBuilder();
         while (true) {
             String line = lines.poll(10, TimeUnit.SECONDS);
-            assertThat(line).as("an event within 10 seconds").isNotNull();
+            assertThat(line).as("an event within 10 seconds").isNotNull().isNotEqualTo(CLOSED);
             if (line.isEmpty()) {
                 if (name != null || !data.isEmpty()) {
                     return new Event(name, data.toString());
