@@ -33,7 +33,8 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
         error instanceof HttpErrorResponse && error.status === HttpStatusCode.Unauthorized;
       if (rejected && session.token() === token) {
         session.expire();
-        void router.navigateByUrl('/login');
+        // The login page brings the user back here once they log in again
+        void router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
       }
       return throwError(() => error);
     }),

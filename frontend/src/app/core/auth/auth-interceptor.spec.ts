@@ -66,8 +66,8 @@ describe('authInterceptor', () => {
     },
   );
 
-  it('ends the session and goes to the login page when the API rejects the token', async () => {
-    const harness = await RouterTestingHarness.create();
+  it('ends the session and goes to the login page, ready to come back, when the API rejects the token', async () => {
+    const harness = await RouterTestingHarness.create('/cards?status=ACTIVE');
     await logIn();
     let failure: unknown;
 
@@ -80,7 +80,10 @@ describe('authInterceptor', () => {
     const session = TestBed.inject(Session);
     expect(session.loggedIn()).toBe(false);
     expect(session.notice()).toBe('Your session has ended. Log in again.');
-    expect(TestBed.inject(Router).url).toBe('/login');
+    const router = TestBed.inject(Router);
+    const landing = router.parseUrl(router.url);
+    expect(landing.root.children['primary'].toString()).toBe('login');
+    expect(landing.queryParams).toEqual({ returnUrl: '/cards?status=ACTIVE' });
     expect(failure).toBeInstanceOf(HttpErrorResponse);
   });
 
