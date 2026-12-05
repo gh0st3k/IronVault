@@ -1,0 +1,43 @@
+<h2 mat-dialog-title>{{ deposit ? 'Deposit money' : 'Withdraw money' }}</h2>
+<form [formRoot]="movementForm">
+  <mat-dialog-content>
+    <p class="iv-lead">
+      {{ deposit ? 'Into' : 'From' }} <span class="iv-figures">{{ iban }}</span>, in
+      {{ data.currency }}.
+    </p>
+
+    @if (problem()) {
+      <p class="iv-message iv-message--problem" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <span>{{ problem() }}</span>
+      </p>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Amount</mat-label>
+      <input
+        matInput
+        class="amount"
+        inputmode="decimal"
+        autocomplete="off"
+        [formField]="movementForm.amount"
+      />
+      <span matTextSuffix>&nbsp;{{ data.currency }}</span>
+      <mat-hint>More than zero, with at most 2 decimals</mat-hint>
+      <mat-error>{{ movementForm.amount().errors()[0]?.message }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Description (optional)</mat-label>
+      <input matInput class="description" autocomplete="off" [formField]="movementForm.description" />
+      <mat-error>{{ movementForm.description().errors()[0]?.message }}</mat-error>
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button matButton type="button" mat-dialog-close>Cancel</button>
+    <button matButton="filled" type="submit" [disabled]="movementForm().submitting()">
+      {{ deposit ? 'Deposit' : 'Withdraw' }}
+    </button>
+  </mat-dialog-actions>
+</form>

@@ -1,0 +1,14 @@
+import { problemMessage, problemOf } from '../../core/problem-detail';
+import { formatMoney } from '../../shared/money';
+
+// The sentence a money form shows when the API refuses a movement. "Insufficient funds" (422) carries
+// the balance of the account as an extra member of the problem, so the user sees how much there is
+// without another request
+export function moneyProblem(error: unknown, currency: string, locale: string): string {
+  const message = problemMessage(error);
+  const balance = (problemOf(error) as { balance?: unknown } | undefined)?.balance;
+  if (typeof balance !== 'number') {
+    return message;
+  }
+  return `${message.replace(/\.$/, '')}. Balance: ${formatMoney(balance, currency, locale)}.`;
+}
