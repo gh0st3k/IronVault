@@ -1,0 +1,78 @@
+<h1>Profile</h1>
+<p class="iv-lead">Your personal data and how the bank reaches you.</p>
+
+@if (customer.isLoading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading your profile" />
+}
+
+@if (customer.error(); as error) {
+  <iv-load-error [error]="error" (retry)="customer.reload()" />
+} @else if (detail(); as current) {
+  <section class="personal iv-panel" aria-labelledby="personal-heading">
+    <h2 id="personal-heading">Personal data</h2>
+    <dl>
+      <div>
+        <dt>Name</dt>
+        <dd>{{ fullName() }}</dd>
+      </div>
+      <div>
+        <dt>Document</dt>
+        <dd>
+          <span class="iv-figures">{{ current.documentType }} {{ current.documentNumber }}</span>
+          <span class="quiet"> · {{ current.documentCountry }}</span>
+        </dd>
+      </div>
+      <div>
+        <dt>Date of birth</dt>
+        <dd>{{ current.birthDate | date: 'longDate' }}</dd>
+      </div>
+    </dl>
+    <p class="quiet">To correct these, ask the bank: they cannot be changed here.</p>
+  </section>
+
+  <form class="contact iv-panel" [formRoot]="contactForm" aria-labelledby="contact-heading">
+    <h2 id="contact-heading">Contact details</h2>
+
+    @if (problem()) {
+      <p class="iv-message iv-message--problem" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <span>{{ problem() }}</span>
+      </p>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Email</mat-label>
+      <input
+        matInput
+        class="email"
+        type="email"
+        autocomplete="email"
+        [formField]="contactForm.email"
+      />
+      <mat-error>{{ contactForm.email().errors()[0]?.message }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Phone</mat-label>
+      <input matInput class="phone" type="tel" autocomplete="tel" [formField]="contactForm.phone" />
+      <mat-error>{{ contactForm.phone().errors()[0]?.message }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Address</mat-label>
+      <input
+        matInput
+        class="address"
+        autocomplete="street-address"
+        [formField]="contactForm.address"
+      />
+      <mat-error>{{ contactForm.address().errors()[0]?.message }}</mat-error>
+    </mat-form-field>
+
+    <div class="actions">
+      <button matButton="filled" type="submit" [disabled]="!changed() || saving()">
+        Save changes
+      </button>
+    </div>
+  </form>
+}
