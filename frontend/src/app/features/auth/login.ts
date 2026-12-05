@@ -6,11 +6,21 @@ import { MatError, MatFormField, MatInput, MatLabel } from '@angular/material/in
 import { ActivatedRoute, Router } from '@angular/router';
 import { Session } from '../../core/auth/session';
 import { problemMessage } from '../../core/problem-detail';
-import { Brand } from '../../shared/brand';
+import { GuestFrame } from '../../shared/guest-frame';
 
 @Component({
   selector: 'iv-login',
-  imports: [Brand, FormField, FormRoot, MatButton, MatError, MatFormField, MatIcon, MatInput, MatLabel],
+  imports: [
+    FormField,
+    FormRoot,
+    GuestFrame,
+    MatButton,
+    MatError,
+    MatFormField,
+    MatIcon,
+    MatInput,
+    MatLabel,
+  ],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })
