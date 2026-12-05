@@ -5,6 +5,7 @@ import ghostek.ironvault.account.dto.AccountResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -55,5 +56,13 @@ public class AccountController {
     @GetMapping("/accounts/{iban}")
     public AccountResponse getByIban(@PathVariable String iban) {
         return accountService.getByIban(iban);
+    }
+
+    // DELETE /api/accounts/{iban}: closes the account and keeps the record. 204 also when it was already
+    // closed (DELETE is idempotent); 409 if it still has money; 404 for an unknown IBAN
+    @DeleteMapping("/accounts/{iban}")
+    public ResponseEntity<Void> close(@PathVariable String iban) {
+        accountService.close(iban);
+        return ResponseEntity.noContent().build();
     }
 }

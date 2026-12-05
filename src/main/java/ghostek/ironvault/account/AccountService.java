@@ -7,11 +7,13 @@ import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.customer.Customer;
 import ghostek.ironvault.customer.CustomerService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 @Service
@@ -21,6 +23,9 @@ public class AccountService {
     private final AccountRepository accountRepository;
     // Customers belong to another module: we ask its service, never its repository
     private final CustomerService customerService;
+    // Closing an account is announced as an event: the cards module cancels its cards without this service
+    // depending on it (the cards service already depends on this one)
+    private final ApplicationEventPublisher eventPublisher;
 
     // The customer lookup and the insert run in one transaction. The sequence is the exception: PostgreSQL
     // never gives a number back, so a failed insert only leaves a gap in the account numbers.
@@ -63,6 +68,27 @@ public class AccountService {
         return accountRepository.findByCustomerIdOrderByIdAsc(customerId).stream()
                 .map(AccountResponse::from)
                 .toList();
+    }
+
+    // The account stays for its history, with status CLOSED. Only an empty account can close: the money must
+    // be moved out first. Closing twice changes nothing (DELETE is idempotent), not even closedAt.
+    // @EventListener methods run synchronously, inside this transaction: if cancelling a card fails, the
+    // account is not closed either
+    @Transactional
+    public void close(String iban) {
+        Account account = getEntityByIban(iban);
+        if (account.getStatus() == AccountStatus.CLOSED) {
+            return;
+        }
+        // compareTo, not equals: BigDecimal equals also compares the scale, and 0.00 is not equal to 0
+        if (account.getBalance().compareTo(BigDecimal.ZERO) != 0) {
+            throw new BusinessRuleException("Account " + account.getIban() + " has a balance and cannot be closed");
+        }
+
+        // No save(): the account is managed, so Hibernate writes the change when the transaction commits
+        account.setStatus(AccountStatus.CLOSED);
+        account.setClosedAt(OffsetDateTime.now());
+        eventPublisher.publishEvent(new AccountClosed(account.getId()));
     }
 
     // Returns the entity for the other services of our modules (cards, transactions), which change it inside
