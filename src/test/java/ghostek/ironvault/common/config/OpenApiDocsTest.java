@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -23,6 +24,17 @@ class OpenApiDocsTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Test
+    void customers_haveATagAndDocumentThePatchErrors() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tags[*].name").value(hasItem("Customers")))
+                .andExpect(jsonPath("$.paths['/api/customers/{id}'].patch.responses['415']").exists())
+                .andExpect(jsonPath("$.paths['/api/customers/{id}'].patch.responses['422']"
+                        + ".content['application/problem+json']").exists())
+                .andExpect(jsonPath("$.paths['/api/customers'].post.responses['409']").exists());
+    }
 
     @Test
     void transfer_documentsTheIdempotencyKeyHeader() throws Exception {
