@@ -1,0 +1,51 @@
+<a class="back" routerLink="/accounts">
+  <mat-icon aria-hidden="true">arrow_back</mat-icon>
+  Accounts
+</a>
+
+@if (account.isLoading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading the account" />
+}
+
+@if (account.error(); as error) {
+  <iv-load-error [error]="error" (retry)="account.reload()" />
+} @else if (account.hasValue()) {
+  @let current = account.value();
+  <header class="summary iv-panel">
+    <div class="what">
+      <span class="type">{{ typeLabels[current.type] }} account · {{ current.currency }}</span>
+      <h1 class="iv-figures">{{ current.iban | iban }}</h1>
+      <span class="opened">
+        <span class="iv-status" [attr.data-status]="current.status">{{
+          statusLabels[current.status]
+        }}</span>
+        Opened {{ current.createdAt | date: 'mediumDate' }}
+      </span>
+    </div>
+    <div class="balance">
+      <span class="label">Balance</span>
+      <span class="iv-amount">{{ current.balance | currency: current.currency }}</span>
+    </div>
+  </header>
+
+  @if (problem()) {
+    <p class="iv-message iv-message--problem" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      <span>{{ problem() }}</span>
+    </p>
+  }
+
+  <div class="actions">
+    <button
+      matButton="outlined"
+      type="button"
+      class="close"
+      [disabled]="current.status === 'CLOSED' || closing()"
+      (click)="askToClose(current)"
+    >
+      Close account
+    </button>
+  </div>
+
+  <!-- The recent activity of the account (#75) goes under the actions -->
+}

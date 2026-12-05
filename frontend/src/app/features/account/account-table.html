@@ -1,0 +1,20 @@
+<ul class="accounts iv-panel">
+  @for (account of ordered(); track account.iban) {
+    <li class="account" [class.account--closed]="account.status === 'CLOSED'">
+      <div class="what">
+        <span class="type">{{ typeLabels[account.type] }} account · {{ account.currency }}</span>
+        @if (linked()) {
+          <a class="iban iv-figures" [routerLink]="['/accounts', account.iban]">{{
+            account.iban | iban
+          }}</a>
+        } @else {
+          <span class="iban iv-figures">{{ account.iban | iban }}</span>
+        }
+      </div>
+      <span class="status iv-status" [attr.data-status]="account.status">
+        {{ statusLabels[account.status] }}
+      </span>
+      <span class="iv-amount">{{ account.balance | currency: account.currency }}</span>
+    </li>
+  }
+</ul>

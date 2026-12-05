@@ -48,26 +48,6 @@
   }
 }
 
-.message {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--iv-space-2);
-  margin: 0 0 var(--iv-space-5);
-  padding: var(--iv-space-3) var(--iv-space-4);
-  border-radius: var(--iv-radius-control);
-  font-size: var(--iv-font-size-sm);
-}
-
-.message--notice {
-  background: var(--mat-sys-surface-container);
-  color: var(--iv-color-ink);
-}
-
-.message--problem {
-  background: var(--mat-sys-error-container);
-  color: var(--mat-sys-on-error-container);
-}
-
 .submit {
   margin-top: var(--iv-space-2);
 }

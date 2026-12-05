@@ -1,0 +1,38 @@
+<h2 mat-dialog-title>Open an account</h2>
+<form [formRoot]="openForm">
+  <mat-dialog-content>
+    <p class="iv-lead">The account starts empty and active, with its own IBAN.</p>
+
+    @if (problem()) {
+      <p class="iv-message iv-message--problem" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <span>{{ problem() }}</span>
+      </p>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Type</mat-label>
+      <mat-select aria-label="Type" [formField]="openForm.type">
+        @for (type of types; track type) {
+          <mat-option [value]="type">{{ typeLabels[type] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Currency</mat-label>
+      <mat-select aria-label="Currency" [formField]="openForm.currency">
+        @for (currency of currencies; track currency) {
+          <mat-option [value]="currency">{{ currencyLabels[currency] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button matButton type="button" mat-dialog-close>Cancel</button>
+    <button matButton="filled" type="submit" [disabled]="openForm().submitting()">
+      Open account
+    </button>
+  </mat-dialog-actions>
+</form>

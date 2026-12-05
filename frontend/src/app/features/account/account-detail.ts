@@ -1,0 +1,84 @@
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { Component, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButton } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIcon } from '@angular/material/icon';
+import { MatProgressBar } from '@angular/material/progress-bar';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
+import { problemMessage } from '../../core/problem-detail';
+import { ConfirmData, ConfirmDialog } from '../../shared/confirm-dialog';
+import { formatIban, IbanPipe } from '../../shared/iban-pipe';
+import { LoadError } from '../../shared/load-error';
+import { AccountApi } from './account-api';
+import { ACCOUNT_STATUS_LABELS, ACCOUNT_TYPE_LABELS, AccountResponse } from './models';
+
+// /accounts/:iban: one account, with what it holds and what can be done with it
+@Component({
+  selector: 'iv-account-detail',
+  imports: [
+    CurrencyPipe,
+    DatePipe,
+    IbanPipe,
+    LoadError,
+    MatButton,
+    MatIcon,
+    MatProgressBar,
+    RouterLink,
+  ],
+  templateUrl: './account-detail.html',
+  styleUrl: './account-detail.scss',
+})
+export class AccountDetail {
+  private readonly api = inject(AccountApi);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly router = inject(Router);
+
+  protected readonly iban = toSignal(
+    inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('iban') ?? undefined)),
+  );
+  protected readonly account = this.api.account(this.iban);
+
+  protected readonly typeLabels = ACCOUNT_TYPE_LABELS;
+  protected readonly statusLabels = ACCOUNT_STATUS_LABELS;
+  // The detail of the API when an action on the account fails; empty when there is nothing to say
+  protected readonly problem = signal('');
+  protected readonly closing = signal(false);
+
+  protected askToClose(account: AccountResponse): void {
+    this.dialog
+      .open<ConfirmDialog, ConfirmData, boolean>(ConfirmDialog, {
+        data: {
+          title: 'Close this account?',
+          message: `${formatIban(account.iban)} will be closed for good and its cards cancelled. Only an account with a zero balance can be closed.`,
+          confirm: 'Close account',
+        },
+        width: '28rem',
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (confirmed) {
+          void this.close(account);
+        }
+      });
+  }
+
+  private async close(account: AccountResponse): Promise<void> {
+    this.problem.set('');
+    this.closing.set(true);
+    try {
+      await this.api.close(account.iban);
+      this.snackBar.open(`Account ${formatIban(account.iban)} is closed.`, 'Dismiss', {
+        duration: 8000,
+      });
+      await this.router.navigateByUrl('/accounts');
+    } catch (error) {
+      this.problem.set(problemMessage(error));
+    } finally {
+      this.closing.set(false);
+    }
+  }
+}
