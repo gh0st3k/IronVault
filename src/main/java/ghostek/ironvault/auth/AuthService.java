@@ -2,6 +2,10 @@ package ghostek.ironvault.auth;
 
 import ghostek.ironvault.auth.dto.LoginRequest;
 import ghostek.ironvault.auth.dto.TokenResponse;
+import ghostek.ironvault.common.exception.ResourceNotFoundException;
+import ghostek.ironvault.common.security.AdminAccount;
+import ghostek.ironvault.customer.Customer;
+import ghostek.ironvault.customer.CustomerService;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -16,15 +20,20 @@ public class AuthService {
 
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
+    private final CustomerService customerService;
 
-    public AuthService(AuthenticationManager authenticationManager, JwtService jwtService) {
+    public AuthService(AuthenticationManager authenticationManager, JwtService jwtService,
+                       RefreshTokenService refreshTokenService, CustomerService customerService) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
+        this.customerService = customerService;
     }
 
     // As in course page 26: the AuthenticationManager calls LoginUserDetailsService, checks the Argon2id
     // hash and refuses a disabled (closed) customer. Any failure is an AuthenticationException, answered 401
-    public TokenResponse login(LoginRequest request) {
+    public LoginResult login(LoginRequest request) {
         Authentication auth = authenticate(request);
 
         // ROLE_CUSTOMER -> CUSTOMER: the token carries the plain role names. Only the ROLE_ authorities are
@@ -37,8 +46,57 @@ public class AuthService {
                 .toList();
 
         // auth.getName() is the customer id, or "admin" for the admin (see LoginUserDetailsService)
-        String token = jwtService.generateToken(auth.getName(), roles);
-        return new TokenResponse(token, "Bearer", JwtService.ACCESS_TOKEN_TTL.toSeconds());
+        return session(auth.getName(), roles, refreshTokenService.issue(auth.getName()));
+    }
+
+    // A new access token for the refresh token's subject, and the next refresh token. The roles are worked
+    // out again rather than stored, so a customer closed since the login cannot come back.
+    // Deliberately not one transaction: the rotation commits on its own, and a refusal then ends the session in
+    // another one. Inside a single transaction, getById failing would mark it rollback-only and turn the 401
+    // into a 500
+    public LoginResult refresh(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new InvalidRefreshTokenException("No refresh token");
+        }
+        RefreshTokenService.Rotation rotation = refreshTokenService.rotate(refreshToken);
+        List<String> roles;
+        try {
+            roles = rolesOf(rotation.subject());
+        } catch (InvalidRefreshTokenException e) {
+            // Closed or unknown customer: end the session rather than leave the new token alive
+            refreshTokenService.revoke(rotation.refreshToken());
+            throw e;
+        }
+        return session(rotation.subject(), roles, rotation.refreshToken());
+    }
+
+    // Without a cookie there is no session on the server to end
+    public void logout(String refreshToken) {
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            refreshTokenService.revoke(refreshToken);
+        }
+    }
+
+    private List<String> rolesOf(String subject) {
+        if (AdminAccount.USERNAME.equals(subject)) {
+            return List.of("ADMIN");
+        }
+        Customer customer;
+        try {
+            customer = customerService.getById(Long.valueOf(subject));
+        } catch (NumberFormatException | ResourceNotFoundException e) {
+            throw new InvalidRefreshTokenException("Refresh token for an unknown subject");
+        }
+        if (customer.isClosed()) {
+            throw new InvalidRefreshTokenException("Customer " + subject + " is closed");
+        }
+        return List.of("CUSTOMER");
+    }
+
+    private LoginResult session(String subject, List<String> roles, String refreshToken) {
+        String accessToken = jwtService.generateToken(subject, roles);
+        return new LoginResult(new TokenResponse(accessToken, "Bearer", JwtService.ACCESS_TOKEN_TTL.toSeconds()),
+                refreshToken);
     }
 
     // A failure while looking the customer up (the database is down, say) reaches us as an
