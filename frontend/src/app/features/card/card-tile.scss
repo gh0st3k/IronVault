@@ -1,0 +1,83 @@
+:host {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 22rem;
+}
+
+// The proportions of a bank card, so the tile reads as one at any width
+.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--iv-space-3);
+  box-sizing: border-box;
+  aspect-ratio: 1.586;
+  padding: var(--iv-space-5);
+  border-radius: var(--iv-radius-panel);
+  background: linear-gradient(145deg, var(--iv-color-iron-raised), var(--iv-color-iron));
+  color: var(--iv-color-on-iron);
+}
+
+// A blocked card is still there but not usable; a cancelled one is gone for good
+.card[data-status='BLOCKED'] {
+  opacity: 0.8;
+}
+
+.card[data-status='CANCELLED'] {
+  opacity: 0.55;
+
+  .number {
+    text-decoration: line-through;
+  }
+}
+
+.top,
+.bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--iv-space-3);
+}
+
+.type {
+  color: var(--iv-color-on-iron-muted);
+  font-size: var(--iv-font-size-sm);
+  font-weight: var(--iv-font-weight-medium);
+}
+
+// On the iron: the status chip of the app is made for paper, so it gets a paper ground here
+.iv-status[data-status='ACTIVE'] {
+  background: var(--iv-color-surface);
+}
+
+.chip {
+  inline-size: 2.5rem;
+  block-size: 1.75rem;
+  border-radius: var(--iv-space-1);
+  background: linear-gradient(135deg, var(--iv-color-brass-bright), var(--iv-color-brass));
+}
+
+.number {
+  font-size: var(--iv-font-size-lg);
+  font-weight: var(--iv-font-weight-medium);
+  letter-spacing: 0.08em;
+}
+
+.bottom {
+  align-items: flex-end;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-1);
+}
+
+.field--end {
+  align-items: flex-end;
+}
+
+.field__label {
+  color: var(--iv-color-on-iron-muted);
+  font-size: var(--iv-font-size-xs);
+}
