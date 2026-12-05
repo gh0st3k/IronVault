@@ -3,7 +3,7 @@ import { form, FormField, FormRoot, required } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatError, MatFormField, MatInput, MatLabel } from '@angular/material/input';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Session } from '../../core/auth/session';
 import { problemMessage } from '../../core/problem-detail';
 import { Brand } from '../../shared/brand';
@@ -17,6 +17,7 @@ import { Brand } from '../../shared/brand';
 export class Login {
   private readonly session = inject(Session);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   // Why the user is here again, when the API ended the session
   protected readonly notice = this.session.notice;
@@ -44,7 +45,19 @@ export class Login {
       this.problem.set(problemMessage(error));
       return undefined;
     }
-    await this.router.navigateByUrl('/');
+    await this.router.navigateByUrl(
+      returnUrlOf(this.route.snapshot.queryParamMap.get('returnUrl')),
+    );
     return undefined;
   }
+}
+
+// Where to go after logging in: back to the page where the session ended, when the app sent the user
+// here with returnUrl. Anyone can craft a link with that parameter, so only a path inside this app is
+// accepted; anything that could name another site (a scheme, //host or /\host) means the home page
+function returnUrlOf(value: string | null): string {
+  if (value?.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\')) {
+    return value;
+  }
+  return '/';
 }

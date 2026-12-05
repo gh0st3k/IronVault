@@ -27,6 +27,7 @@ describe('Login', () => {
         provideRouter([
           { path: 'login', component: Login },
           { path: '', component: Home },
+          { path: '**', component: Home },
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -37,8 +38,8 @@ describe('Login', () => {
 
   afterEach(() => backend.verify());
 
-  async function openLoginPage(): Promise<void> {
-    harness = await RouterTestingHarness.create('/login');
+  async function openLoginPage(url = '/login'): Promise<void> {
+    harness = await RouterTestingHarness.create(url);
     loader = TestbedHarnessEnvironment.loader(harness.fixture);
   }
 
@@ -82,6 +83,36 @@ describe('Login', () => {
     expect(TestBed.inject(Session).loggedIn()).toBe(true);
     expect(TestBed.inject(Router).url).toBe('/');
   });
+
+  async function logInAsAna(): Promise<void> {
+    await fillIn('ana@example.com', 'a-long-password');
+    await pressLogIn();
+    backend.expectOne('/api/auth/login').flush({
+      accessToken: fakeJwt({ sub: '42', roles: ['CUSTOMER'], exp: 1_900_000_000 }),
+      tokenType: 'Bearer',
+      expiresIn: 900,
+    });
+    await settle();
+  }
+
+  it('goes back to the page where the session ended', async () => {
+    await openLoginPage(`/login?returnUrl=${encodeURIComponent('/cards?status=ACTIVE')}`);
+
+    await logInAsAna();
+
+    expect(TestBed.inject(Router).url).toBe('/cards?status=ACTIVE');
+  });
+
+  it.each(['https://evil.example/login', '//evil.example', '/\\evil.example', 'javascript:alert(1)'])(
+    'ignores a return address that could leave the app (%s)',
+    async (returnUrl) => {
+      await openLoginPage(`/login?returnUrl=${encodeURIComponent(returnUrl)}`);
+
+      await logInAsAna();
+
+      expect(TestBed.inject(Router).url).toBe('/');
+    },
+  );
 
   it('shows the detail of the problem the API answers when the login fails', async () => {
     await openLoginPage();
