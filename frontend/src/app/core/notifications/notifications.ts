@@ -1,0 +1,182 @@
+import {
+  computed,
+  effect,
+  inject,
+  InjectionToken,
+  LOCALE_ID,
+  Service,
+  signal,
+  untracked,
+} from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { formatIban } from '../../shared/iban-pipe';
+import { formatMoney } from '../../shared/money';
+import { Session } from '../auth/session';
+import { parseSse, SSE_START, SseEvent } from './sse-parser';
+
+const STREAM_URL = '/api/notifications/stream';
+const KEPT = 20;
+
+// fetch and the wait between two attempts are injected so that the tests can drive the stream: they
+// are the two things a test cannot get from the real browser without real time and a real server
+export const NOTIFICATION_FETCH = new InjectionToken<typeof fetch>('NOTIFICATION_FETCH', {
+  providedIn: 'root',
+  factory: () => globalThis.fetch.bind(globalThis),
+});
+
+export const NOTIFICATION_WAIT = new InjectionToken<(ms: number, signal: AbortSignal) => Promise<void>>(
+  'NOTIFICATION_WAIT',
+  {
+    providedIn: 'root',
+    factory: () => (ms, signal) =>
+      new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          signal.removeEventListener('abort', done);
+          resolve();
+        };
+        const timer = setTimeout(done, ms);
+        signal.addEventListener('abort', done);
+      }),
+  },
+);
+
+// A transfer that touched one of the customer's accounts, as the stream announces it. ownIban is the
+// customer's account and otherIban the one on the other side
+export interface TransferNotice {
+  readonly id: number;
+  readonly direction: 'received' | 'sent';
+  readonly transferId: number;
+  readonly ownIban: string;
+  readonly otherIban: string;
+  readonly amount: number;
+  readonly currency: string;
+  readonly completedAt: string;
+}
+
+// The data of transfer-received and transfer-sent (the TransferCompleted event of the backend)
+interface TransferData {
+  readonly transferId: number;
+  readonly fromIban: string;
+  readonly toIban: string;
+  readonly amount: number;
+  readonly currency: string;
+  readonly completedAt: string;
+}
+
+// The live notifications of the logged-in customer: one Server-Sent Events stream from
+// /api/notifications/stream, open while a CUSTOMER session exists. The list lives in memory only, and
+// only for this browser session: logging out or switching user empties it
+@Service()
+export class Notifications {
+  private readonly session = inject(Session);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly locale = inject(LOCALE_ID);
+  private readonly connect = inject(NOTIFICATION_FETCH);
+
+  private readonly list = signal<readonly TransferNotice[]>([]);
+  private readonly unreadCount = signal(0);
+  private sequence = 0;
+
+  // The newest first, at most the last 20
+  readonly items = this.list.asReadonly();
+  // How many received transfers the customer has not seen yet; sent ones are their own doing
+  readonly unread = this.unreadCount.asReadonly();
+  // The newest notification: pages that show an IBAN watch it to read their data again
+  readonly last = computed(() => this.list()[0]);
+
+  // Who the stream runs for. The access token changes every few minutes; the stream must not restart
+  // for that, only when the user is another one or nobody
+  private readonly customerId = computed(() => {
+    const claims = this.session.claims();
+    return claims?.roles.includes('CUSTOMER') ? claims.sub : null;
+  });
+
+  constructor() {
+    effect((onCleanup) => {
+      if (this.customerId() === null) {
+        return;
+      }
+      const controller = new AbortController();
+      onCleanup(() => {
+        controller.abort();
+        this.list.set([]);
+        this.unreadCount.set(0);
+      });
+      void untracked(() => this.run(controller.signal));
+    });
+  }
+
+  markAllRead(): void {
+    this.unreadCount.set(0);
+  }
+
+  private async run(signal: AbortSignal): Promise<void> {
+    try {
+      const response = await this.connect(STREAM_URL, {
+        headers: { Authorization: `Bearer ${this.session.token()}`, Accept: 'text/event-stream' },
+        signal,
+      });
+      await this.read(response, signal);
+    } catch {
+      // Ended or broken: nothing more to do until the stream is opened again
+    }
+  }
+
+  private async read(response: Response, signal: AbortSignal): Promise<void> {
+    const reader = response.body?.getReader();
+    if (!reader) {
+      return;
+    }
+    const decoder = new TextDecoder();
+    let state = SSE_START;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) {
+          return;
+        }
+        const parsed = parseSse(state, decoder.decode(value, { stream: true }));
+        state = parsed.state;
+        for (const event of parsed.events) {
+          if (!signal.aborted) {
+            this.handle(event);
+          }
+        }
+      }
+    } finally {
+      void reader.cancel().catch(() => undefined);
+    }
+  }
+
+  private handle(event: SseEvent): void {
+    if (event.event !== 'transfer-received' && event.event !== 'transfer-sent') {
+      return;
+    }
+    let data: TransferData;
+    try {
+      data = JSON.parse(event.data) as TransferData;
+    } catch {
+      return;
+    }
+    const received = event.event === 'transfer-received';
+    const notice: TransferNotice = {
+      id: ++this.sequence,
+      direction: received ? 'received' : 'sent',
+      transferId: data.transferId,
+      ownIban: received ? data.toIban : data.fromIban,
+      otherIban: received ? data.fromIban : data.toIban,
+      amount: Number(data.amount),
+      currency: data.currency,
+      completedAt: data.completedAt,
+    };
+    this.list.update((list) => [notice, ...list].slice(0, KEPT));
+    if (received) {
+      this.unreadCount.update((count) => count + 1);
+      const money = formatMoney(notice.amount, notice.currency, this.locale);
+      this.snackBar.open(`${money} received from ${formatIban(notice.otherIban)}`, 'Dismiss', {
+        duration: 8000,
+      });
+    }
+  }
+}
