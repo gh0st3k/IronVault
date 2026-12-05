@@ -26,6 +26,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -119,7 +120,8 @@ class NotificationStreamTest {
         assertThat(((Number) JsonPath.read(received.data(), "$.transferId")).longValue()).isEqualTo(transferId);
         assertThat((String) JsonPath.read(received.data(), "$.fromIban")).isEqualTo(from);
         assertThat((String) JsonPath.read(received.data(), "$.toIban")).isEqualTo(to);
-        assertThat(JsonPath.read(received.data(), "$.amount").toString()).isEqualTo("25.0");
+        assertThat(new BigDecimal(JsonPath.read(received.data(), "$.amount").toString()))
+                .isEqualByComparingTo("25.00");
         assertThat((String) JsonPath.read(received.data(), "$.currency")).isEqualTo("EUR");
 
         Event sent = nextEvent(anaStream);
