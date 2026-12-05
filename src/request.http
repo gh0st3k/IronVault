@@ -81,7 +81,25 @@ Content-Type: application/json
   "password": "CorrectHorse42!"
 }
 
-> {% client.global.set("token", response.body.accessToken); %}
+> {%
+    client.global.set("token", response.body.accessToken);
+    // The refresh token comes only in the Set-Cookie header (HttpOnly): keep its value for the requests below
+    client.global.set("refresh", response.headers.valueOf("Set-Cookie").split(";")[0].split("=")[1]);
+%}
+
+### New access token from the refresh cookie: 200 and a new cookie. Sending the same cookie again: 401 and the
+### whole login is ended (rotation)
+POST http://localhost:8080/api/auth/refresh
+Cookie: refresh_token={{refresh}}
+
+> {%
+    client.global.set("token", response.body.accessToken);
+    client.global.set("refresh", response.headers.valueOf("Set-Cookie").split(";")[0].split("=")[1]);
+%}
+
+### Log out on the server: 204 and the cookie is cleared; refreshing with it afterwards is 401
+POST http://localhost:8080/api/auth/logout
+Cookie: refresh_token={{refresh}}
 
 ### Without a token: 401 as ProblemDetail, with a WWW-Authenticate: Bearer header
 GET http://localhost:8080/api/customers/1
