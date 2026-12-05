@@ -12,6 +12,20 @@ export type TransactionType =
   | 'CARD_PAYMENT'
   | 'AUTOMATED_PAYMENT';
 
+export const TRANSACTION_TYPE_LABELS: Readonly<Record<TransactionType, string>> = {
+  DEPOSIT: 'Deposit',
+  WITHDRAWAL: 'Withdrawal',
+  TRANSFER_IN: 'Transfer in',
+  TRANSFER_OUT: 'Transfer out',
+  CARD_PAYMENT: 'Card payment',
+  AUTOMATED_PAYMENT: 'Automated payment',
+};
+
+// Money that came into the account; every other type took money out of it
+export function isIncoming(type: TransactionType): boolean {
+  return type === 'DEPOSIT' || type === 'TRANSFER_IN';
+}
+
 export interface TransactionResponse {
   readonly id: number;
   readonly type: TransactionType;
