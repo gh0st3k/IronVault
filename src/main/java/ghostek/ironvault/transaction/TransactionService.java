@@ -11,6 +11,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
 
 // Every movement of money changes a balance and writes its ledger row in the same transaction (course page
 // 23): both happen or neither does. Two movements on one account at the same time are caught by @Version on
@@ -31,7 +34,7 @@ public class TransactionService {
         requireActive(account);
 
         // No save(): the account is managed, so Hibernate writes the new balance when the transaction commits
-        account.setBalance(account.getBalance().add(request.amount()));
+        account.setBalance(account.getBalance().add(amountOf(request)));
         return TransactionResponse.from(record(account, TransactionType.DEPOSIT, request));
     }
 
@@ -43,11 +46,11 @@ public class TransactionService {
         Account account = accountService.getEntityByIban(iban);
         requireActive(account);
         // compareTo, not equals: BigDecimal equals also compares the scale
-        if (account.getBalance().compareTo(request.amount()) < 0) {
+        if (account.getBalance().compareTo(amountOf(request)) < 0) {
             throw new InsufficientFundsException(account.getIban(), account.getBalance());
         }
 
-        account.setBalance(account.getBalance().subtract(request.amount()));
+        account.setBalance(account.getBalance().subtract(amountOf(request)));
         return TransactionResponse.from(record(account, TransactionType.WITHDRAWAL, request));
     }
 
@@ -69,15 +72,22 @@ public class TransactionService {
         }
     }
 
+    // Always two decimals, like NUMERIC(19,2): the answer to the POST reads the same as a later GET. setScale
+    // without rounding is safe because @Digits already refused a third decimal
+    private static BigDecimal amountOf(MovementRequest request) {
+        return request.amount().setScale(2);
+    }
+
     // The ledger row keeps the balance right after the movement and the account's currency at that moment
     private Transaction record(Account account, TransactionType type, MovementRequest request) {
         Transaction transaction = new Transaction();
         transaction.setAccount(account);
         transaction.setType(type);
-        transaction.setAmount(request.amount());
+        transaction.setAmount(amountOf(request));
         transaction.setBalanceAfter(account.getBalance());
         transaction.setCurrency(account.getCurrency());
-        transaction.setDescription(request.description());
+        // Blank is no description: a row of spaces would look like data
+        transaction.setDescription(StringUtils.hasText(request.description()) ? request.description().strip() : null);
         return transactionRepository.save(transaction);
     }
 }

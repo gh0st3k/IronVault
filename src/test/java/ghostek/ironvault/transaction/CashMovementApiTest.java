@@ -82,6 +82,20 @@ class CashMovementApiTest {
         assertThat(transactionRepository.count()).isEqualTo(1);
     }
 
+    // The movement reads the same in the POST answer and in a later GET: two decimals, no blank description
+    @Test
+    void deposit_wholeAmountAndBlankDescription_storesTwoDecimalsAndNoDescription() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+
+        String body = deposit(asCustomer(ana), iban, "5", "   ")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.description").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).contains("\"amount\":5.00");
+    }
+
     // Zero, negative and more than two decimals are refused before the service runs
     @ParameterizedTest
     @ValueSource(strings = {"0", "-1", "1.001"})
