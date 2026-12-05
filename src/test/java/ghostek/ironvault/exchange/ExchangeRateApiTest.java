@@ -22,6 +22,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -76,6 +77,19 @@ class ExchangeRateApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rates.USD").value(1.0812));
         verify(provider, times(3)).fetchRates(AccountCurrency.EUR);
+    }
+
+    // Still failing after the three retries: 503, and Retry-After tells the client when to ask again
+    @Test
+    void getRates_providerAlwaysFails_returns503WithRetryAfter() throws Exception {
+        when(provider.fetchRates(AccountCurrency.EUR)).thenThrow(new ExchangeProviderException("down"));
+
+        mockMvc.perform(get("/api/exchange-rates").param("base", "EUR").with(asCustomer(ANY_CUSTOMER)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string("Retry-After", "30"))
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.detail").value("Exchange rates are not available right now"));
+        verify(provider, times(4)).fetchRates(AccountCurrency.EUR);
     }
 
     @Test

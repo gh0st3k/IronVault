@@ -1,5 +1,6 @@
 package ghostek.ironvault.common.exception;
 
+import ghostek.ironvault.exchange.ExchangeProviderException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.springframework.dao.ConcurrencyFailureException;
@@ -90,6 +91,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 "Another request was changing the same data at the same time, try again");
         problem.setTitle("Concurrent update");
         return problem;
+    }
+
+    // The exchange rate provider still failed after the retries. 503: the problem is on our side and
+    // temporary; Retry-After says how many seconds to wait before asking again
+    @ExceptionHandler(ExchangeProviderException.class)
+    public ResponseEntity<ProblemDetail> handleExchangeProviderException(ExchangeProviderException e,
+                                                                         WebRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "Exchange rates are not available right now");
+        problem.setTitle("Service unavailable");
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "30")
+                .body(problem);
     }
 
     // @Valid failed. The base class already answers 400; like the course, we add an "errors" map
