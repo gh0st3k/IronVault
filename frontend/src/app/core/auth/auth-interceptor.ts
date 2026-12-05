@@ -4,14 +4,15 @@ import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { Session } from './session';
 
-// The login itself never carries a token: its 401 means a wrong password, which the login page shows,
-// not an ended session, even when someone is already logged in
-const LOGIN_URL = '/api/auth/login';
+// Login, refresh and logout never carry the access token: they work with the password or the refresh
+// cookie, and the API ignores the header there. Their 401 is no ended session either: a wrong password
+// is the login page's to show, and a refused refresh is handled by whoever asked for it
+const AUTH_PATH = '/api/auth/';
 
 // Only relative /api/ paths go to our own backend (through the proxy in development). Any other
 // address, even one with /api/ in it on another host, must never receive the token
 function needsToken(url: string): boolean {
-  return url.startsWith('/api/') && url !== LOGIN_URL;
+  return url.startsWith('/api/') && !url.startsWith(AUTH_PATH);
 }
 
 // Adds the access token to every call to the API, so pages and feature services never handle it.

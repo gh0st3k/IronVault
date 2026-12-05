@@ -146,6 +146,19 @@ describe('authInterceptor', () => {
     expect(session.notice()).toBeNull();
   });
 
+  it.each(['/api/auth/refresh', '/api/auth/logout'])(
+    'never sends the token to %s, which works with the refresh cookie alone',
+    async (url) => {
+      await logIn();
+
+      http.post(url, null).subscribe();
+
+      const request = backend.expectOne(url);
+      expect(request.request.headers.has('Authorization')).toBe(false);
+      request.flush(null);
+    },
+  );
+
   it('sends no token while nobody is logged in', () => {
     http.get('/api/customers/42').subscribe({ error: () => {} });
 
