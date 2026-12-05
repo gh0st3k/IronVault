@@ -7,10 +7,12 @@ import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
+import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { logInAs } from '../../../testing/log-in';
+import { Session } from '../../core/auth/session';
 import { AccountDetail } from './account-detail';
 import { AccountResponse } from './models';
 
@@ -90,6 +92,66 @@ describe('AccountDetail', () => {
     );
   });
 
+  describe('moving money', () => {
+    it('deposits from the account page, then shows the new balance from the API', async () => {
+      await answer(account());
+      const screen = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
+
+      await (await screen.getHarness(MatButtonHarness.with({ text: /Deposit/ }))).click();
+      const dialog = await screen.getHarness(MatDialogHarness);
+      await (await dialog.getHarness(MatInputHarness.with({ selector: '.amount' }))).setValue('100');
+      await (await dialog.getHarness(MatButtonHarness.with({ text: 'Deposit' }))).click();
+      backend.expectOne(`/api/accounts/${IBAN}/deposits`).flush(
+        {
+          id: 7,
+          type: 'DEPOSIT',
+          amount: 100,
+          balanceAfter: 2600,
+          currency: 'USD',
+          counterpartyIban: null,
+          description: null,
+          createdAt: '2026-12-05T10:00:00Z',
+        },
+        { status: 201, statusText: 'Created' },
+      );
+      await answer(account({ balance: 2600 }));
+
+      expect(page().querySelector('.summary .iv-amount')?.textContent?.trim()).toBe('$2,600.00');
+      const snackBar = await screen.getHarness(MatSnackBarHarness);
+      expect(await snackBar.getMessage()).toBe('Deposit done. New balance: $2,600.00.');
+    });
+
+    it('leads to a transfer from this account', async () => {
+      await answer(account());
+
+      const transfer = page().querySelector<HTMLAnchorElement>('a.transfer');
+      expect(transfer?.getAttribute('href')).toBe(`/transfers/new?from=${IBAN}`);
+    });
+
+    it('offers the administrator no money movements, which only the owner may make', async () => {
+      TestBed.inject(Session).logout();
+      await logInAs(['ADMIN']);
+      await answer(account());
+
+      const buttons = Array.from(page().querySelectorAll('.actions button, .actions a')).map(
+        (action) => action.textContent?.trim(),
+      );
+      expect(buttons).toEqual(['Close account']);
+    });
+
+    it('offers no money movements on an account that is not active', async () => {
+      await answer(account({ status: 'FROZEN' }));
+      const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+
+      expect(page().querySelector('a.transfer')).toBeNull();
+      for (const text of [/Deposit/, /Withdraw/]) {
+        expect(await (await loader.getHarness(MatButtonHarness.with({ text }))).isDisabled()).toBe(
+          true,
+        );
+      }
+    });
+  });
+
   describe('closing the account', () => {
     let screen: HarnessLoader;
 
@@ -147,6 +209,72 @@ describe('AccountDetail', () => {
         'The balance must be zero to close',
       );
       expect(TestBed.inject(Router).url).toBe(`/accounts/${IBAN}`);
+    });
+
+    it('forgets that refusal when the page moves on to another account', async () => {
+      const other = 'ES5399990001450000000002';
+      await answer(account());
+      await choose(await pressClose(), 'Close account');
+      backend
+        .expectOne(`/api/accounts/${IBAN}`)
+        .flush(
+          { title: 'Account not empty', status: 409, detail: 'The balance must be zero to close' },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await settle();
+      await harness.fixture.whenStable();
+      expect(page().querySelector('[role="alert"]')).not.toBeNull();
+
+      void TestBed.inject(Router).navigateByUrl(`/accounts/${other}`);
+      await settle();
+      backend.expectOne(`/api/accounts/${other}`).flush(account({ iban: other }));
+      await harness.fixture.whenStable();
+
+      expect(page().querySelector('h1')?.textContent?.trim()).toBe('ES53 9999 0001 4500 0000 0002');
+      expect(page().querySelector('[role="alert"]')).toBeNull();
+    });
+
+    describe('when the page moves on to another account while the first one is closing', () => {
+      const other = 'ES5399990001450000000002';
+
+      async function closeFirstThenOpenOther(): Promise<void> {
+        await answer(account({ balance: 0 }));
+        await choose(await pressClose(), 'Close account');
+        void TestBed.inject(Router).navigateByUrl(`/accounts/${other}`);
+        await settle();
+        backend.expectOne(`/api/accounts/${other}`).flush(account({ iban: other, balance: 0 }));
+        await harness.fixture.whenStable();
+      }
+
+      function firstClosing() {
+        return backend.expectOne({ method: 'DELETE', url: `/api/accounts/${IBAN}` });
+      }
+
+      it('keeps the close of the other account going when the first one is refused', async () => {
+        await closeFirstThenOpenOther();
+        const first = firstClosing();
+        await choose(await pressClose(), 'Close account');
+        const second = backend.expectOne({ method: 'DELETE', url: `/api/accounts/${other}` });
+
+        first.flush(
+          { title: 'Account not empty', status: 409, detail: 'The balance must be zero to close' },
+          { status: 409, statusText: 'Conflict' },
+        );
+        await settle();
+
+        expect(page().querySelector<HTMLButtonElement>('button.close')?.disabled).toBe(true);
+        second.flush(null, { status: 204, statusText: 'No Content' });
+        await settle();
+      });
+
+      it('stays on the other account when the first one is closed', async () => {
+        await closeFirstThenOpenOther();
+
+        firstClosing().flush(null, { status: 204, statusText: 'No Content' });
+        await settle();
+
+        expect(TestBed.inject(Router).url).toBe(`/accounts/${other}`);
+      });
     });
 
     it('cannot close an account that is already closed', async () => {

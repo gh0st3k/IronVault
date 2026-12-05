@@ -1,0 +1,66 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  max-width: 36rem;
+}
+
+mat-progress-bar,
+.iv-message {
+  margin-bottom: var(--iv-space-4);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+}
+
+.amount {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+  margin-bottom: var(--iv-space-4);
+  font-size: var(--iv-font-size-lg);
+}
+
+.done h2 mat-icon {
+  color: var(--iv-color-credit);
+}
+
+// Label on the left, value on the right: the figures line up down the panel
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--iv-space-3) var(--iv-space-5);
+  margin: 0 0 var(--iv-space-5);
+}
+
+dt {
+  color: var(--iv-color-slate);
+}
+
+dd {
+  margin: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+dd.iv-figures {
+  white-space: normal;
+}
+
+.quiet {
+  color: var(--iv-color-slate);
+  font-weight: var(--iv-font-weight-regular);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--iv-space-3);
+}

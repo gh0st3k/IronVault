@@ -36,6 +36,43 @@
   }
 
   <div class="actions">
+    <!-- Money moves only by the owner; the administrator may still close the account -->
+    @if (!isAdmin()) {
+      <button
+        matButton="filled"
+        type="button"
+        [disabled]="current.status !== 'ACTIVE'"
+        (click)="move(current, 'deposit')"
+      >
+        <mat-icon aria-hidden="true">south_west</mat-icon>
+        Deposit
+      </button>
+      <button
+        matButton="outlined"
+        type="button"
+        [disabled]="current.status !== 'ACTIVE'"
+        (click)="move(current, 'withdrawal')"
+      >
+        <mat-icon aria-hidden="true">north_east</mat-icon>
+        Withdraw
+      </button>
+      @if (current.status === 'ACTIVE') {
+        <a
+          matButton="outlined"
+          class="transfer"
+          routerLink="/transfers/new"
+          [queryParams]="{ from: current.iban }"
+        >
+          <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+          Transfer
+        </a>
+      } @else {
+        <button matButton="outlined" type="button" disabled>
+          <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+          Transfer
+        </button>
+      }
+    }
     <button
       matButton="outlined"
       type="button"

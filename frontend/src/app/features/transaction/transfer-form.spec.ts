@@ -1,0 +1,302 @@
+import { HarnessLoader } from '@angular/cdk/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MatButtonHarness } from '@angular/material/button/testing';
+import { MatFormFieldHarness } from '@angular/material/form-field/testing';
+import { MatInputHarness } from '@angular/material/input/testing';
+import { MatSelectHarness } from '@angular/material/select/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { logInAs } from '../../../testing/log-in';
+import { AccountResponse } from '../account/models';
+import { TransferResponse } from './models';
+import { TransferForm } from './transfer-form';
+
+@Component({ template: '' })
+class Blank {}
+
+const MAIN = 'ES8099990001450000000001';
+const SAVINGS = 'ES2799990001450000000003';
+const FROZEN = 'ES0499990001450000000004';
+const FRIEND = 'ES5399990001450000000002';
+
+function account(iban: string, overrides: Partial<AccountResponse> = {}): AccountResponse {
+  return {
+    iban,
+    type: 'CHECKING',
+    currency: 'EUR',
+    balance: 500,
+    status: 'ACTIVE',
+    createdAt: '2026-12-01T10:00:00Z',
+    ...overrides,
+  };
+}
+
+const SENT: TransferResponse = {
+  id: 31,
+  fromIban: SAVINGS,
+  toIban: FRIEND,
+  amount: 20,
+  currency: 'EUR',
+  description: 'Dinner',
+  createdAt: '2026-12-05T10:00:00Z',
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+describe('TransferForm', () => {
+  let harness: RouterTestingHarness;
+  let backend: HttpTestingController;
+  let loader: HarnessLoader;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'transfers/new', component: TransferForm },
+          { path: 'accounts/:iban', component: Blank },
+        ]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    backend = TestBed.inject(HttpTestingController);
+    await logInAs(['CUSTOMER']);
+    harness = await RouterTestingHarness.create(`/transfers/new?from=${SAVINGS}`);
+    loader = TestbedHarnessEnvironment.loader(harness.fixture);
+    await settle();
+    backend
+      .expectOne('/api/customers/42/accounts')
+      .flush([
+        account(MAIN),
+        account(SAVINGS, { type: 'SAVINGS', balance: 120.5 }),
+        account(FROZEN, { status: 'FROZEN' }),
+      ]);
+    await harness.fixture.whenStable();
+  });
+
+  afterEach(() => backend.verify());
+
+  function page(): HTMLElement {
+    return harness.fixture.nativeElement;
+  }
+
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+  }
+
+  async function type(selector: string, value: string): Promise<void> {
+    await (await loader.getHarness(MatInputHarness.with({ selector }))).setValue(value);
+  }
+
+  async function fillIn(to: string, amount: string, description = ''): Promise<void> {
+    await type('.to-iban', to);
+    await type('.amount', amount);
+    await type('.description', description);
+  }
+
+  async function press(text: string | RegExp): Promise<void> {
+    await (await loader.getHarness(MatButtonHarness.with({ text }))).click();
+  }
+
+  // A plain click: Material harnesses wait for a stable app, which a pending resource never is
+  async function click(text: string): Promise<void> {
+    Array.from(page().querySelectorAll('button'))
+      .find((button) => button.textContent?.includes(text))!
+      .click();
+    await settle();
+  }
+
+  function myAccounts(savingsBalance = 120.5): AccountResponse[] {
+    return [
+      account(MAIN),
+      account(SAVINGS, { type: 'SAVINGS', balance: savingsBalance }),
+      account(FROZEN, { status: 'FROZEN' }),
+    ];
+  }
+
+  async function sendAndCatch(): Promise<TestRequest> {
+    await press('Send');
+    return backend.expectOne('/api/transfers');
+  }
+
+  it('sends only from active accounts, starting with the one in the address', async () => {
+    const from = await loader.getHarness(MatSelectHarness);
+    expect(await from.getValueText()).toContain('ES27 9999 0001 4500 0000 0003');
+
+    await from.open();
+    const options = await from.getOptions();
+    expect(options.length).toBe(2);
+    expect(await options[0].getText()).toContain('ES80 9999 0001 4500 0000 0001');
+  });
+
+  it('shows a review, then sends the transfer with a UUID key and the IBAN as the API wants it', async () => {
+    await fillIn('es53 9999 0001 4500 0000 0002', '20', 'Dinner');
+    await press('Review transfer');
+
+    const review = page().querySelector('.review')?.textContent ?? '';
+    expect(review).toContain('ES27 9999 0001 4500 0000 0003');
+    expect(review).toContain('ES53 9999 0001 4500 0000 0002');
+    expect(review).toContain('€20.00');
+    const request = await sendAndCatch();
+    expect(request.request.body).toEqual({
+      fromIban: SAVINGS,
+      toIban: FRIEND,
+      amount: 20,
+      description: 'Dinner',
+    });
+    expect(request.request.headers.get('Idempotency-Key')).toMatch(UUID);
+    request.flush(SENT, { status: 201, statusText: 'Created' });
+    await settle();
+    backend.expectOne(`/api/accounts/${SAVINGS}`).flush(account(SAVINGS, { balance: 100.5 }));
+    await harness.fixture.whenStable();
+
+    const done = page().querySelector('.done')?.textContent ?? '';
+    expect(done).toContain('31');
+    expect(done).toContain('€100.50');
+  });
+
+  it('sends the same key again when the first attempt got no answer', async () => {
+    await fillIn(FRIEND, '20');
+    await press('Review transfer');
+
+    const first = await sendAndCatch();
+    first.error(new ProgressEvent('error'));
+    await settle();
+    expect(page().querySelector('[role="alert"]')?.textContent).toContain('cannot be reached');
+    const second = await sendAndCatch();
+
+    expect(second.request.headers.get('Idempotency-Key')).toBe(
+      first.request.headers.get('Idempotency-Key'),
+    );
+    second.flush(SENT, { status: 201, statusText: 'Created' });
+    await settle();
+    backend.expectOne(`/api/accounts/${SAVINGS}`).flush(account(SAVINGS));
+  });
+
+  it('uses a new key for a new transfer, even with the same details', async () => {
+    await fillIn(FRIEND, '20');
+    await press('Review transfer');
+    const first = await sendAndCatch();
+    first.flush(SENT, { status: 201, statusText: 'Created' });
+    await settle();
+    backend.expectOne(`/api/accounts/${SAVINGS}`).flush(account(SAVINGS));
+    await harness.fixture.whenStable();
+
+    await click('New transfer');
+    backend.expectOne('/api/customers/42/accounts').flush(myAccounts());
+    await harness.fixture.whenStable();
+    await fillIn(FRIEND, '20');
+    await press('Review transfer');
+    const second = await sendAndCatch();
+
+    expect(second.request.headers.get('Idempotency-Key')).not.toBe(
+      first.request.headers.get('Idempotency-Key'),
+    );
+    second.flush(SENT, { status: 201, statusText: 'Created' });
+    await settle();
+    backend.expectOne(`/api/accounts/${SAVINGS}`).flush(account(SAVINGS));
+  });
+
+  it('reads the balances of the accounts again for a new transfer', async () => {
+    await fillIn(FRIEND, '20');
+    await press('Review transfer');
+    (await sendAndCatch()).flush(SENT, { status: 201, statusText: 'Created' });
+    await settle();
+    backend.expectOne(`/api/accounts/${SAVINGS}`).flush(account(SAVINGS, { balance: 100.5 }));
+    await harness.fixture.whenStable();
+
+    await click('New transfer');
+    backend.expectOne('/api/customers/42/accounts').flush(myAccounts(100.5));
+    await harness.fixture.whenStable();
+
+    expect(await (await loader.getHarness(MatSelectHarness)).getValueText()).toContain('€100.50');
+  });
+
+  it('uses a new key once the details change', async () => {
+    await fillIn(FRIEND, '20');
+    await press('Review transfer');
+    const first = await sendAndCatch();
+    first.error(new ProgressEvent('error'));
+    await settle();
+
+    await press('Change details');
+    await type('.amount', '25');
+    await press('Review transfer');
+    const second = await sendAndCatch();
+
+    expect(second.request.headers.get('Idempotency-Key')).not.toBe(
+      first.request.headers.get('Idempotency-Key'),
+    );
+    second.flush(SENT, { status: 201, statusText: 'Created' });
+    await settle();
+    backend.expectOne(`/api/accounts/${SAVINGS}`).flush(account(SAVINGS));
+  });
+
+  it('sends one request when Send is pressed twice', async () => {
+    await fillIn(FRIEND, '20');
+    await press('Review transfer');
+
+    const send = Array.from(page().querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Send'),
+    )!;
+    send.click();
+    send.click();
+
+    backend.expectOne('/api/transfers').flush(SENT, { status: 201, statusText: 'Created' });
+    await settle();
+    backend.expectOne(`/api/accounts/${SAVINGS}`).flush(account(SAVINGS));
+  });
+
+  it('shows the detail and the balance when there is not enough money', async () => {
+    await fillIn(FRIEND, '1000');
+    await press('Review transfer');
+
+    (await sendAndCatch()).flush(
+      {
+        title: 'Insufficient funds',
+        status: 422,
+        detail: `Account ${SAVINGS} does not have enough money for this movement`,
+        balance: 120.5,
+      },
+      { status: 422, statusText: 'Unprocessable Content' },
+    );
+    await settle();
+
+    const alert = page().querySelector('[role="alert"]')?.textContent ?? '';
+    expect(alert).toContain('does not have enough money');
+    expect(alert).toContain('Balance: €120.50');
+    expect(page().querySelector('.to-iban')).not.toBeNull();
+  });
+
+  it('refuses a receiving IBAN of only spaces before the review', async () => {
+    await fillIn('   ', '20');
+
+    await press('Review transfer');
+
+    const to = await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: 'To IBAN' }));
+    expect(await to.getTextErrors()).toEqual([
+      'Enter an IBAN such as ES91 2100 0418 4502 0005 1332.',
+    ]);
+    expect(page().querySelector('.review')).toBeNull();
+  });
+
+  it('refuses an amount with three decimals before sending anything', async () => {
+    await fillIn(FRIEND, '20.005');
+
+    await press('Review transfer');
+
+    const amount = await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: 'Amount' }));
+    expect(await amount.getTextErrors()).toEqual(['Use at most 2 decimals.']);
+    expect(page().querySelector('.review')).toBeNull();
+    backend.expectNone('/api/transfers');
+  });
+});

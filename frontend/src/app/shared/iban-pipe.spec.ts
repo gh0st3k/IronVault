@@ -1,4 +1,4 @@
-import { IbanPipe } from './iban-pipe';
+import { compactIban, IbanPipe, looksLikeIban } from './iban-pipe';
 
 describe('IbanPipe', () => {
   const pipe = new IbanPipe();
@@ -29,5 +29,21 @@ describe('IbanPipe', () => {
 
   it('leaves a value that is not an IBAN as it is', () => {
     expect(pipe.transform('not an iban')).toBe('not an iban');
+  });
+});
+
+describe('compactIban', () => {
+  it('removes the spaces and capitalises an IBAN as people type it', () => {
+    expect(compactIban(' es53 9999 0001 4500 0000 0002 ')).toBe('ES5399990001450000000002');
+  });
+});
+
+describe('looksLikeIban', () => {
+  it.each(['ES5399990001450000000002', 'es53 9999 0001 4500 0000 0002'])('accepts %s', (value) => {
+    expect(looksLikeIban(value)).toBe(true);
+  });
+
+  it.each(['', 'ES53', '5399990001450000000002', 'ES53-9999-0001'])('refuses %s', (value) => {
+    expect(looksLikeIban(value)).toBe(false);
   });
 });

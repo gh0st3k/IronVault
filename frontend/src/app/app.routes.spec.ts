@@ -55,6 +55,14 @@ describe('app routes', () => {
       expect(mainNavigation(harness)).not.toBeNull();
     });
 
+    it('opens a new transfer inside the shell', async () => {
+      await harness.navigateByUrl('/transfers/new?from=ES8099990001450000000001');
+
+      expect(TestBed.inject(Router).url).toBe('/transfers/new?from=ES8099990001450000000001');
+      expect(heading(harness)).toBe('New transfer');
+      expect(mainNavigation(harness)).not.toBeNull();
+    });
+
     it('sends an unknown address back to the accounts', async () => {
       await harness.navigateByUrl('/no-such-page');
 

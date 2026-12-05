@@ -90,6 +90,20 @@ describe('CustomerDirectory', () => {
     expect(page().querySelector('tr.customer .name')?.textContent?.trim()).toBe('Luis');
   });
 
+  it('keeps the current page and its paginator on screen while the next one loads', async () => {
+    await answerCustomers(0, 10, pageOf([ANA], 0, 25));
+    const next = page().querySelector<HTMLButtonElement>('button[aria-label="Next page"]')!;
+
+    next.click();
+    await settle();
+
+    expect(page().querySelector('mat-paginator')).not.toBeNull();
+    expect(page().querySelector('button[aria-label="Next page"]')).toBe(next);
+    expect(page().querySelector('tr.customer .name')?.textContent?.trim()).toBe('Ana');
+    expect(page().querySelector('mat-progress-bar')).not.toBeNull();
+    await answerCustomers(1, 10, pageOf([LUIS], 1, 25));
+  });
+
   it("shows a customer's accounts, read only, once picked", async () => {
     await answerCustomers(0, 10, pageOf([ANA, LUIS]));
 
