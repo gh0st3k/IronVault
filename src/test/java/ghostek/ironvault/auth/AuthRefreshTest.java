@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // Refresh tokens with rotation (course page 26, kept in an HttpOnly cookie instead of the JSON body, so a
-// script in the page can never read them)
+// script in the page can never read them), and logging out on the server
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -111,6 +111,24 @@ class AuthRefreshTest {
                 .andExpect(jsonPath("$.title").value("Session ended"));
         mockMvc.perform(post("/api/auth/refresh").cookie(second))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logout_returns204_clearsTheCookie_andTheTokenNoLongerRefreshes() throws Exception {
+        Cookie cookie = refreshCookie(login("ana@example.com", PASSWORD));
+
+        MvcResult logout = mockMvc.perform(post("/api/auth/logout").cookie(cookie))
+                .andExpect(status().isNoContent())
+                .andReturn();
+
+        assertThat(logout.getResponse().getHeader(HttpHeaders.SET_COOKIE))
+                .startsWith("refresh_token=;").contains("Max-Age=0", "Path=/api/auth");
+        mockMvc.perform(post("/api/auth/refresh").cookie(cookie)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logout_withoutCookie_stillReturns204() throws Exception {
+        mockMvc.perform(post("/api/auth/logout")).andExpect(status().isNoContent());
     }
 
     @Test

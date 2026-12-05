@@ -54,6 +54,13 @@ public class RefreshTokenService {
         return new Rotation(current.getSubject(), save(current.getSubject(), current.getFamilyId()));
     }
 
+    // Logging out ends the whole session. An unknown token changes nothing: logging out is idempotent
+    @Transactional
+    public void revoke(String refreshToken) {
+        refreshTokenRepository.findByTokenHash(hash(refreshToken))
+                .ifPresent(token -> refreshTokenRepository.revokeFamily(token.getFamilyId(), OffsetDateTime.now()));
+    }
+
     private String save(String subject, UUID familyId) {
         // 256 random bits, written in the URL-safe Base64 alphabet so they fit in a cookie as they are
         byte[] bytes = new byte[32];

@@ -50,6 +50,15 @@ public class AuthController {
         return withRefreshCookie(authService.refresh(refreshToken));
     }
 
+    // POST /api/auth/logout: ends the session on the server too and clears the cookie. 204 even without a
+    // cookie: the client is logged out either way
+    @PostMapping("/logout")
+    @SecurityRequirements
+    public ResponseEntity<Void> logout(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
+        authService.logout(refreshToken);
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, clearedCookie().toString()).build();
+    }
+
     // More specific than the handler below, so Spring picks it for a refresh that fails
     @ExceptionHandler(InvalidRefreshTokenException.class)
     public ResponseEntity<ProblemDetail> refreshFailed(InvalidRefreshTokenException e) {

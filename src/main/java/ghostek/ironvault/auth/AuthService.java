@@ -62,6 +62,13 @@ public class AuthService {
         return session(rotation.subject(), rolesOf(rotation.subject()), rotation.refreshToken());
     }
 
+    // Without a cookie there is no session on the server to end
+    public void logout(String refreshToken) {
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            refreshTokenService.revoke(refreshToken);
+        }
+    }
+
     private List<String> rolesOf(String subject) {
         if (AdminAccount.USERNAME.equals(subject)) {
             return List.of("ADMIN");
