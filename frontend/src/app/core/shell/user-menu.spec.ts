@@ -1,11 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { fakeJwt } from '../../../testing/fake-jwt';
 import { logInAs } from '../../../testing/log-in';
 import { Session } from '../auth/session';
 import { UserMenu } from './user-menu';
@@ -39,6 +40,12 @@ describe('UserMenu', () => {
   async function itemTexts(menu: MatMenuHarness): Promise<string[]> {
     const items = await menu.getItems();
     return Promise.all(items.map((item) => item.getText()));
+  }
+
+  // The logout answer reaches the menu through a promise; a macrotask lets it start the navigation
+  async function loggedOut(harness: RouterTestingHarness): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    await harness.fixture.whenStable();
   }
 
   function menuPanelText(): string {
@@ -79,14 +86,66 @@ describe('UserMenu', () => {
     expect(menuPanelText()).toContain('Administrator');
   });
 
-  it('logs out and goes to the login page', async () => {
+  it('shows only the role after a reload, when the session does not know the email', async () => {
+    const restored = TestBed.inject(Session).refresh();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/auth/refresh')
+      .flush({
+        accessToken: fakeJwt({ sub: '42', roles: ['CUSTOMER'], exp: 1_900_000_000 }),
+        tokenType: 'Bearer',
+        expiresIn: 900,
+      });
+    await restored;
+
+    await openMenu();
+
+    expect(document.querySelector('.who__email')).toBeNull();
+    expect(document.querySelector('.who__role')?.textContent).toBe('Customer');
+  });
+
+  it('logs out on the API and goes to the login page', async () => {
     await logInAs(['CUSTOMER']);
     const { menu, harness } = await openMenu();
 
     await menu.clickItem({ text: /Log out$/ });
-    await harness.fixture.whenStable();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/auth/logout')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await loggedOut(harness);
 
     expect(TestBed.inject(Session).loggedIn()).toBe(false);
     expect(TestBed.inject(Router).url).toBe('/login');
+  });
+
+  it('sends one logout request when Log out is clicked twice', async () => {
+    await logInAs(['CUSTOMER']);
+    const { harness } = await openMenu();
+    const logOut = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel button'),
+    ).find((button) => button.textContent?.includes('Log out'))!;
+
+    logOut.click();
+    logOut.click();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/auth/logout')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await loggedOut(harness);
+
+    expect(TestBed.inject(Router).url).toBe('/login');
+  });
+
+  it('logs out and goes to the login page even when the API cannot be reached', async () => {
+    await logInAs(['CUSTOMER']);
+    const { menu, harness } = await openMenu();
+
+    await menu.clickItem({ text: /Log out$/ });
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/auth/logout')
+      .error(new ProgressEvent('error'));
+    await loggedOut(harness);
+
+    expect(TestBed.inject(Session).loggedIn()).toBe(false);
+    expect(TestBed.inject(Router).url).toBe('/login');
+    expect(TestBed.inject(Session).notice()).toContain('the server could not be reached');
   });
 });

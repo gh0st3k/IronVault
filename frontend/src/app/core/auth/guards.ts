@@ -6,30 +6,45 @@ import { Session } from './session';
 // so their lazy code is not downloaded. The guards only shape the screens; the API checks the token
 // and the role again on every request
 
-// A token past its expiry time is no session at all: the API would reject it. It ends here, with the
-// notice that tells the user why they are back on the login page
-function stillLoggedIn(session: Session): boolean {
+// A token past its expiry time is no session by itself: the API would reject it. The refresh cookie
+// may still renew it; only when the API refuses does the session end here, with the notice that tells
+// the user why they are back on the login page. When the API cannot be reached the session stays,
+// and the page shows the error of its own requests
+async function stillLoggedIn(session: Session): Promise<boolean> {
   if (session.hasExpired()) {
-    session.expire();
+    const token = session.token();
+    try {
+      // Only the session that asked: one the user left meanwhile ends without a notice
+      if (!(await session.refresh()) && session.token() === token) {
+        session.expire();
+      }
+    } catch {
+      // Nothing is known about the session yet: it is not ended for a passing failure
+    }
   }
   return session.loggedIn();
 }
 
-export const loggedInGuard: CanMatchFn = () =>
-  stillLoggedIn(inject(Session)) || inject(Router).parseUrl('/login');
+export const loggedInGuard: CanMatchFn = async () => {
+  const router = inject(Router);
+  return (await stillLoggedIn(inject(Session))) || router.parseUrl('/login');
+};
 
 // For the administrator's pages. A customer who types such an address lands on the home page, and
 // someone not logged in on the login page
-export const adminGuard: CanMatchFn = () => {
+export const adminGuard: CanMatchFn = async () => {
   const session = inject(Session);
-  if (!stillLoggedIn(session)) {
-    return inject(Router).parseUrl('/login');
+  const router = inject(Router);
+  if (!(await stillLoggedIn(session))) {
+    return router.parseUrl('/login');
   }
-  return session.isAdmin() || inject(Router).parseUrl('/');
+  return session.isAdmin() || router.parseUrl('/');
 };
 
 // For the pages of someone not logged in: log in and register. Someone already logged in has nothing
 // to do there and goes to the home page, so a second login, or a new account, can never be made on
 // top of a live session
-export const guestGuard: CanMatchFn = () =>
-  !stillLoggedIn(inject(Session)) || inject(Router).parseUrl('/');
+export const guestGuard: CanMatchFn = async () => {
+  const router = inject(Router);
+  return !(await stillLoggedIn(inject(Session))) || router.parseUrl('/');
+};

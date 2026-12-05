@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
@@ -17,11 +17,14 @@ import { Session } from '../auth/session';
     <mat-menu #menu="matMenu" xPosition="before">
       @if (session.loggedIn()) {
         <div class="who">
-          <span class="who__email">{{ session.email() }}</span>
+          <!-- A session restored after a reload does not know the email: the token does not carry it -->
+          @if (session.email(); as email) {
+            <span class="who__email">{{ email }}</span>
+          }
           <span class="who__role">{{ role() }}</span>
         </div>
         <mat-divider />
-        <button mat-menu-item type="button" (click)="logOut()">
+        <button mat-menu-item type="button" [disabled]="loggingOut()" (click)="logOut()">
           <mat-icon aria-hidden="true">logout</mat-icon>
           <span>Log out</span>
         </button>
@@ -56,10 +59,19 @@ export class UserMenu {
   private readonly router = inject(Router);
 
   protected readonly role = computed(() => (this.session.isAdmin() ? 'Administrator' : 'Customer'));
+  // One logout at a time: a double click must not send the request twice
+  protected readonly loggingOut = signal(false);
 
-  // Only forgets the token for now; once the logout endpoint exists (#57) it will also be revoked there
-  protected logOut(): void {
-    this.session.logout();
-    void this.router.navigateByUrl('/login');
+  protected async logOut(): Promise<void> {
+    if (this.loggingOut()) {
+      return;
+    }
+    this.loggingOut.set(true);
+    try {
+      await this.session.logout();
+      await this.router.navigateByUrl('/login');
+    } finally {
+      this.loggingOut.set(false);
+    }
   }
 }
