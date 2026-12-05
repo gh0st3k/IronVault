@@ -28,5 +28,24 @@
     </div>
   </header>
 
-  <!-- The recent activity of the account (#75) goes under the summary -->
+  @if (problem()) {
+    <p class="iv-message iv-message--problem" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      <span>{{ problem() }}</span>
+    </p>
+  }
+
+  <div class="actions">
+    <button
+      matButton="outlined"
+      type="button"
+      class="close"
+      [disabled]="current.status === 'CLOSED' || closing()"
+      (click)="askToClose(current)"
+    >
+      Close account
+    </button>
+  </div>
+
+  <!-- The recent activity of the account (#75) goes under the actions -->
 }

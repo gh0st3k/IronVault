@@ -69,3 +69,18 @@
     font-size: var(--iv-font-size-xxl);
   }
 }
+
+.iv-message {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--iv-space-3);
+}
+
+// Closing is the one action that ends something, so it sits apart at the far end
+.close {
+  margin-inline-start: auto;
+}

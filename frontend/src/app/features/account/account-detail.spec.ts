@@ -1,8 +1,13 @@
+import { HarnessLoader } from '@angular/cdk/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatButtonHarness } from '@angular/material/button/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatDialogHarness } from '@angular/material/dialog/testing';
+import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { logInAs } from '../../../testing/log-in';
@@ -83,5 +88,74 @@ describe('AccountDetail', () => {
     expect(page().querySelector('[role="alert"]')?.textContent).toContain(
       'You may not access this resource',
     );
+  });
+
+  describe('closing the account', () => {
+    let screen: HarnessLoader;
+
+    async function pressClose(): Promise<MatDialogHarness> {
+      screen = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
+      await (await screen.getHarness(MatButtonHarness.with({ text: 'Close account' }))).click();
+      return screen.getHarness(MatDialogHarness);
+    }
+
+    async function choose(dialog: MatDialogHarness, button: string): Promise<void> {
+      await (await dialog.getHarness(MatButtonHarness.with({ text: button }))).click();
+      await settle();
+    }
+
+    it('asks first, then closes it and goes back to the list', async () => {
+      await answer(account({ balance: 0 }));
+
+      const dialog = await pressClose();
+      expect(await dialog.getTitleText()).toBe('Close this account?');
+      await choose(dialog, 'Close account');
+      const request = backend.expectOne(`/api/accounts/${IBAN}`);
+      expect(request.request.method).toBe('DELETE');
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+      await harness.fixture.whenStable();
+
+      expect(TestBed.inject(Router).url).toBe('/accounts');
+      const snackBar = await screen.getHarness(MatSnackBarHarness);
+      expect(await snackBar.getMessage()).toContain('ES80 9999 0001 4500 0000 0001');
+    });
+
+    it('keeps the account when the user cancels', async () => {
+      await answer(account({ balance: 0 }));
+
+      await choose(await pressClose(), 'Cancel');
+
+      backend.expectNone(`/api/accounts/${IBAN}`);
+      expect(TestBed.inject(Router).url).toBe(`/accounts/${IBAN}`);
+    });
+
+    it('shows why the API refuses to close it', async () => {
+      await answer(account());
+
+      await choose(await pressClose(), 'Close account');
+      backend
+        .expectOne(`/api/accounts/${IBAN}`)
+        .flush(
+          { title: 'Account not empty', status: 409, detail: 'The balance must be zero to close' },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await settle();
+      await harness.fixture.whenStable();
+
+      expect(page().querySelector('[role="alert"]')?.textContent).toContain(
+        'The balance must be zero to close',
+      );
+      expect(TestBed.inject(Router).url).toBe(`/accounts/${IBAN}`);
+    });
+
+    it('cannot close an account that is already closed', async () => {
+      await answer(account({ status: 'CLOSED', balance: 0 }));
+
+      const button = await TestbedHarnessEnvironment.loader(harness.fixture).getHarness(
+        MatButtonHarness.with({ text: 'Close account' }),
+      );
+      expect(await button.isDisabled()).toBe(true);
+    });
   });
 });
