@@ -1,0 +1,67 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Component, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatIconButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
+import { MatSidenav, MatSidenavContainer, MatSidenavContent } from '@angular/material/sidenav';
+import { MatToolbar } from '@angular/material/toolbar';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { map } from 'rxjs';
+import { UserMenu } from './user-menu';
+
+interface NavItem {
+  readonly label: string;
+  readonly path: string;
+  readonly icon: string;
+}
+
+// One entry per section of the bank; each path is the lazy route of a feature folder in app.routes.ts
+const NAV_ITEMS: readonly NavItem[] = [
+  { label: 'Accounts', path: '/accounts', icon: 'account_balance' },
+  { label: 'Cards', path: '/cards', icon: 'credit_card' },
+  { label: 'Transactions', path: '/transactions', icon: 'swap_horiz' },
+  { label: 'Exchange', path: '/exchange', icon: 'currency_exchange' },
+  { label: 'Notifications', path: '/notifications', icon: 'notifications' },
+  { label: 'Profile', path: '/customers', icon: 'person' },
+];
+
+// Below this width the rail folds away behind a menu button (README, "Layout")
+const NARROW_VIEWPORT = '(max-width: 959.98px)';
+
+// The frame around every page of a logged-in user: the iron top bar, the iron rail with the sections
+// and the paper area where the router puts the page
+@Component({
+  selector: 'iv-shell',
+  imports: [
+    MatIcon,
+    MatIconButton,
+    MatSidenav,
+    MatSidenavContainer,
+    MatSidenavContent,
+    MatToolbar,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    UserMenu,
+  ],
+  templateUrl: './shell.html',
+  styleUrl: './shell.scss',
+  host: { '[class.narrow]': 'narrow()' },
+})
+export class Shell {
+  protected readonly navItems = NAV_ITEMS;
+
+  protected readonly narrow = toSignal(
+    inject(BreakpointObserver)
+      .observe(NARROW_VIEWPORT)
+      .pipe(map((state) => state.matches)),
+    { initialValue: false },
+  );
+
+  // On a narrow screen the rail covers the page, so it closes once a section is chosen
+  protected closeRailIfOver(rail: MatSidenav): void {
+    if (this.narrow()) {
+      rail.close();
+    }
+  }
+}

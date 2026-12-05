@@ -1,0 +1,54 @@
+<button type="button" class="skip-link" (click)="main.focus()">Skip to content</button>
+
+<mat-toolbar class="top-bar">
+  @if (narrow()) {
+    <button
+      matIconButton
+      type="button"
+      class="top-bar__menu"
+      aria-label="Open navigation"
+      [attr.aria-expanded]="rail.opened"
+      (click)="rail.open()"
+    >
+      <mat-icon>menu</mat-icon>
+    </button>
+  }
+  <a class="brand" routerLink="/">
+    <svg class="brand__dial" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="12" cy="12" r="3.5" />
+      <path d="M12 2v6.5M12 15.5V22M2 12h6.5M15.5 12H22" />
+    </svg>
+    <span class="brand__name">IronVault</span>
+  </a>
+  <iv-user-menu class="top-bar__user" />
+</mat-toolbar>
+
+<mat-sidenav-container class="frame">
+  <mat-sidenav #rail class="rail" [mode]="narrow() ? 'over' : 'side'" [opened]="!narrow()">
+    <nav aria-label="Main">
+      <ul class="rail__list">
+        @for (item of navItems; track item.path) {
+          <li>
+            <a
+              class="rail-link"
+              [routerLink]="item.path"
+              routerLinkActive="rail-link--current"
+              ariaCurrentWhenActive="page"
+              (click)="closeRailIfOver(rail)"
+            >
+              <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+              <span class="rail-link__label">{{ item.label }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    </nav>
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <main #main class="page" tabindex="-1">
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>
