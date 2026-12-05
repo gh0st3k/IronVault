@@ -73,6 +73,22 @@ describe('Session', () => {
     expect(session.loggedIn()).toBe(false);
   });
 
+  it.each([
+    ['not a JWT at all', 'not-a-token'],
+    ['a payload that is not base64', 'eyJhbGciOiJIUzI1NiJ9.%%%.signature'],
+    ['a payload that is not JSON', `eyJhbGciOiJIUzI1NiJ9.${btoa('not json')}.signature`],
+    ['no subject', fakeJwt({ roles: ['CUSTOMER'], exp: 1_900_000_000 })],
+    ['no expiry', fakeJwt({ sub: '42', roles: ['CUSTOMER'] })],
+    ['roles that are not a list', fakeJwt({ sub: '42', roles: 'CUSTOMER', exp: 1_900_000_000 })],
+    ['roles that are not text', fakeJwt({ sub: '42', roles: [1], exp: 1_900_000_000 })],
+  ])('refuses an access token with %s and stays logged out', async (_case, accessToken) => {
+    const login = session.login({ email: 'ana@example.com', password: 'a-long-password' });
+    http.expectOne('/api/auth/login').flush({ accessToken, tokenType: 'Bearer', expiresIn: 900 });
+
+    await expect(login).rejects.toThrow('The access token is not a valid JWT.');
+    expect(session.loggedIn()).toBe(false);
+  });
+
   it('keeps the token in memory only, never in web storage or cookies', async () => {
     await logIn(['CUSTOMER']);
 

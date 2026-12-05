@@ -79,14 +79,35 @@ export class Session {
 }
 
 // Reads the payload of the JWT to know who is logged in and with which roles. Only for the screen:
-// the API checks the signature and the roles again on every request
+// the API checks the signature and the roles again on every request. A token without the three
+// claims the app relies on is refused whole, so no screen ever runs on a half-read session
 function readClaims(token: string): Claims {
-  const payload = token.split('.')[1] ?? '';
-  const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
-  const json = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')));
-  return {
-    sub: String(json.sub),
-    roles: Array.isArray(json.roles) ? json.roles : [],
-    exp: Number(json.exp),
-  };
+  const json = decodePayload(token);
+  const { sub, roles, exp } = json ?? {};
+  if (
+    typeof sub !== 'string' ||
+    typeof exp !== 'number' ||
+    !Number.isFinite(exp) ||
+    !Array.isArray(roles) ||
+    !roles.every((role) => typeof role === 'string')
+  ) {
+    throw new Error('The access token is not a valid JWT.');
+  }
+  return { sub, roles, exp };
+}
+
+// The middle part of header.payload.signature, as JSON in base64url. Undefined when the token does
+// not have that shape, instead of the raw SyntaxError of atob or JSON.parse
+function decodePayload(token: string): Record<string, unknown> | undefined {
+  const parts = token.split('.');
+  if (parts.length !== 3) {
+    return undefined;
+  }
+  const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+  try {
+    const json: unknown = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')));
+    return typeof json === 'object' && json !== null ? (json as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
 }
