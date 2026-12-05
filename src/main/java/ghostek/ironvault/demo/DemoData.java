@@ -1,0 +1,178 @@
+package ghostek.ironvault.demo;
+
+import ghostek.ironvault.account.AccountCurrency;
+import ghostek.ironvault.account.AccountService;
+import ghostek.ironvault.account.AccountType;
+import ghostek.ironvault.account.dto.AccountRequest;
+import ghostek.ironvault.card.CardService;
+import ghostek.ironvault.customer.CustomerService;
+import ghostek.ironvault.customer.DocumentType;
+import ghostek.ironvault.customer.dto.CustomerRequest;
+import ghostek.ironvault.transaction.TransactionService;
+import ghostek.ironvault.transaction.TransferService;
+import ghostek.ironvault.transaction.dto.MovementRequest;
+import ghostek.ironvault.transaction.dto.TransferRequest;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+// A bank that looks used, the same at every start, for the presentation. Only with the demo profile
+// (@Profile), and only once: if Ana is there, the data is there. Everything goes through the services, acting
+// as each customer, so the rules, the ledger and the events are the real ones
+@Slf4j
+@Component
+@Profile("demo")
+@RequiredArgsConstructor
+public class DemoData implements ApplicationRunner {
+
+    // The demo logins are in the README; this password is for the demo profile only
+    static final String PASSWORD = "IronVault-Demo-26";
+    static final String ANA_EMAIL = "ana@ironvault.example";
+
+    private final CustomerService customerService;
+    private final AccountService accountService;
+    private final CardService cardService;
+    private final TransactionService transactionService;
+    private final TransferService transferService;
+    private final JdbcTemplate jdbc;
+
+    // Day of the month being written (days ago) and how many movements that day already has
+    private int day = Integer.MAX_VALUE;
+    private int movementOfDay;
+
+    @Override
+    public void run(ApplicationArguments args) {
+        if (customerService.findByEmail(ANA_EMAIL).isPresent()) {
+            log.info("Demo data already loaded");
+            return;
+        }
+
+        long ana = register(DocumentType.DNI, "ES", "12345678Z", "Ana", "García", "López", ANA_EMAIL,
+                "+34 600 111 222", "Rúa do Franco 12, Santiago de Compostela", LocalDate.of(1994, 3, 14));
+        long bruno = register(DocumentType.PASSPORT, "PT", "P4821937", "Bruno", "Costa", null,
+                "bruno@ironvault.example", "+351 912 345 678", "Rua de Santa Catarina 80, Porto",
+                LocalDate.of(1991, 7, 2));
+        long carla = register(DocumentType.NIE, "ES", "X1234567L", "Carla", "Méndez", "Rivas",
+                "carla@ironvault.example", "+34 611 333 444", "Calle Mayor 5, Madrid", LocalDate.of(1998, 11, 23));
+
+        String anaChecking = open(ana, AccountType.CHECKING, AccountCurrency.EUR);
+        String anaSavings = open(ana, AccountType.SAVINGS, AccountCurrency.EUR);
+        String brunoEuro = open(bruno, AccountType.CHECKING, AccountCurrency.EUR);
+        String brunoDollar = open(bruno, AccountType.CHECKING, AccountCurrency.USD);
+        String carlaChecking = open(carla, AccountType.CHECKING, AccountCurrency.EUR);
+        as(ana, () -> cardService.issue(anaChecking));
+        as(bruno, () -> cardService.issue(brunoEuro));
+
+        // A month, oldest first: the dates are set from these days once everything is written
+        deposit(30, ana, anaChecking, "2450.00", "Salary November");
+        deposit(30, bruno, brunoEuro, "1980.00", "Salary November");
+        deposit(30, carla, carlaChecking, "1620.00", "Salary November");
+        deposit(30, bruno, brunoDollar, "500.00", "Freelance invoice 2026-11");
+        withdraw(29, ana, anaChecking, "750.00", "Rent November");
+        transfer(29, ana, anaChecking, anaSavings, "300.00", "Monthly savings");
+        withdraw(27, bruno, brunoEuro, "64.30", "Supermarket");
+        transfer(25, bruno, brunoEuro, anaChecking, "42.50", "Dinner at Casa Marcelo");
+        withdraw(22, carla, carlaChecking, "120.00", "Electricity bill");
+        transfer(22, carla, carlaChecking, brunoEuro, "35.00", "Concert tickets");
+        withdraw(20, ana, anaChecking, "58.90", "Pharmacy");
+        transfer(18, ana, anaChecking, carlaChecking, "400.00", "Flat deposit share");
+        withdraw(15, bruno, brunoDollar, "45.00", "Software subscription");
+        withdraw(12, ana, anaChecking, "82.15", "Supermarket");
+        withdraw(12, carla, carlaChecking, "23.40", "Bookshop");
+        transfer(9, bruno, brunoEuro, carlaChecking, "18.00", "Cinema");
+        deposit(6, ana, anaSavings, "150.00", "Birthday gift");
+        withdraw(4, bruno, brunoEuro, "230.00", "Train tickets");
+        transfer(2, carla, carlaChecking, anaChecking, "25.00", "Lunch");
+        withdraw(1, ana, anaChecking, "40.00", "Cash withdrawal");
+
+        // The customers, their accounts and cards are older than the first salary
+        OffsetDateTime joined = startOfDay(32);
+        jdbc.update("update customers set created_at = ? where email like '%@ironvault.example'", joined);
+        jdbc.update("""
+                update accounts set created_at = ? where customer_id in
+                (select id from customers where email like '%@ironvault.example')
+                """, joined.plusDays(1));
+        jdbc.update("""
+                update cards set created_at = ? where account_id in (select a.id from accounts a join customers c
+                on c.id = a.customer_id where c.email like '%@ironvault.example')
+                """, joined.plusDays(1));
+        log.info("Demo data loaded: 3 customers, 5 accounts, 2 cards and a month of movements");
+    }
+
+    private long register(DocumentType type, String country, String number, String firstName, String firstSurname,
+                          String secondSurname, String email, String phone, String address, LocalDate birthDate) {
+        return customerService.registerCustomer(new CustomerRequest(type, country, number, PASSWORD, PASSWORD,
+                firstName, firstSurname, secondSurname, email, phone, address, birthDate)).id();
+    }
+
+    private String open(long customerId, AccountType type, AccountCurrency currency) {
+        return as(customerId, () -> accountService.open(customerId, new AccountRequest(type, currency)).iban());
+    }
+
+    private void deposit(int daysAgo, long customerId, String iban, String amount, String description) {
+        long id = as(customerId, () -> transactionService.deposit(iban, movement(amount, description)).id());
+        jdbc.update("update transactions set created_at = ? where id = ?", nextMoment(daysAgo), id);
+    }
+
+    private void withdraw(int daysAgo, long customerId, String iban, String amount, String description) {
+        long id = as(customerId, () -> transactionService.withdraw(iban, movement(amount, description)).id());
+        jdbc.update("update transactions set created_at = ? where id = ?", nextMoment(daysAgo), id);
+    }
+
+    // The transfer and its two ledger rows share one moment, as they share one database transaction
+    private void transfer(int daysAgo, long customerId, String from, String to, String amount, String description) {
+        long id = as(customerId, () -> transferService.transfer(UUID.randomUUID(),
+                new TransferRequest(from, to, new BigDecimal(amount), description)).id());
+        OffsetDateTime moment = nextMoment(daysAgo);
+        jdbc.update("update transfers set created_at = ? where id = ?", moment, id);
+        jdbc.update("update transactions set created_at = ? where transfer_id = ?", moment, id);
+    }
+
+    private static MovementRequest movement(String amount, String description) {
+        return new MovementRequest(new BigDecimal(amount), description);
+    }
+
+    // Movements of the same day an hour and a half apart from 09:00, so their times follow their ids
+    private OffsetDateTime nextMoment(int daysAgo) {
+        if (daysAgo != day) {
+            day = daysAgo;
+            movementOfDay = 0;
+        }
+        return startOfDay(daysAgo).plusHours(9).plusMinutes(97L * movementOfDay++);
+    }
+
+    private static OffsetDateTime startOfDay(int daysAgo) {
+        return OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.DAYS).minusDays(daysAgo);
+    }
+
+    // The services check who is calling (@PreAuthorize): run the call as that customer, as a token would,
+    // with their id as the name and the CUSTOMER role, and leave no one logged in afterwards
+    private static <T> T as(long customerId, Supplier<T> call) {
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(String.valueOf(customerId),
+                null, List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER"))));
+        SecurityContextHolder.setContext(context);
+        try {
+            return call.get();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+}
