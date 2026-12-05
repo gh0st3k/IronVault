@@ -340,6 +340,19 @@ describe('Register', () => {
     expect(document.activeElement).toBe(alert);
   });
 
+  it('says the bank cannot be reached when the network is down', async () => {
+    await fillIn();
+
+    await createAccount();
+    backend.expectOne('/api/customers').error(new ProgressEvent('error'));
+    await settle();
+
+    const alert = page().querySelector<HTMLElement>('[role="alert"]')!;
+    expect(alert.textContent).toContain('IronVault cannot be reached right now');
+    expect(document.activeElement).toBe(alert);
+    expect(TestBed.inject(Router).url).toBe('/register');
+  });
+
   it('takes the refusal away once the visitor changes a field', async () => {
     await refuse(400, {
       title: 'Bad Request',
