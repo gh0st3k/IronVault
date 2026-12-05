@@ -100,6 +100,25 @@ describe('authInterceptor', () => {
     expect(TestBed.inject(Session).notice()).toBeNull();
   });
 
+  it('never sends the token with a login, nor ends the session when that login fails', async () => {
+    await logIn();
+    const harness = await RouterTestingHarness.create('/login');
+    const session = TestBed.inject(Session);
+
+    const login = session.login({ email: 'ana@example.com', password: 'wrong' });
+    const request = backend.expectOne('/api/auth/login');
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush(
+      { title: 'Authentication failed', status: 401, detail: 'Invalid email or password' },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+    await expect(login).rejects.toBeInstanceOf(HttpErrorResponse);
+    await harness.fixture.whenStable();
+
+    expect(session.loggedIn()).toBe(true);
+    expect(session.notice()).toBeNull();
+  });
+
   it('sends no token while nobody is logged in', () => {
     http.get('/api/customers/42').subscribe({ error: () => {} });
 
