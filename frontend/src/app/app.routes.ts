@@ -20,6 +20,7 @@ export const routes: Routes = [
         path: 'notifications',
         loadChildren: () => import('./features/notification/notification.routes'),
       },
+      { path: 'customers', loadChildren: () => import('./features/customer/customer.routes') },
     ],
   },
   { path: '**', redirectTo: '' },
