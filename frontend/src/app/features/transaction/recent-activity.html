@@ -18,10 +18,13 @@
     @if (movements().length === 0) {
       <p class="none">No movements yet. Deposits, withdrawals and transfers will appear here.</p>
     }
-    @if (page.value().nextCursor; as nextCursor) {
-      <button matButton="outlined" type="button" class="more" (click)="loadMore(nextCursor)">
-        Load more
-      </button>
+    <!-- A refresh keeps the old page as the value; its cursor must not win over the newest page -->
+    @if (!page.isLoading()) {
+      @if (page.value().nextCursor; as nextCursor) {
+        <button matButton="outlined" type="button" class="more" (click)="loadMore(nextCursor)">
+          Load more
+        </button>
+      }
     }
   }
 </section>

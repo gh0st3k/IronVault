@@ -94,6 +94,18 @@ describe('RecentActivity', () => {
     expect(loadMore()).toBeUndefined();
   });
 
+  it('offers no Load more while the newest movements are read again', async () => {
+    await answer(feedRequest(), { data: [movement(5), movement(4)], nextCursor: 4 });
+
+    fixture.componentInstance.refresh();
+    await settle();
+
+    expect(loadMore()).toBeUndefined();
+    await answer(feedRequest(), { data: [movement(6), movement(5)], nextCursor: 5 });
+    expect(descriptions()).toEqual(['Movement 6', 'Movement 5']);
+    expect(loadMore()).toBeDefined();
+  });
+
   it('says so when the account has no movements yet', async () => {
     await answer(feedRequest(), { data: [], nextCursor: null });
 
