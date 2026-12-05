@@ -1,35 +1,92 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { logInAs } from '../../../testing/log-in';
+import { Session } from '../auth/session';
 import { UserMenu } from './user-menu';
+
+@Component({ imports: [UserMenu], template: '<iv-user-menu />' })
+class TopBar {}
 
 describe('UserMenu', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: '', component: TopBar },
+          { path: 'login', component: TopBar },
+        ]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
   });
 
-  it('opens from a labelled button in the top bar', async () => {
-    const fixture = TestBed.createComponent(UserMenu);
-    const loader = TestbedHarnessEnvironment.loader(fixture);
-
+  async function openMenu(): Promise<{ menu: MatMenuHarness; harness: RouterTestingHarness }> {
+    const harness = await RouterTestingHarness.create('/');
+    const loader = TestbedHarnessEnvironment.loader(harness.fixture);
     const menu = await loader.getHarness(MatMenuHarness.with({ selector: '[aria-label="User menu"]' }));
     await menu.open();
+    return { menu, harness };
+  }
+
+  // The text of an item also holds the name of its icon, which is hidden from screen readers
+  async function itemTexts(menu: MatMenuHarness): Promise<string[]> {
+    const items = await menu.getItems();
+    return Promise.all(items.map((item) => item.getText()));
+  }
+
+  function menuPanelText(): string {
+    return document.querySelector('.mat-mdc-menu-panel')?.textContent ?? '';
+  }
+
+  it('opens from a labelled button in the top bar', async () => {
+    const { menu } = await openMenu();
 
     expect(await menu.isOpen()).toBe(true);
   });
 
   it('offers to log in while nobody is logged in', async () => {
-    const fixture = TestBed.createComponent(UserMenu);
-    const menu = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
+    const { menu } = await openMenu();
 
-    await menu.open();
     const items = await menu.getItems();
 
-    // The text of an item also holds the name of its icon, which is hidden from screen readers
-    expect(await Promise.all(items.map((item) => item.getText()))).toEqual([
-      expect.stringMatching(/Log in$/),
-    ]);
+    expect(await itemTexts(menu)).toEqual([expect.stringMatching(/Log in$/)]);
     expect(await (await items[0].host()).getAttribute('href')).toBe('/login');
+  });
+
+  it('shows who is logged in and the way out', async () => {
+    await logInAs(['CUSTOMER'], 'ana@example.com');
+
+    const { menu } = await openMenu();
+
+    expect(menuPanelText()).toContain('ana@example.com');
+    expect(menuPanelText()).toContain('Customer');
+    expect(await itemTexts(menu)).toEqual([expect.stringMatching(/Log out$/)]);
+  });
+
+  it('names the administrator as such', async () => {
+    await logInAs(['ADMIN'], 'admin@ironvault.example');
+
+    await openMenu();
+
+    expect(menuPanelText()).toContain('admin@ironvault.example');
+    expect(menuPanelText()).toContain('Administrator');
+  });
+
+  it('logs out and goes to the login page', async () => {
+    await logInAs(['CUSTOMER']);
+    const { menu, harness } = await openMenu();
+
+    await menu.clickItem({ text: /Log out$/ });
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Session).loggedIn()).toBe(false);
+    expect(TestBed.inject(Router).url).toBe('/login');
   });
 });
