@@ -1,23 +1,65 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
+import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { Session } from '../auth/session';
 
 // The menu at the right of the top bar: who is using the app, and the way in or out
 @Component({
   selector: 'iv-user-menu',
-  imports: [MatIcon, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, RouterLink],
+  imports: [MatDivider, MatIcon, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, RouterLink],
   template: `
     <button matIconButton type="button" aria-label="User menu" [matMenuTriggerFor]="menu">
       <mat-icon>account_circle</mat-icon>
     </button>
     <mat-menu #menu="matMenu" xPosition="before">
-      <a mat-menu-item routerLink="/login">
-        <mat-icon aria-hidden="true">login</mat-icon>
-        <span>Log in</span>
-      </a>
+      @if (session.loggedIn()) {
+        <div class="who">
+          <span class="who__email">{{ session.email() }}</span>
+          <span class="who__role">{{ role() }}</span>
+        </div>
+        <mat-divider />
+        <button mat-menu-item type="button" (click)="logOut()">
+          <mat-icon aria-hidden="true">logout</mat-icon>
+          <span>Log out</span>
+        </button>
+      } @else {
+        <a mat-menu-item routerLink="/login">
+          <mat-icon aria-hidden="true">login</mat-icon>
+          <span>Log in</span>
+        </a>
+      }
     </mat-menu>
   `,
+  styles: `
+    .who {
+      display: flex;
+      flex-direction: column;
+      padding: var(--iv-space-3) var(--iv-space-4);
+    }
+
+    .who__email {
+      color: var(--iv-color-ink);
+      font-weight: var(--iv-font-weight-medium);
+    }
+
+    .who__role {
+      color: var(--iv-color-slate);
+      font-size: var(--iv-font-size-sm);
+    }
+  `,
 })
-export class UserMenu {}
+export class UserMenu {
+  protected readonly session = inject(Session);
+  private readonly router = inject(Router);
+
+  protected readonly role = computed(() => (this.session.isAdmin() ? 'Administrator' : 'Customer'));
+
+  // Only forgets the token for now; once the logout endpoint exists (#57) it will also be revoked there
+  protected logOut(): void {
+    this.session.logout();
+    void this.router.navigateByUrl('/login');
+  }
+}

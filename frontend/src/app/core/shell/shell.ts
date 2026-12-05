@@ -7,6 +7,7 @@ import { MatSidenav, MatSidenavContainer, MatSidenavContent } from '@angular/mat
 import { MatToolbar } from '@angular/material/toolbar';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
+import { Brand } from '../../shared/brand';
 import { UserMenu } from './user-menu';
 
 interface NavItem {
@@ -33,6 +34,7 @@ const NARROW_VIEWPORT = '(max-width: 959.98px)';
 @Component({
   selector: 'iv-shell',
   imports: [
+    Brand,
     MatIcon,
     MatIconButton,
     MatSidenav,

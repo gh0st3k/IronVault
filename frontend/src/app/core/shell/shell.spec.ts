@@ -6,7 +6,7 @@ import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatSidenavHarness } from '@angular/material/sidenav/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { Shell } from './shell';
 
 @Component({ template: '' })
@@ -98,5 +98,36 @@ describe('Shell', () => {
     await (await loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Open navigation"]' }))).click();
 
     expect(await rail.isOpen()).toBe(true);
+  });
+
+  it('tells assistive technology whether the folded navigation is open', async () => {
+    viewportIsNarrow(true);
+    const harness = await RouterTestingHarness.create('/');
+    const root: HTMLElement = harness.fixture.nativeElement;
+    const menuButton = root.querySelector('[aria-label="Open navigation"]')!;
+    expect(menuButton.getAttribute('aria-expanded')).toBe('false');
+
+    menuButton.dispatchEvent(new MouseEvent('click'));
+    await harness.fixture.whenStable();
+    expect(menuButton.getAttribute('aria-expanded')).toBe('true');
+
+    // Escape closes the rail from inside, without going through the button
+    root
+      .querySelector('mat-sidenav')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27 }));
+    await harness.fixture.whenStable();
+    expect(menuButton.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('keeps the menu button in step when the screen turns narrow', async () => {
+    const viewport = new BehaviorSubject<BreakpointState>({ matches: false, breakpoints: {} });
+    TestBed.overrideProvider(BreakpointObserver, { useValue: { observe: () => viewport } });
+    const harness = await RouterTestingHarness.create('/');
+
+    viewport.next({ matches: true, breakpoints: {} });
+    await harness.fixture.whenStable();
+
+    const menuButton = harness.fixture.nativeElement.querySelector('[aria-label="Open navigation"]');
+    expect(menuButton.getAttribute('aria-expanded')).toBe('false');
   });
 });

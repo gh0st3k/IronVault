@@ -43,14 +43,28 @@ src/
   styles.scss                theme and design tokens (see "Look")
   _theme-colors.scss         Material 3 palettes of the brand colors
   app/
-    app.config.ts            providers: router, icons, page titles
+    app.config.ts            providers: router, HTTP client with the auth interceptor, icons, titles
     app.routes.ts            one lazy route per feature, inside the shell or outside it
-    core/                    the shell (top bar, navigation, user menu) and app-wide services
-    shared/                  pipes every feature uses, like the IBAN pipe
+    core/                    the shell, the session and its guards, API error messages
+    shared/                  pipes and small components every feature uses, like the IBAN pipe
     features/<name>/         one folder per feature, with its own <name>.routes.ts
+  testing/                   helpers for the tests only (a fake token, logging in)
 ```
 
 Each feature adds its pages to its own `<name>.routes.ts`, never to `app.routes.ts`.
+
+### The session
+
+Logging in (`features/auth`) posts the email and password to `POST /api/auth/login`. The session service
+(`core/auth/session.ts`) keeps the access token and its claims (`sub`, `roles`, `exp`) in signals, in memory
+only, never in `localStorage`, `sessionStorage` or a cookie, so a reload means logging in again. A token
+without valid `sub`, `exp` and `roles` claims is refused at login. The interceptor adds
+`Authorization: Bearer <token>` to `/api/` requests and to nothing else, never to the login itself; when the
+API answers 401 to a request that carried the current token, the session ends and the user goes back to the
+login page with a notice and a `returnUrl`, which the login page follows only to a path inside the app. The
+`loggedInGuard` and `adminGuard` (`canMatch`) keep pages from users who may not see them and end a session
+whose `exp` has passed; the `guestGuard` keeps a logged-in user away from the login page. The API checks the
+token and the role again on every request.
 
 The fonts (IBM Plex Sans, Material Symbols) are installed from npm and bundled with the app, so nothing is
 loaded from a CDN. Both are under the SIL Open Font License 1.1.

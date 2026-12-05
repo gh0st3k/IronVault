@@ -1,0 +1,99 @@
+// The login page is the frame of the app before it fills in: the iron bar with the brand, the iron
+// rail still empty, and the form on the paper. Below 960 px the rail folds away, as in the shell
+.login {
+  display: grid;
+  grid-template-areas:
+    'bar bar'
+    'rail paper';
+  grid-template-columns: var(--iv-rail-width) 1fr;
+  grid-template-rows: var(--iv-topbar-height) 1fr;
+  min-height: 100dvh;
+}
+
+.bar {
+  display: flex;
+  grid-area: bar;
+  align-items: center;
+  padding-inline: var(--iv-space-5);
+  background: var(--iv-color-iron);
+  color: var(--iv-color-on-iron);
+}
+
+.rail {
+  grid-area: rail;
+  background: var(--iv-color-iron);
+}
+
+.paper {
+  display: flex;
+  grid-area: paper;
+  justify-content: center;
+  padding: var(--iv-space-7) var(--iv-space-4);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 28rem;
+  height: fit-content;
+  padding: var(--iv-space-6);
+  border: var(--iv-border-width) solid var(--iv-color-hairline);
+  border-radius: var(--iv-radius-panel);
+  background: var(--iv-color-surface);
+
+  .iv-lead {
+    margin-bottom: var(--iv-space-5);
+  }
+}
+
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--iv-space-2);
+  margin: 0 0 var(--iv-space-5);
+  padding: var(--iv-space-3) var(--iv-space-4);
+  border-radius: var(--iv-radius-control);
+  font-size: var(--iv-font-size-sm);
+}
+
+.message--notice {
+  background: var(--mat-sys-surface-container);
+  color: var(--iv-color-ink);
+}
+
+.message--problem {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.submit {
+  margin-top: var(--iv-space-2);
+}
+
+// The same breakpoint as the shell (59.99em is 959.98 px at the default font size)
+@media (max-width: 59.99em) {
+  .login {
+    grid-template-areas:
+      'bar'
+      'paper';
+    grid-template-columns: 1fr;
+  }
+
+  .bar {
+    padding-inline: var(--iv-space-4);
+  }
+
+  .rail {
+    display: none;
+  }
+
+  .paper {
+    padding: var(--iv-space-5) var(--iv-space-4);
+  }
+
+  .card {
+    padding: var(--iv-space-5);
+  }
+}
