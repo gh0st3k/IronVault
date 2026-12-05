@@ -23,6 +23,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -52,6 +53,7 @@ public class DemoData implements ApplicationRunner {
     private final TransactionService transactionService;
     private final TransferService transferService;
     private final JdbcTemplate jdbc;
+    private final TransactionTemplate transactionTemplate;
 
     // Day of the month being written (days ago) and how many movements that day already has
     private int day = Integer.MAX_VALUE;
@@ -63,7 +65,13 @@ public class DemoData implements ApplicationRunner {
             log.info("Demo data already loaded");
             return;
         }
+        // One transaction for the whole seed: the services' @Transactional methods join it (REQUIRED), so a
+        // failure halfway leaves nothing behind, and the check above can trust that Ana means everything
+        transactionTemplate.executeWithoutResult(status -> seed());
+        log.info("Demo data loaded: 3 customers, 5 accounts, 2 cards and a month of movements");
+    }
 
+    private void seed() {
         long ana = register(DocumentType.DNI, "ES", "12345678Z", "Ana", "García", "López", ANA_EMAIL,
                 "+34 600 111 222", "Rúa do Franco 12, Santiago de Compostela", LocalDate.of(1994, 3, 14));
         long bruno = register(DocumentType.PASSPORT, "PT", "P4821937", "Bruno", "Costa", null,
@@ -113,7 +121,6 @@ public class DemoData implements ApplicationRunner {
                 update cards set created_at = ? where account_id in (select a.id from accounts a join customers c
                 on c.id = a.customer_id where c.email like '%@ironvault.example')
                 """, joined.plusDays(1));
-        log.info("Demo data loaded: 3 customers, 5 accounts, 2 cards and a month of movements");
     }
 
     private long register(DocumentType type, String country, String number, String firstName, String firstSurname,
