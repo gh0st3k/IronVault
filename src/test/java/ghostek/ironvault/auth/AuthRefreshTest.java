@@ -4,9 +4,11 @@ import ghostek.ironvault.TestcontainersConfiguration;
 import ghostek.ironvault.customer.Customer;
 import ghostek.ironvault.customer.CustomerRepository;
 import ghostek.ironvault.customer.DocumentType;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -18,13 +20,15 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// Refresh tokens (course page 26, kept in an HttpOnly cookie instead of the JSON body, so a script in
-// the page can never read them)
+// Refresh tokens with rotation (course page 26, kept in an HttpOnly cookie instead of the JSON body, so a
+// script in the page can never read them)
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -44,6 +48,12 @@ class AuthRefreshTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Value("${app.admin.email}")
+    private String adminEmail;
+
+    @Value("${app.admin.password}")
+    private String adminPassword;
+
     private Customer ana;
 
     @BeforeEach
@@ -60,17 +70,76 @@ class AuthRefreshTest {
         String setCookie = login.getResponse().getHeader(HttpHeaders.SET_COOKIE);
         assertThat(setCookie).startsWith("refresh_token=")
                 .contains("Path=/api/auth", "Max-Age=604800", "Secure", "HttpOnly", "SameSite=Strict");
-        assertThat(login.getResponse().getCookie("refresh_token").getValue()).hasSizeGreaterThanOrEqualTo(43);
+        assertThat(refreshCookie(login).getValue()).hasSizeGreaterThanOrEqualTo(43);
     }
 
     // The token itself is never stored, only its SHA-256
     @Test
     void login_storesOnlyTheHashOfTheRefreshToken() throws Exception {
-        String token = login("ana@example.com", PASSWORD).getResponse().getCookie("refresh_token").getValue();
+        String token = refreshCookie(login("ana@example.com", PASSWORD)).getValue();
 
         assertThat(jdbc.queryForObject("select count(*) from refresh_tokens where token_hash = ?", Long.class,
                 token)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from refresh_tokens", Long.class)).isEqualTo(1);
+    }
+
+    @Test
+    void refresh_givesANewAccessTokenAndRotatesTheCookie() throws Exception {
+        Cookie first = refreshCookie(login("ana@example.com", PASSWORD));
+
+        MvcResult refreshed = mockMvc.perform(post("/api/auth/refresh").cookie(first))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andReturn();
+        Cookie second = refreshCookie(refreshed);
+
+        assertThat(second.getValue()).isNotEqualTo(first.getValue());
+        mockMvc.perform(post("/api/auth/refresh").cookie(second)).andExpect(status().isOk());
+    }
+
+    // A used token coming back means someone has a copy: the whole family is revoked, the thief's and the
+    // customer's tokens alike
+    @Test
+    void refresh_withAnAlreadyUsedToken_revokesTheWholeFamily() throws Exception {
+        Cookie first = refreshCookie(login("ana@example.com", PASSWORD));
+        Cookie second = refreshCookie(mockMvc.perform(post("/api/auth/refresh").cookie(first))
+                .andExpect(status().isOk()).andReturn());
+
+        mockMvc.perform(post("/api/auth/refresh").cookie(first))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.title").value("Session ended"));
+        mockMvc.perform(post("/api/auth/refresh").cookie(second))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void refresh_afterTheCustomerWasClosed_returns401() throws Exception {
+        Cookie cookie = refreshCookie(login("ana@example.com", PASSWORD));
+        ana.setClosedAt(OffsetDateTime.now());
+        customerRepository.save(ana);
+
+        mockMvc.perform(post("/api/auth/refresh").cookie(cookie)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void refresh_expiredUnknownOrMissing_returns401() throws Exception {
+        Cookie cookie = refreshCookie(login("ana@example.com", PASSWORD));
+        jdbc.update("update refresh_tokens set expires_at = now() - interval '1 minute'");
+
+        mockMvc.perform(post("/api/auth/refresh").cookie(cookie)).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/auth/refresh").cookie(new Cookie("refresh_token", "not-a-token")))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/auth/refresh")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void refresh_asAdmin_returns200() throws Exception {
+        Cookie cookie = refreshCookie(login(adminEmail, adminPassword));
+
+        mockMvc.perform(post("/api/auth/refresh").cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty());
     }
 
     private MvcResult login(String email, String password) throws Exception {
@@ -79,6 +148,12 @@ class AuthRefreshTest {
                         .content("{\"email\": \"%s\", \"password\": \"%s\"}".formatted(email, password)))
                 .andExpect(status().isOk())
                 .andReturn();
+    }
+
+    private static Cookie refreshCookie(MvcResult result) {
+        Cookie cookie = result.getResponse().getCookie("refresh_token");
+        assertThat(cookie).as("refresh_token cookie").isNotNull();
+        return new Cookie(cookie.getName(), cookie.getValue());
     }
 
     private Customer ana() {

@@ -14,7 +14,8 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
 
-// Refresh tokens, as on course page 26: an opaque random value, stored only as its hash
+// Refresh tokens with rotation, as on course page 26: an opaque random value, stored only as its hash, used
+// once. Using it gives a new one of the same family; a used one coming back revokes the family
 @Service
 @RequiredArgsConstructor
 public class RefreshTokenService {
@@ -25,10 +26,32 @@ public class RefreshTokenService {
 
     private final RefreshTokenRepository refreshTokenRepository;
 
+    public record Rotation(String subject, String refreshToken) {
+    }
+
     // A login starts a new family
     @Transactional
     public String issue(String subject) {
         return save(subject, UUID.randomUUID());
+    }
+
+    // noRollbackFor: when a used token comes back, the revocation of its family must be saved even though the
+    // method then refuses with 401 (by default an unchecked exception would roll it back)
+    @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
+    public Rotation rotate(String refreshToken) {
+        RefreshToken current = refreshTokenRepository.findByTokenHashForUpdate(hash(refreshToken))
+                .orElseThrow(() -> new InvalidRefreshTokenException("Unknown refresh token"));
+        OffsetDateTime now = OffsetDateTime.now();
+        if (current.getRevokedAt() != null) {
+            // Someone has a copy: end the session for the copy and the original alike
+            refreshTokenRepository.revokeFamily(current.getFamilyId(), now);
+            throw new InvalidRefreshTokenException("Refresh token used twice; session revoked");
+        }
+        if (!current.getExpiresAt().isAfter(now)) {
+            throw new InvalidRefreshTokenException("Refresh token expired");
+        }
+        current.setRevokedAt(now);
+        return new Rotation(current.getSubject(), save(current.getSubject(), current.getFamilyId()));
     }
 
     private String save(String subject, UUID familyId) {

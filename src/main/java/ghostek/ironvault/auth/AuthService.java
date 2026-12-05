@@ -2,12 +2,17 @@ package ghostek.ironvault.auth;
 
 import ghostek.ironvault.auth.dto.LoginRequest;
 import ghostek.ironvault.auth.dto.TokenResponse;
+import ghostek.ironvault.common.exception.ResourceNotFoundException;
+import ghostek.ironvault.common.security.AdminAccount;
+import ghostek.ironvault.customer.Customer;
+import ghostek.ironvault.customer.CustomerService;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -17,12 +22,14 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
+    private final CustomerService customerService;
 
     public AuthService(AuthenticationManager authenticationManager, JwtService jwtService,
-                       RefreshTokenService refreshTokenService) {
+                       RefreshTokenService refreshTokenService, CustomerService customerService) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
+        this.customerService = customerService;
     }
 
     // As in course page 26: the AuthenticationManager calls LoginUserDetailsService, checks the Argon2id
@@ -41,6 +48,34 @@ public class AuthService {
 
         // auth.getName() is the customer id, or "admin" for the admin (see LoginUserDetailsService)
         return session(auth.getName(), roles, refreshTokenService.issue(auth.getName()));
+    }
+
+    // A new access token for the refresh token's subject, and the next refresh token. The roles are worked
+    // out again rather than stored, so a customer closed since the login cannot come back.
+    // noRollbackFor: the rotation and any revocation stay saved when the answer is 401
+    @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
+    public LoginResult refresh(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new InvalidRefreshTokenException("No refresh token");
+        }
+        RefreshTokenService.Rotation rotation = refreshTokenService.rotate(refreshToken);
+        return session(rotation.subject(), rolesOf(rotation.subject()), rotation.refreshToken());
+    }
+
+    private List<String> rolesOf(String subject) {
+        if (AdminAccount.USERNAME.equals(subject)) {
+            return List.of("ADMIN");
+        }
+        Customer customer;
+        try {
+            customer = customerService.getById(Long.valueOf(subject));
+        } catch (NumberFormatException | ResourceNotFoundException e) {
+            throw new InvalidRefreshTokenException("Refresh token for an unknown subject");
+        }
+        if (customer.isClosed()) {
+            throw new InvalidRefreshTokenException("Customer " + subject + " is closed");
+        }
+        return List.of("CUSTOMER");
     }
 
     private LoginResult session(String subject, List<String> roles, String refreshToken) {

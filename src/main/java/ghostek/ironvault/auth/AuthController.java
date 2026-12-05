@@ -10,6 +10,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -40,11 +41,35 @@ public class AuthController {
         return withRefreshCookie(authService.login(request));
     }
 
+    // POST /api/auth/refresh: no access token needed, only the cookie. 200 with a new access token and a new
+    // cookie; the one sent is used up (rotation). 401 for anything else, and the cookie is cleared
+    @PostMapping("/refresh")
+    @SecurityRequirements
+    public ResponseEntity<TokenResponse> refresh(
+            @CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
+        return withRefreshCookie(authService.refresh(refreshToken));
+    }
+
+    // More specific than the handler below, so Spring picks it for a refresh that fails
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    public ResponseEntity<ProblemDetail> refreshFailed(InvalidRefreshTokenException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Log in again");
+        problem.setTitle("Session ended");
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .header(HttpHeaders.SET_COOKIE, clearedCookie().toString())
+                .body(problem);
+    }
+
     private static ResponseEntity<TokenResponse> withRefreshCookie(LoginResult result) {
         ResponseCookie cookie = refreshCookie(result.refreshToken())
                 .maxAge(RefreshTokenService.REFRESH_TOKEN_TTL)
                 .build();
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie.toString()).body(result.tokens());
+    }
+
+    // Same name, path and flags with Max-Age=0: the browser deletes the cookie
+    private static ResponseCookie clearedCookie() {
+        return refreshCookie("").maxAge(0).build();
     }
 
     private static ResponseCookie.ResponseCookieBuilder refreshCookie(String value) {
