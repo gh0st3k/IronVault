@@ -1,6 +1,10 @@
 import { HttpClient, HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { computed, inject, Service, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
+
+// A refresh the API has not answered by then is given up and cancelled, as if it could not be
+// reached: the app must not wait on it with a blank page, nor install its answer later
+const REFRESH_TIMEOUT_MS = 5_000;
 
 export interface Credentials {
   readonly email: string;
@@ -77,7 +81,7 @@ export class Session {
     const generation = this.generation;
     try {
       const response = await firstValueFrom(
-        this.http.post<TokenResponse>('/api/auth/refresh', null),
+        this.http.post<TokenResponse>('/api/auth/refresh', null).pipe(timeout(REFRESH_TIMEOUT_MS)),
       );
       if (generation !== this.generation) {
         return false;

@@ -248,6 +248,23 @@ describe('Session', () => {
       expect(session.notice()).toBeNull();
     });
 
+    it('gives up on a refresh the API does not answer within 5 seconds, and keeps the session', async () => {
+      const token = await logIn(['CUSTOMER']);
+      vi.useFakeTimers();
+      try {
+        const refreshed = session.refresh();
+        const refresh = http.expectOne('/api/auth/refresh');
+        const outcome = expect(refreshed).rejects.toThrow();
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        await outcome;
+        expect(refresh.cancelled).toBe(true);
+        expect(session.token()).toBe(token);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('never brings the session back with a refresh that lands after logout', async () => {
       await logIn(['CUSTOMER']);
       const refreshed = session.refresh();

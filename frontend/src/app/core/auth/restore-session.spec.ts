@@ -17,7 +17,9 @@ describe('provideSessionRestore', () => {
   let backend: HttpTestingController;
 
   // Starts the app as a reload does: the initializer runs before the first page opens
-  async function startApp(answer: (refresh: ReturnType<HttpTestingController['expectOne']>) => void) {
+  async function startApp(
+    answer: (refresh: ReturnType<HttpTestingController['expectOne']>) => void | Promise<void>,
+  ) {
     TestBed.configureTestingModule({
       providers: [
         // The guards of the app with blank pages: what matters is what the guards see at the start
@@ -34,7 +36,7 @@ describe('provideSessionRestore', () => {
     const started = TestBed.inject(ApplicationInitStatus).donePromise;
     const refresh = backend.expectOne('/api/auth/refresh');
     expect(refresh.request.method).toBe('POST');
-    answer(refresh);
+    await answer(refresh);
     await started;
   }
 
@@ -48,6 +50,23 @@ describe('provideSessionRestore', () => {
     expect(TestBed.inject(Session).token()).toBe(token);
     await RouterTestingHarness.create('/accounts');
     expect(TestBed.inject(Router).url).toBe('/accounts');
+  });
+
+  it('starts logged out, with no error, when the API does not answer within 5 seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      await startApp(async (refresh) => {
+        await vi.advanceTimersByTimeAsync(4_999);
+        expect(refresh.cancelled).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(refresh.cancelled).toBe(true);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(TestBed.inject(Session).loggedIn()).toBe(false);
+    expect(TestBed.inject(Session).notice()).toBeNull();
   });
 
   it('starts logged out, with no error, when the API cannot be reached', async () => {
