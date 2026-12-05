@@ -74,6 +74,26 @@ describe('UserMenu', () => {
 
     expect(menuPanelText()).toContain('ana@example.com');
     expect(menuPanelText()).toContain('Customer');
+    expect(await itemTexts(menu)).toEqual([
+      expect.stringMatching(/Profile$/),
+      expect.stringMatching(/Log out$/),
+    ]);
+  });
+
+  it('links a customer to their profile', async () => {
+    await logInAs(['CUSTOMER']);
+
+    const { menu } = await openMenu();
+
+    const [profile] = await menu.getItems({ text: /Profile$/ });
+    expect(await (await profile.host()).getAttribute('href')).toBe('/profile');
+  });
+
+  it('offers the administrator no profile, which they do not have', async () => {
+    await logInAs(['ADMIN']);
+
+    const { menu } = await openMenu();
+
     expect(await itemTexts(menu)).toEqual([expect.stringMatching(/Log out$/)]);
   });
 

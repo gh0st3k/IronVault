@@ -24,6 +24,13 @@ import { Session } from '../auth/session';
           <span class="who__role">{{ role() }}</span>
         </div>
         <mat-divider />
+        <!-- The administrator is no customer: there is no record to show -->
+        @if (!session.isAdmin()) {
+          <a mat-menu-item routerLink="/profile">
+            <mat-icon aria-hidden="true">person</mat-icon>
+            <span>Profile</span>
+          </a>
+        }
         <button mat-menu-item type="button" [disabled]="loggingOut()" (click)="logOut()">
           <mat-icon aria-hidden="true">logout</mat-icon>
           <span>Log out</span>
