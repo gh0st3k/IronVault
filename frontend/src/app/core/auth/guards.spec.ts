@@ -1,9 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { fakeJwt } from '../../../testing/fake-jwt';
 import { logInAs } from '../../../testing/log-in';
 import { adminGuard, guestGuard, loggedInGuard } from './guards';
 import { Session } from './session';
@@ -38,6 +43,25 @@ describe('guards', () => {
     vi.setSystemTime(1_900_000_000 * 1000);
   }
 
+  // Opens url while the guard asks for a new token, and gives it the answer of the API
+  async function landingAfterRefresh(
+    url: string,
+    answer: (refresh: TestRequest) => void,
+  ): Promise<string> {
+    const opened = RouterTestingHarness.create(url);
+    await new Promise((resolve) => setTimeout(resolve));
+    answer(TestBed.inject(HttpTestingController).expectOne('/api/auth/refresh'));
+    await opened;
+    return TestBed.inject(Router).url;
+  }
+
+  function sessionEnded(refresh: TestRequest): void {
+    refresh.flush(
+      { title: 'Session ended', status: 401, detail: 'Log in again' },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+  }
+
   describe('loggedInGuard', () => {
     it('sends an anonymous user to the login page', async () => {
       expect(await landingOf('/accounts')).toBe('/login');
@@ -49,11 +73,24 @@ describe('guards', () => {
       expect(await landingOf('/accounts')).toBe('/accounts');
     });
 
-    it('ends an expired session and sends the user to the login page', async () => {
+    it('renews an expired token with the refresh cookie and lets the user in', async () => {
+      await logInAs(['CUSTOMER']);
+      letTheTokenExpire();
+      const renewed = fakeJwt({ sub: '42', roles: ['CUSTOMER'], exp: 1_900_000_900 });
+
+      const landing = await landingAfterRefresh('/accounts', (refresh) =>
+        refresh.flush({ accessToken: renewed, tokenType: 'Bearer', expiresIn: 900 }),
+      );
+
+      expect(landing).toBe('/accounts');
+      expect(TestBed.inject(Session).token()).toBe(renewed);
+    });
+
+    it('ends an expired session that cannot be renewed and sends the user to the login page', async () => {
       await logInAs(['CUSTOMER']);
       letTheTokenExpire();
 
-      expect(await landingOf('/accounts')).toBe('/login');
+      expect(await landingAfterRefresh('/accounts', sessionEnded)).toBe('/login');
       const session = TestBed.inject(Session);
       expect(session.loggedIn()).toBe(false);
       expect(session.notice()).toBe('Your session has ended. Log in again.');
@@ -81,7 +118,7 @@ describe('guards', () => {
       await logInAs(['ADMIN']);
       letTheTokenExpire();
 
-      expect(await landingOf('/admin')).toBe('/login');
+      expect(await landingAfterRefresh('/admin', sessionEnded)).toBe('/login');
       expect(TestBed.inject(Session).loggedIn()).toBe(false);
     });
   });
@@ -101,7 +138,7 @@ describe('guards', () => {
       await logInAs(['CUSTOMER']);
       letTheTokenExpire();
 
-      expect(await landingOf('/login')).toBe('/login');
+      expect(await landingAfterRefresh('/login', sessionEnded)).toBe('/login');
       expect(TestBed.inject(Session).loggedIn()).toBe(false);
     });
   });
