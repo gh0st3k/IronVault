@@ -18,6 +18,64 @@ customer.
 - Tests with JUnit 5, MockMvc and Testcontainers
 - Docker Compose runs everything; GitHub Actions builds and tests every pull request
 
+## Architecture
+
+```mermaid
+flowchart LR
+    web["Web app<br/>Angular, behind nginx"]
+    subgraph api["Spring Boot API"]
+        auth["auth<br/>login, refresh, logout"]
+        customer["customer"]
+        account["account"]
+        card["card"]
+        transaction["transaction<br/>deposits, withdrawals,<br/>transfers, history"]
+        notification["notification"]
+    end
+    db[("PostgreSQL")]
+
+    web -->|REST + Bearer token| api
+    auth -->|CustomerService| customer
+    account -->|CustomerService| customer
+    customer -.->|CustomerAccounts| account
+    card -->|AccountService| account
+    account -.->|AccountClosed| card
+    transaction -->|AccountService| account
+    transaction -.->|TransferCompleted, after commit| notification
+    notification -.->|Server-Sent Events| web
+    api --> db
+```
+
+Each package under `ghostek.ironvault` is one module with its own controller, service, repository, entities
+and DTOs. A module uses another only through its service, never through its repository: those are the solid
+arrows. The dashed arrows are looser links:
+
+- `customer` refuses to close a customer who still has open accounts, but it cannot depend on `account`,
+  which already depends on it. So `customer` declares the interface `CustomerAccounts` and `account`
+  implements it (`OpenAccountsCheck`).
+- Closing an account publishes `AccountClosed`. `card` listens with `@EventListener` and cancels the
+  account's cards in the same transaction (course page 24).
+- A transfer publishes `TransferCompleted`. `notification` listens with
+  `@TransactionalEventListener(AFTER_COMMIT)`, so a transfer that rolls back is never announced, and sends it
+  down the open `SseEmitter` streams of both customers (pages 24 and 28).
+
+`common` holds what every module shares: error handling, the security configuration, the OpenAPI setup and
+the JSON Patch utility. `demo` fills a demo database through the same services the API uses.
+
+**Security.** Every request carries its own access token, a JWT signed with HS256 by `NimbusJwtEncoder` that
+lasts 15 minutes. Spring's OAuth2 resource server checks it, so there is no hand-written filter (page 26). The
+token's `sub` is the customer id, and its `roles` claim becomes `ROLE_CUSTOMER` or `ROLE_ADMIN`. Who may do
+what is written on the service methods with `@PreAuthorize`: a customer reaches only their own records, an
+admin reaches all of them.
+
+**Transactions.** Writes run in `@Transactional` service methods (page 23). A transfer changes both balances,
+stores the transfer and both ledger rows and publishes its event in one transaction. `@Version` on the account
+turns two changes at the same time into a `409` instead of a lost update. The `Idempotency-Key` header makes
+a retried transfer return the first one instead of moving the money twice.
+
+**Errors.** One `GlobalExceptionHandler` answers every error as an RFC 9457 problem
+(`application/problem+json`), with each invalid field listed in `errors` (page 17). A missing or bad token
+(`401`) and a forbidden action (`403`) come in the same format from `SecurityProblemHandler`.
+
 ## Run it
 
 ### Everything with one command
