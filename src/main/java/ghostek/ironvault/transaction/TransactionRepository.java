@@ -4,7 +4,9 @@ import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
@@ -18,4 +20,11 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     List<Transaction> findByAccountIdOrderByIdDesc(Long accountId, Limit limit);
 
     List<Transaction> findByAccountIdAndIdLessThanOrderByIdDesc(Long accountId, Long id, Limit limit);
+
+    // The movements of an account inside a month, oldest first, for its statement. Between includes both ends
+    List<Transaction> findByAccountIdAndCreatedAtBetweenOrderByIdAsc(Long accountId, OffsetDateTime from,
+                                                                    OffsetDateTime to);
+
+    // The last movement before a moment: its balanceAfter is the balance a statement opens with
+    Optional<Transaction> findFirstByAccountIdAndCreatedAtBeforeOrderByIdDesc(Long accountId, OffsetDateTime moment);
 }
