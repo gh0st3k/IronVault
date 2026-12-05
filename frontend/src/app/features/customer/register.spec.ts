@@ -303,22 +303,41 @@ describe('Register', () => {
     expect(await (await field('Document number')).getTextErrors()).toEqual([]);
   });
 
-  it('shows the detail on top when the document or the email is already registered', async () => {
+  async function refuse(status: number, problem: object): Promise<void> {
     await fillIn();
-
     await createAccount();
     backend
       .expectOne('/api/customers')
-      .flush(
-        { title: 'Conflict', status: 409, detail: 'A customer with this document already exists' },
-        { status: 409, statusText: 'Conflict' },
-      );
+      .flush(problem, { status, statusText: status === 409 ? 'Conflict' : 'Bad Request' });
     await settle();
+  }
 
-    expect(page().querySelector('[role="alert"]')?.textContent).toContain(
-      'A customer with this document already exists',
-    );
-    expect(TestBed.inject(Router).url).toBe('/register');
+  it.each([
+    ['document', 'Document number', 'A customer with this document already exists'],
+    ['email', 'Email', 'A customer with this email already exists'],
+  ])(
+    'puts an already registered %s under its field and moves the focus there',
+    async (_what, label, detail) => {
+      await refuse(409, { title: 'Conflict', status: 409, detail });
+
+      expect(await (await field(label)).getTextErrors()).toEqual([detail]);
+      const input = await (await (await field(label)).getControl())!.host();
+      expect(await input.isFocused()).toBe(true);
+      expect(page().querySelector('[role="alert"]')).toBeNull();
+      expect(TestBed.inject(Router).url).toBe('/register');
+    },
+  );
+
+  it('shows a refusal that names no field on top and moves the focus there', async () => {
+    await refuse(400, {
+      title: 'Bad Request',
+      status: 400,
+      detail: 'Customers must be at least 18 years old',
+    });
+
+    const alert = page().querySelector<HTMLElement>('[role="alert"]')!;
+    expect(alert.textContent).toContain('Customers must be at least 18 years old');
+    expect(document.activeElement).toBe(alert);
   });
 
   it('leads a customer who already has an account to the login page', () => {

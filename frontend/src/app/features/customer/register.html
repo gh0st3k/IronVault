@@ -6,7 +6,7 @@
     </p>
 
     @if (problem()) {
-      <div class="iv-message iv-message--problem" role="alert">
+      <div #alert class="iv-message iv-message--problem" role="alert" tabindex="-1">
         <mat-icon aria-hidden="true">error</mat-icon>
         <div>
           <span>{{ problem() }}</span>

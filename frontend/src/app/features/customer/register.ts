@@ -1,5 +1,14 @@
 import { formatDate } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  afterNextRender,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {
   email,
   form,
@@ -70,6 +79,8 @@ export class Register {
   private readonly api = inject(CustomerApi);
   private readonly session = inject(Session);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly alert = viewChild<ElementRef<HTMLElement>>('alert');
 
   protected readonly documentTypes = DOCUMENT_TYPES.map((type) => ({
     type,
@@ -142,11 +153,18 @@ export class Register {
     try {
       await this.api.register(request);
     } catch (error) {
+      // The form is long: whatever explains the refusal gets the focus, so the page scrolls to it
+      const taken = takenField(error);
+      if (taken) {
+        this.registerForm[taken]().focusBoundControl();
+        return { kind: 'server', message: problemMessage(error), fieldTree: this.registerForm[taken] };
+      }
       this.problem.set(problemMessage(error));
       const errors = Object.entries(problemOf(error)?.errors ?? {});
       this.otherProblems.set(
         errors.filter(([name]) => !this.isField(name)).map(([, message]) => message),
       );
+      afterNextRender(() => this.alert()?.nativeElement.focus(), { injector: this.injector });
       return this.fieldErrors(errors);
     }
     // The customer exists now: log in with what they just typed, as the login page would
@@ -200,6 +218,19 @@ function toRequest(registration: Registration): CustomerRequest {
     address: registration.address.trim(),
     birthDate: registration.birthDate,
   };
+}
+
+// A 409 means the document or the email belongs to a customer already, and its detail says which
+// ("A customer with this email already exists"), so the message can sit under that field
+function takenField(error: unknown): 'email' | 'documentNumber' | undefined {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 409) {
+    return undefined;
+  }
+  const detail = problemOf(error)?.detail ?? '';
+  if (/\bemail\b/i.test(detail)) {
+    return 'email';
+  }
+  return /\bdocument\b/i.test(detail) ? 'documentNumber' : undefined;
 }
 
 // Required, as the API's @NotBlank means it: the required rule only refuses an empty value, and a
