@@ -149,6 +149,29 @@ describe('AccountDetail', () => {
       expect(TestBed.inject(Router).url).toBe(`/accounts/${IBAN}`);
     });
 
+    it('forgets that refusal when the page moves on to another account', async () => {
+      const other = 'ES5399990001450000000002';
+      await answer(account());
+      await choose(await pressClose(), 'Close account');
+      backend
+        .expectOne(`/api/accounts/${IBAN}`)
+        .flush(
+          { title: 'Account not empty', status: 409, detail: 'The balance must be zero to close' },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await settle();
+      await harness.fixture.whenStable();
+      expect(page().querySelector('[role="alert"]')).not.toBeNull();
+
+      void TestBed.inject(Router).navigateByUrl(`/accounts/${other}`);
+      await settle();
+      backend.expectOne(`/api/accounts/${other}`).flush(account({ iban: other }));
+      await harness.fixture.whenStable();
+
+      expect(page().querySelector('h1')?.textContent?.trim()).toBe('ES53 9999 0001 4500 0000 0002');
+      expect(page().querySelector('[role="alert"]')).toBeNull();
+    });
+
     it('cannot close an account that is already closed', async () => {
       await answer(account({ status: 'CLOSED', balance: 0 }));
 

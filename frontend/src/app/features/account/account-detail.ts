@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -44,9 +44,10 @@ export class AccountDetail {
 
   protected readonly typeLabels = ACCOUNT_TYPE_LABELS;
   protected readonly statusLabels = ACCOUNT_STATUS_LABELS;
-  // The detail of the API when an action on the account fails; empty when there is nothing to say
-  protected readonly problem = signal('');
-  protected readonly closing = signal(false);
+  // The detail of the API when an action on the account fails; empty when there is nothing to say.
+  // The router reuses this page from one IBAN to the next, so both start again with each account
+  protected readonly problem = linkedSignal({ source: this.iban, computation: () => '' });
+  protected readonly closing = linkedSignal({ source: this.iban, computation: () => false });
 
   protected askToClose(account: AccountResponse): void {
     this.dialog
@@ -76,7 +77,10 @@ export class AccountDetail {
       });
       await this.router.navigateByUrl('/accounts');
     } catch (error) {
-      this.problem.set(problemMessage(error));
+      // An answer about an account the page has already left belongs to nobody on screen
+      if (this.iban() === account.iban) {
+        this.problem.set(problemMessage(error));
+      }
     } finally {
       this.closing.set(false);
     }
