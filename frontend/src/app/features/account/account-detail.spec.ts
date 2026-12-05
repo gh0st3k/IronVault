@@ -75,19 +75,28 @@ describe('AccountDetail', () => {
     TestBed.tick();
   }
 
-  // The recent activity has its own spec: here its feed is answered with no movements, and the
-  // requests are returned for the tests that check when the page reads it
+  // The recent activity and the cards have their own specs: here the feed is answered with no
+  // movements and the cards with the given ones, and the feed requests are returned for the tests that
+  // check when the page reads it
   async function answer(
     body: object,
     init?: { status: number; statusText: string },
+    cards: object[] = [],
   ): Promise<TestRequest[]> {
     await settle();
     backend.expectOne(`/api/accounts/${IBAN}`).flush(body, init);
     await settle();
     const feeds = backend.match((r) => r.url === `/api/accounts/${IBAN}/transactions/feed`);
     feeds.forEach((feed) => feed.flush({ data: [], nextCursor: null }));
+    await settle();
+    answerCards(cards);
     await harness.fixture.whenStable();
     return feeds;
+  }
+
+  // The section of the cards is made again whenever the account is read again, so it asks again
+  function answerCards(cards: object[] = [], iban = IBAN): void {
+    backend.match(`/api/accounts/${iban}/cards`).forEach((request) => request.flush(cards));
   }
 
   it('shows the account in the address with its IBAN, balance and status', async () => {
@@ -110,6 +119,27 @@ describe('AccountDetail', () => {
     );
   });
 
+  describe('cards', () => {
+    it('shows the cards of the account under its summary', async () => {
+      await answer(account(), undefined, [
+        {
+          id: 5,
+          maskedNumber: '**** **** **** 5678',
+          expiry: '12/30',
+          type: 'DEBIT',
+          status: 'ACTIVE',
+          dailyLimit: 600,
+          accountIban: IBAN,
+        },
+      ]);
+
+      expect(page().querySelector('iv-account-cards h2')?.textContent).toContain('Cards');
+      expect(page().querySelector('iv-account-cards iv-card-tile')?.textContent).toContain('5678');
+      // The daily limit is in the currency of the account
+      expect(page().querySelector('iv-card-tile .limit')?.textContent).toContain('$600.00');
+    });
+  });
+
   describe('when a transfer is announced', () => {
     const FRIEND = 'ES5399990001450000000002';
 
@@ -124,6 +154,8 @@ describe('AccountDetail', () => {
       const feeds = backend.match((r) => r.url === `/api/accounts/${IBAN}/transactions/feed`);
       expect(feeds.length).toBe(1);
       feeds[0].flush({ data: [], nextCursor: null });
+      await settle();
+      answerCards();
       await harness.fixture.whenStable();
       expect(page().querySelector('.summary .iv-amount')?.textContent?.trim()).toBe('$2,525.00');
     });
@@ -141,6 +173,8 @@ describe('AccountDetail', () => {
       backend
         .match((r) => r.url === `/api/accounts/${IBAN}/transactions/feed`)
         .forEach((feed) => feed.flush({ data: [], nextCursor: null }));
+      await settle();
+      answerCards();
     });
   });
 
@@ -311,6 +345,8 @@ describe('AccountDetail', () => {
       backend
         .expectOne((r) => r.url === `/api/accounts/${other}/transactions/feed`)
         .flush({ data: [], nextCursor: null });
+      await settle();
+      answerCards([], other);
       await harness.fixture.whenStable();
 
       expect(page().querySelector('h1')?.textContent?.trim()).toBe('ES53 9999 0001 4500 0000 0002');
@@ -330,6 +366,8 @@ describe('AccountDetail', () => {
         backend
           .expectOne((r) => r.url === `/api/accounts/${other}/transactions/feed`)
           .flush({ data: [], nextCursor: null });
+        await settle();
+        answerCards([], other);
         await harness.fixture.whenStable();
       }
 

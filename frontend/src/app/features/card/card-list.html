@@ -1,0 +1,40 @@
+<h1>Cards</h1>
+<p class="iv-lead">Your cards, by account. A card is always shown masked; open its account to block or cancel it.</p>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading your cards" />
+}
+
+@if (error(); as error) {
+  <iv-load-error [error]="error" (retry)="retry()" />
+} @else if (groups(); as groups) {
+  @if (groups.length === 0) {
+    <section class="empty iv-panel">
+      <h2>No cards yet</h2>
+      <p>Issue a card from the page of one of your active accounts.</p>
+      <a matButton="outlined" routerLink="/accounts">Go to your accounts</a>
+    </section>
+  } @else {
+    @for (group of groups; track group.account.iban) {
+      <section class="group" [attr.aria-labelledby]="'cards-of-' + group.account.iban">
+        <header class="group__heading">
+          <h2 class="iv-figures" [id]="'cards-of-' + group.account.iban">
+            <a [routerLink]="['/accounts', group.account.iban]">{{ group.account.iban | iban }}</a>
+          </h2>
+          <span class="group__type"
+            >{{ typeLabels[group.account.type] }} account · {{ group.account.currency }}</span
+          >
+        </header>
+        @if (group.error; as groupError) {
+          <iv-load-error [error]="groupError" (retry)="retry()" />
+        } @else {
+          <ul class="tiles">
+            @for (card of group.cards; track card.id) {
+              <li><iv-card-tile [card]="card" [currency]="group.account.currency" /></li>
+            }
+          </ul>
+        }
+      </section>
+    }
+  }
+}

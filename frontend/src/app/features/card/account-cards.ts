@@ -1,0 +1,114 @@
+import { Component, inject, input, linkedSignal, signal } from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIcon } from '@angular/material/icon';
+import { MatProgressBar } from '@angular/material/progress-bar';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { problemMessage } from '../../core/problem-detail';
+import { ConfirmData, ConfirmDialog } from '../../shared/confirm-dialog';
+import { LoadError } from '../../shared/load-error';
+import { AccountResponse } from '../account/models';
+import { CardApi } from './card-api';
+import { CardTile } from './card-tile';
+import { CARD_STATUS_LABELS, CardResponse, CardStatus, lastFour } from './models';
+
+// The cards section of the account page: the cards of one account as tiles, with what the owner may do
+// with each one. The API decides what is allowed (a cancelled card is final); the buttons only offer
+// what makes sense, and a refusal shows the detail of the API
+@Component({
+  selector: 'iv-account-cards',
+  imports: [CardTile, LoadError, MatButton, MatIcon, MatProgressBar],
+  templateUrl: './account-cards.html',
+  styleUrl: './account-cards.scss',
+})
+export class AccountCards {
+  readonly account = input.required<AccountResponse>();
+
+  private readonly api = inject(CardApi);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
+
+  protected readonly cards = this.api.cardsOf(() => this.account().iban);
+  // The detail of the API when an action fails. The page is reused from one account to the next, so
+  // it starts again with each account
+  protected readonly problem = linkedSignal({ source: () => this.account().iban, computation: () => '' });
+  protected readonly issuing = signal(false);
+  protected readonly lastFour = lastFour;
+  // The card whose request is on its way: the buttons of every card wait for the answer, since only one
+  // request runs at a time
+  protected readonly busyId = signal<number | undefined>(undefined);
+
+  protected async issue(): Promise<void> {
+    if (this.issuing()) {
+      return;
+    }
+    const iban = this.account().iban;
+    this.problem.set('');
+    this.issuing.set(true);
+    try {
+      const issued = await this.api.issue(iban);
+      this.snackBar.open(`Card ending ${lastFour(issued.maskedNumber)} is issued.`, 'Dismiss', {
+        duration: 8000,
+      });
+      this.cards.reload();
+    } catch (error) {
+      if (this.account().iban === iban) {
+        this.problem.set(problemMessage(error));
+      }
+    } finally {
+      this.issuing.set(false);
+    }
+  }
+
+  // A double click must not stack a second dialog: confirming it would cancel a cancelled card, a 409
+  private asking = false;
+
+  protected askToCancel(card: CardResponse): void {
+    if (this.asking) {
+      return;
+    }
+    this.asking = true;
+    this.dialog
+      .open<ConfirmDialog, ConfirmData, boolean>(ConfirmDialog, {
+        data: {
+          title: 'Cancel this card?',
+          message: `The card ending ${lastFour(card.maskedNumber)} will be cancelled. This is final and cannot be undone: a cancelled card can never be used or unblocked again.`,
+          confirm: 'Cancel card',
+          dismiss: 'Keep card',
+        },
+        width: '28rem',
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        this.asking = false;
+        if (confirmed) {
+          void this.change(card, 'CANCELLED');
+        }
+      });
+  }
+
+  protected async change(card: CardResponse, status: CardStatus): Promise<void> {
+    if (this.busyId() !== undefined) {
+      return;
+    }
+    const iban = this.account().iban;
+    this.problem.set('');
+    this.busyId.set(card.id);
+    try {
+      await this.api.changeStatus(card.id, status);
+      this.snackBar.open(
+        `Card ending ${lastFour(card.maskedNumber)} is ${CARD_STATUS_LABELS[status].toLowerCase()}.`,
+        'Dismiss',
+        { duration: 8000 },
+      );
+    } catch (error) {
+      if (this.account().iban === iban) {
+        this.problem.set(problemMessage(error));
+      }
+    } finally {
+      this.busyId.set(undefined);
+      // The state of the card may have changed whether or not the request worked
+      this.cards.reload();
+    }
+  }
+}

@@ -15,6 +15,7 @@ import { ConfirmData, ConfirmDialog } from '../../shared/confirm-dialog';
 import { formatIban, IbanPipe } from '../../shared/iban-pipe';
 import { LoadError } from '../../shared/load-error';
 import { formatMoney } from '../../shared/money';
+import { AccountCards } from '../card/account-cards';
 import { TransactionResponse } from '../transaction/models';
 import { MovementData, MovementDialog } from '../transaction/movement-dialog';
 import { RecentActivity } from '../transaction/recent-activity';
@@ -25,6 +26,7 @@ import { ACCOUNT_STATUS_LABELS, ACCOUNT_TYPE_LABELS, AccountResponse } from './m
 @Component({
   selector: 'iv-account-detail',
   imports: [
+    AccountCards,
     CurrencyPipe,
     DatePipe,
     IbanPipe,
