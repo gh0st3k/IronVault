@@ -223,6 +223,12 @@ Authorization: Bearer {{token}}
 GET http://localhost:8080/api/accounts/ES8099990001450000000001/transactions/feed?limit=2
 Authorization: Bearer {{token}}
 
+### Live notifications (Server-Sent Events): the connection stays open. First "connected", then "transfer-received"
+# and "transfer-sent" for the customer's own transfers, and a ":heartbeat" comment every 20 s. Customers only (admin 403)
+GET http://localhost:8080/api/notifications/stream
+Authorization: Bearer {{token}}
+Accept: text/event-stream
+
 ### Close Ana's first account: 204, and again 204 (DELETE is idempotent). 409 while the balance is not zero.
 # The account stays with status CLOSED (GET still answers) and its cards are cancelled
 DELETE http://localhost:8080/api/accounts/ES8099990001450000000001
