@@ -1,17 +1,81 @@
 # IronVault
 
-A simulated online banking REST API built with Spring Boot, for the course Enxeñaría de Servizos
-(Universidade de Santiago de Compostela, 2026/27).
+A simulated online banking REST API built with Spring Boot, and the web app that uses it, for the course
+Enxeñaría de Servizos (Universidade de Santiago de Compostela, 2026/27).
 
-Work in progress: customer registration is done. Accounts, cards, transfers and authentication come next.
+Customers register, log in, open accounts, get debit cards, deposit, withdraw and transfer money, read their
+history page by page and see a transfer arrive the moment it happens. An administrator can see every
+customer.
 
 ## Stack
 
-- Java 25, Spring Boot 4.1 (Spring MVC, Spring Data JPA with Hibernate 7, Bean Validation, Spring Security)
+- Java 25, Spring Boot 4.1 (Spring MVC, Spring Data JPA with Hibernate 7, Bean Validation, Spring Security
+  as an OAuth2 resource server)
 - PostgreSQL 18 with Flyway migrations
 - Argon2id password hashing (Bouncy Castle)
+- OpenAPI description with springdoc, shown in Swagger UI and Scalar
+- Web app: Angular 22 with Angular Material, tested with Vitest
 - Tests with JUnit 5, MockMvc and Testcontainers
-- GitHub Actions builds and tests every pull request
+- Docker Compose runs everything; GitHub Actions builds and tests every pull request
+
+## Architecture
+
+```mermaid
+flowchart LR
+    web["Web app<br/>Angular, behind nginx"]
+    subgraph api["Spring Boot API"]
+        auth["auth<br/>login, refresh, logout"]
+        customer["customer"]
+        account["account"]
+        card["card"]
+        transaction["transaction<br/>deposits, withdrawals,<br/>transfers, history"]
+        notification["notification"]
+    end
+    db[("PostgreSQL")]
+
+    web -->|REST + Bearer token| api
+    auth -->|CustomerService| customer
+    account -->|CustomerService| customer
+    customer -.->|CustomerAccounts| account
+    card -->|AccountService| account
+    account -.->|AccountClosed| card
+    transaction -->|AccountService| account
+    transaction -.->|TransferCompleted, after commit| notification
+    notification -.->|Server-Sent Events| web
+    api --> db
+```
+
+Each package under `ghostek.ironvault` is one module with its own controller, service, repository, entities
+and DTOs. A module never touches another module's repository: it asks that module's service (the solid
+arrows), and only the entities and enums are shared, so a card can point to its account. The dashed arrows
+are looser links:
+
+- `customer` refuses to close a customer who still has open accounts, but it cannot depend on `account`,
+  which already depends on it. So `customer` declares the interface `CustomerAccounts` and `account`
+  implements it (`OpenAccountsCheck`).
+- Closing an account publishes `AccountClosed`. `card` listens with `@EventListener` and cancels the
+  account's cards in the same transaction (course page 24).
+- A transfer publishes `TransferCompleted`. `notification` listens with
+  `@TransactionalEventListener(AFTER_COMMIT)`, so a transfer that rolls back is never announced, and sends it
+  down the open `SseEmitter` streams of both customers (pages 24 and 28).
+
+`common` holds what every module shares: error handling, the security configuration, the OpenAPI setup and
+the JSON Patch utility. `demo` fills a demo database through the same services the API uses.
+
+**Security.** Every request carries its own access token, a JWT signed with HS256 by `NimbusJwtEncoder` that
+lasts 15 minutes. Spring's OAuth2 resource server checks it, so there is no hand-written filter (page 26). The
+token's `sub` is the customer id, and its `roles` claim becomes `ROLE_CUSTOMER` or `ROLE_ADMIN`. Who may do
+what is written on the service methods with `@PreAuthorize`: a customer reaches only their own records, an
+admin reaches all of them.
+
+**Transactions.** Writes run in `@Transactional` service methods (page 23). A transfer changes both balances,
+stores the transfer and both ledger rows and publishes its event in one transaction. `@Version` on the account
+turns two changes at the same time into a `409` instead of a lost update. The `Idempotency-Key` header makes
+a retried transfer return the first one instead of moving the money twice.
+
+**Errors.** One `GlobalExceptionHandler` answers every error as an RFC 9457 problem
+(`application/problem+json`), with each invalid field listed in `errors` (page 17). A missing or bad token
+(`401`) and a forbidden action (`403`) come in the same format from `SecurityProblemHandler`.
 
 ## Run it
 
@@ -51,6 +115,18 @@ variables are already set). A blank email or a password under 12 characters stop
 Nobody can register or change their email to the admin's; pick one no customer already has, because the admin
 is checked first and that customer could no longer log in.
 
+The web app needs Node.js 26 (the version CI and the Docker image use). With the API running, in another
+terminal:
+
+```
+cd frontend
+npm ci
+npm start
+```
+
+It serves on http://localhost:4200 and sends every `/api` request to the API on 8080 (`proxy.conf.json`), so
+the browser sees a single origin, as it does behind nginx in Docker Compose.
+
 ### Demo data
 
 With the `demo` profile the application starts from a bank that looks used: three customers, five accounts,
@@ -83,7 +159,18 @@ These logins exist only with the demo profile, on a demo database.
 
 Docker must be running: the integration tests start their own PostgreSQL 18 with Testcontainers.
 
-## API so far
+The web app has its own tests (Vitest) and build:
+
+```
+cd frontend
+npm test -- --watch=false
+npm run build
+```
+
+## API
+
+One row per endpoint with its main answers. Scalar (http://localhost:8080/scalar) lists every answer with
+its body, and `src/request.http` has a request for each.
 
 | Method | Path | Answers |
 |---|---|---|
@@ -91,10 +178,26 @@ Docker must be running: the integration tests start their own PostgreSQL 18 with
 | `GET` | `/api/customers?page=0&size=20` | Admin only (`403` for a customer). `200` with one page ordered by id (`content` + `page` totals), at most 100 per page; a `sort` parameter is ignored |
 | `GET` | `/api/customers/{id}` | The customer themselves or an admin. `200` with the whole record except the password (document, names, birth date, email, phone, address, and `closedAt`, null while active), or `404` |
 | `PATCH` | `/api/customers/{id}` | The customer themselves or an admin. JSON Patch (`application/json-patch+json`) on `/email`, `/phone`, `/address`: `204`, `400` malformed patch, `404`, `409` failed `test`, email of another customer or closed customer, `415` other media type, `422` other path or invalid result |
-| `DELETE` | `/api/customers/{id}` | The customer themselves or an admin. `204`, also when already closed (the first closing date is kept); the customer stays as a record with `closedAt`, and its document and email stay taken, so registering them again is `409`; `404` |
+| `DELETE` | `/api/customers/{id}` | The customer themselves or an admin. `204`, also when already closed (the first closing date is kept); the customer stays as a record with `closedAt`, and its document and email stay taken, so registering them again is `409`; `409` while the customer still has open accounts; `404` |
 | `POST` | `/api/auth/login` | `{email, password}` → `200` with `{accessToken, tokenType: "Bearer", expiresIn: 900}` (JWT: `sub` = customer id, or `admin` for the administrator, and `roles`); `401` wrong email or password or closed customer (one message for all); `400` blank field. Also sets the `refresh_token` cookie (below) |
 | `POST` | `/api/auth/refresh` | No access token, only the `refresh_token` cookie. `200` with a new access token and a new cookie; the cookie sent is used up. `401` "Session ended" when the cookie is missing, unknown, expired, already used (then every token of that login is revoked) or the customer was closed |
 | `POST` | `/api/auth/logout` | Revokes every refresh token of that login and clears the cookie. `204`, also without a cookie |
+| `POST` | `/api/customers/{id}/accounts` | The customer themselves or an admin. `{type, currency}` (`CHECKING` or `SAVINGS`; `EUR`, `USD` or `GBP`) → `201` + `Location` `/api/accounts/{iban}`, with a new IBAN and a zero balance; `400` missing field; `409` closed customer; `404` unknown customer for an admin |
+| `GET` | `/api/customers/{id}/accounts` | The customer themselves or an admin. `200` with the list, `[]` when there is none |
+| `GET` | `/api/accounts/{iban}` | The owner or an admin. `200`; another customer gets `403`, also for an IBAN that does not exist; an admin gets `404` |
+| `DELETE` | `/api/accounts/{iban}` | The owner or an admin. `204`, also when already closed; `409` while the balance is not zero. The account stays as `CLOSED` and its cards are cancelled |
+| `POST` | `/api/accounts/{iban}/cards` | The owner or an admin. No body: `201` + `Location` with a debit card that shows only the last four digits of its number; `409` account not active |
+| `GET` | `/api/accounts/{iban}/cards` | The owner or an admin. `200` with the list, `[]` when there is none |
+| `GET` | `/api/cards/{id}` | The owner of its account or an admin. `200`; another customer gets `403`, an admin `404` for an unknown id |
+| `PUT` | `/api/cards/{id}/status` | The owner or an admin. `{status}`: `ACTIVE` and `BLOCKED` go back and forth, `CANCELLED` is final. `200`, also for the same status again; `409` to leave `CANCELLED`; `400` unknown status |
+| `POST` | `/api/accounts/{iban}/deposits` | The owner only (an admin gets `403`). `{amount, description}` → `201` + `Location` `/api/transactions/{id}`, the movement with `balanceAfter`; `400` amount not positive or with more than two decimals; `409` account not active |
+| `POST` | `/api/accounts/{iban}/withdrawals` | As deposits, plus `422` insufficient funds, with the current balance in the problem |
+| `GET` | `/api/transactions/{id}` | The owner of its account or an admin. `200` |
+| `POST` | `/api/transfers` | The owner of the source account; anyone may receive. `Idempotency-Key` header (a UUID) and `{fromIban, toIban, amount, description}` → `201` + `Location`. The same key again returns the same transfer and moves nothing; the same key with another transfer is `422`. `400` same account, invalid destination IBAN or no key; `403` not the owner of `fromIban`; `404` unknown destination; `409` different currencies, an account not active or a change to the same account at the same time; `422` insufficient funds |
+| `GET` | `/api/transfers/{id}` | Either side or an admin. `200` |
+| `GET` | `/api/accounts/{iban}/transactions?page=0&size=20&type=DEPOSIT&description=rent` | The owner or an admin. `200` with one page, newest first, 20 by default and 100 at most. `type` must match and `description` must contain the text, whatever the case (Query by Example) |
+| `GET` | `/api/accounts/{iban}/transactions/feed?cursor=&limit=20` | The same history as a cursor feed for infinite scrolling: `200` with `{data, nextCursor}`; send `nextCursor` back as `cursor` for the older ones. `limit` from 1 to 100, `400` outside |
+| `GET` | `/api/notifications/stream` | Customers only (an admin gets `403`). `text/event-stream`: `connected`, then `transfer-received` and `transfer-sent` for the customer's own transfers, and a heartbeat comment every 20 seconds. The stream ends when the access token expires |
 
 The access token lasts 15 minutes. The refresh token lasts 7 days and travels only in a cookie that is
 `HttpOnly` (no script in the page can read it), `Secure`, `SameSite=Strict` and limited to `/api/auth`; the
@@ -105,29 +208,68 @@ back, someone holds a copy, so the whole login is ended. The one exception is a 
 Errors follow RFC 9457 (`application/problem+json`). Validation errors list each wrong field in `errors`.
 
 Every endpoint needs the access token from `POST /api/auth/login` in an `Authorization: Bearer <accessToken>`
-header, except registering (`POST /api/customers`), logging in, the API docs and `/actuator/health`. Without a
+header, except registering (`POST /api/customers`), logging in, refreshing, logging out, the API docs and
+`/actuator/health`. Without a
 valid token (missing, expired, tampered with or issued by someone else) the answer is a `401` problem with a
 `WWW-Authenticate: Bearer` header. A valid token that may not do something gets a `403` problem: a customer
 reaches only their own record (the token's `sub` is the customer id), even an id that does not exist is `403`
 for them, and only an admin lists customers or reaches any record. In Swagger UI (http://localhost:8080/swagger-ui.html), paste the token
 with the Authorize button.
 
+## Decisions
+
+| Decision | Why | Course page |
+|---|---|---|
+| Packages by feature, and a module reaches another only through its service | Each module can be read, tested and owned on its own | — |
+| `customer` asks `account` about open accounts through its own `CustomerAccounts` interface | `account` already depends on `customer`; the interface avoids a cycle | — |
+| Flyway migrations and `ddl-auto=validate` | The schema is versioned and reviewed like code; Hibernate only checks it | — |
+| Money as `BigDecimal` and `NUMERIC(19,2)`, times as `OffsetDateTime` and `TIMESTAMPTZ` | No rounding errors, and every time keeps its offset | — |
+| JSON Patch with `test` operations for contact changes | Only the fields named change, and a `test` refuses a change made on stale data | 15 |
+| Errors as `ProblemDetail` from one `@RestControllerAdvice` | One error format for every endpoint, the one the RFC defines | 17 |
+| `201` + `Location`, `204` without body, `[]` for an empty list | The status code says what happened, as the REST rules ask | 14, 18, 33 |
+| History in pages with Query by Example filters, plus a cursor feed | Pages for a table, a cursor for infinite scrolling that new movements cannot shift | 12, 13 |
+| A transfer is one `@Transactional` method, with `@Version` on the account | All or nothing, and two changes at once give a `409` instead of a lost update | 23 (`@Version` is our addition) |
+| `Idempotency-Key` on transfers, stored with a `UNIQUE` constraint | `POST` is not idempotent; with the key, a retried request never moves the money twice | — |
+| Events for what another module must react to (`AccountClosed`, `TransferCompleted`) | The module that publishes does not know who listens | 24 |
+| Notifications sent after commit through Server-Sent Events | A rolled-back transfer is never announced, and the browser needs no polling | 24, 28 |
+| JWT access tokens checked by Spring's resource server, rules in `@PreAuthorize` | No hand-written filter, which the course calls an antipattern; the rule sits on the method it protects | 26 |
+| A customer gets `403` for any record that is not theirs, even one that does not exist | A `404` would tell them which ids exist | 26 |
+| Refresh token in an `HttpOnly` cookie, rotated on every use | No script can read it, and a stolen copy ends the whole login | 26 (rotation; the cookie is our addition) |
+| Argon2id for passwords | Memory-hard, the OWASP recommendation; an expansion over the course | — |
+| OpenAPI annotations with Swagger UI and Scalar | The contract clients read, generated from the code | 25 |
+| An Angular web app behind nginx, on the same origin as the API | The refresh cookie stays `SameSite=Strict` and no CORS is needed | — |
+
 ## Project layout
 
-Packages are split by feature, each with its own controller, service, repository and DTOs:
+The API's packages are split by feature, each with its own controller, service, repository, entities and
+DTOs; the web app's folders follow the same modules:
 
 ```
 src/main/java/ghostek/ironvault/
-├── customer/   registration and lookup
-├── common/     error handling and security configuration
-└── ...         account, card, transaction, auth, notification (coming)
+├── customer/       registration, lookup, contact changes with JSON Patch, closing
+├── auth/           login, refresh tokens, logout
+├── account/        accounts and their IBANs
+├── card/           debit cards
+├── transaction/    ledger, deposits, withdrawals, transfers, history
+├── notification/   live notifications over Server-Sent Events
+├── common/         errors, security, OpenAPI setup, JSON Patch
+└── demo/           demo data for the demo profile
+src/main/resources/db/migration/   Flyway migrations
+src/test/java/ghostek/ironvault/   tests, one package per module
+src/request.http                   example requests
+frontend/src/app/
+├── core/           session and tokens, the notification stream, the shell
+├── shared/         money, IBAN and error display, confirm dialog
+└── features/       one folder per module: pages and their API services
+compose.yaml, Dockerfile, frontend/Dockerfile   everything with one command
 ```
 
 ## Team
 
 | | Modules |
 |---|---|
-| Hugo ([@gh0st3k](https://github.com/gh0st3k)) | customers, authentication, notifications, exchange rates |
-| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, transfers, transaction history |
+| Hugo ([@gh0st3k](https://github.com/gh0st3k)) | customers, authentication, notifications, money movements (deposits, withdrawals, transfers, history), the web app, shared configuration |
+| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras in progress: account views, exchange rates, rate limiting, statements, audit log, standing orders, API versioning, MCP server |
 
-Every change reaches `main` through a pull request with a green build.
+Every change reaches `main` through a pull request with a green build. The plan, with its sprints, is in
+`docs/team/PLAN.md`, and each task is a GitHub issue.
