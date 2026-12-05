@@ -34,6 +34,22 @@ public class TransactionService {
         return TransactionResponse.from(record(account, TransactionType.DEPOSIT, request));
     }
 
+    // The balance never goes below zero: the service refuses first with a 422 that says how much there is, and
+    // the CHECK (balance >= 0) on the accounts table is the second guard behind it
+    @Transactional
+    @PreAuthorize("@accountAccess.isOwner(#iban, authentication)")
+    public TransactionResponse withdraw(String iban, MovementRequest request) {
+        Account account = accountService.getEntityByIban(iban);
+        requireActive(account);
+        // compareTo, not equals: BigDecimal equals also compares the scale
+        if (account.getBalance().compareTo(request.amount()) < 0) {
+            throw new InsufficientFundsException(account.getIban(), account.getBalance());
+        }
+
+        account.setBalance(account.getBalance().subtract(request.amount()));
+        return TransactionResponse.from(record(account, TransactionType.WITHDRAWAL, request));
+    }
+
     // A frozen or closed account keeps its money where it is: the request is understood but breaks a rule (409)
     private static void requireActive(Account account) {
         if (account.getStatus() != AccountStatus.ACTIVE) {

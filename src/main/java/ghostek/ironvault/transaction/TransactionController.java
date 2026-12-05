@@ -28,6 +28,12 @@ public class TransactionController {
         return created(transactionService.deposit(iban, request));
     }
 
+    @PostMapping("/accounts/{iban}/withdrawals")
+    public ResponseEntity<TransactionResponse> withdraw(@PathVariable String iban,
+                                                        @Valid @RequestBody MovementRequest request) {
+        return created(transactionService.withdraw(iban, request));
+    }
+
     // The movement lives at /api/transactions/{id}, not under the request URL: start from the context path
     private static ResponseEntity<TransactionResponse> created(TransactionResponse movement) {
         URI location = ServletUriComponentsBuilder

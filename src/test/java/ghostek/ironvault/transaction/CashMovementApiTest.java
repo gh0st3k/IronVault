@@ -124,6 +124,80 @@ class CashMovementApiTest {
         assertThat(transactionRepository.count()).isZero();
     }
 
+    @Test
+    void withdraw_owner_returns201AndTakesTheMoney() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        deposit(asCustomer(ana), iban, "100.00", null).andExpect(status().isCreated());
+
+        withdraw(asCustomer(ana), iban, "30.25", "Cash")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value("WITHDRAWAL"))
+                .andExpect(jsonPath("$.amount").value(30.25))
+                .andExpect(jsonPath("$.balanceAfter").value(69.75));
+
+        assertThat(balanceOf(iban)).isEqualByComparingTo("69.75");
+        assertThat(transactionRepository.count()).isEqualTo(2);
+    }
+
+    // The whole balance can go: the account is left at zero, never below
+    @Test
+    void withdraw_wholeBalance_leavesZero() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        deposit(asCustomer(ana), iban, "50.00", null).andExpect(status().isCreated());
+
+        withdraw(asCustomer(ana), iban, "50.00", null).andExpect(status().isCreated());
+
+        assertThat(balanceOf(iban)).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void withdraw_moreThanTheBalance_returns422WithTheBalanceAndChangesNothing() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        deposit(asCustomer(ana), iban, "20.00", null).andExpect(status().isCreated());
+
+        withdraw(asCustomer(ana), iban, "20.01", null)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Insufficient funds"))
+                .andExpect(jsonPath("$.balance").value(20.00));
+
+        assertThat(balanceOf(iban)).isEqualByComparingTo("20.00");
+        assertThat(transactionRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void withdraw_frozenAccount_returns409() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        deposit(asCustomer(ana), iban, "20.00", null).andExpect(status().isCreated());
+        setStatus(iban, AccountStatus.FROZEN);
+
+        withdraw(asCustomer(ana), iban, "5.00", null).andExpect(status().isConflict());
+
+        assertThat(balanceOf(iban)).isEqualByComparingTo("20.00");
+    }
+
+    @Test
+    void withdraw_anotherCustomerOrAdmin_returns403AndChangesNothing() throws Exception {
+        long ana = registerCustomer();
+        long bea = registerCustomer();
+        String iban = openAccount(ana);
+        deposit(asCustomer(ana), iban, "20.00", null).andExpect(status().isCreated());
+
+        withdraw(asCustomer(bea), iban, "5.00", null).andExpect(status().isForbidden());
+        withdraw(asAdmin(), iban, "5.00", null).andExpect(status().isForbidden());
+
+        assertThat(balanceOf(iban)).isEqualByComparingTo("20.00");
+    }
+
+    private ResultActions withdraw(RequestPostProcessor who, String iban, String amount, String description)
+            throws Exception {
+        return move(who, iban, "withdrawals", amount, description);
+    }
+
     private ResultActions deposit(RequestPostProcessor who, String iban, String amount, String description)
             throws Exception {
         return move(who, iban, "deposits", amount, description);
