@@ -196,6 +196,26 @@ describe('Register', () => {
     expect(await (await field('First name')).getTextErrors()).toEqual([]);
   });
 
+  it('shows what the API says about the document type under its select', async () => {
+    await fillIn();
+
+    await createAccount();
+    backend.expectOne('/api/customers').flush(
+      {
+        title: 'Bad Request',
+        status: 400,
+        detail: 'Some fields are not valid',
+        errors: { documentType: 'Document type is required' },
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await settle();
+
+    expect(await (await field('Document type')).getTextErrors()).toEqual([
+      'Document type is required',
+    ]);
+  });
+
   it('lists in the banner what the API says about fields the form does not have', async () => {
     await fillIn();
 

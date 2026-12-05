@@ -30,6 +30,7 @@
             <mat-option [value]="option.type">{{ option.label }}</mat-option>
           }
         </mat-select>
+        <mat-error>{{ registerForm.documentType().errors()[0]?.message }}</mat-error>
       </mat-form-field>
 
       <mat-form-field appearance="outline">
