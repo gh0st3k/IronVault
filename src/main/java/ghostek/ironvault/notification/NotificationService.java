@@ -77,11 +77,13 @@ public class NotificationService {
         streams.getOrDefault(customerId, List.of()).forEach(emitter -> send(customerId, emitter, event));
     }
 
-    // A new builder for every emitter: a builder adds its closing line each time it is built
+    // A new builder for every emitter: a builder adds its closing line each time it is built. Any failure
+    // only drops that stream: this runs after a transfer committed, and an exception here would reach the
+    // client that made it, or stop the other customer's event
     private void send(Long customerId, SseEmitter emitter, Supplier<SseEmitter.SseEventBuilder> event) {
         try {
             emitter.send(event.get());
-        } catch (IOException | IllegalStateException gone) {
+        } catch (IOException | RuntimeException gone) {
             log.debug("Dropping a notification stream of customer {}: {}", customerId, gone.getMessage());
             remove(customerId, emitter);
             emitter.complete();
