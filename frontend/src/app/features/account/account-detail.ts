@@ -91,7 +91,10 @@ export class AccountDetail {
       });
   }
 
+  // The answer may come after the page has moved on to another account. Only the snack bar still
+  // reports it; the problem, the busy button and the way back to the list belong to that account
   private async close(account: AccountResponse): Promise<void> {
+    const stillShown = () => this.iban() === account.iban;
     this.problem.set('');
     this.closing.set(true);
     try {
@@ -99,14 +102,17 @@ export class AccountDetail {
       this.snackBar.open(`Account ${formatIban(account.iban)} is closed.`, 'Dismiss', {
         duration: 8000,
       });
-      await this.router.navigateByUrl('/accounts');
+      if (stillShown()) {
+        await this.router.navigateByUrl('/accounts');
+      }
     } catch (error) {
-      // An answer about an account the page has already left belongs to nobody on screen
-      if (this.iban() === account.iban) {
+      if (stillShown()) {
         this.problem.set(problemMessage(error));
       }
     } finally {
-      this.closing.set(false);
+      if (stillShown()) {
+        this.closing.set(false);
+      }
     }
   }
 }

@@ -234,6 +234,49 @@ describe('AccountDetail', () => {
       expect(page().querySelector('[role="alert"]')).toBeNull();
     });
 
+    describe('when the page moves on to another account while the first one is closing', () => {
+      const other = 'ES5399990001450000000002';
+
+      async function closeFirstThenOpenOther(): Promise<void> {
+        await answer(account({ balance: 0 }));
+        await choose(await pressClose(), 'Close account');
+        void TestBed.inject(Router).navigateByUrl(`/accounts/${other}`);
+        await settle();
+        backend.expectOne(`/api/accounts/${other}`).flush(account({ iban: other, balance: 0 }));
+        await harness.fixture.whenStable();
+      }
+
+      function firstClosing() {
+        return backend.expectOne({ method: 'DELETE', url: `/api/accounts/${IBAN}` });
+      }
+
+      it('keeps the close of the other account going when the first one is refused', async () => {
+        await closeFirstThenOpenOther();
+        const first = firstClosing();
+        await choose(await pressClose(), 'Close account');
+        const second = backend.expectOne({ method: 'DELETE', url: `/api/accounts/${other}` });
+
+        first.flush(
+          { title: 'Account not empty', status: 409, detail: 'The balance must be zero to close' },
+          { status: 409, statusText: 'Conflict' },
+        );
+        await settle();
+
+        expect(page().querySelector<HTMLButtonElement>('button.close')?.disabled).toBe(true);
+        second.flush(null, { status: 204, statusText: 'No Content' });
+        await settle();
+      });
+
+      it('stays on the other account when the first one is closed', async () => {
+        await closeFirstThenOpenOther();
+
+        firstClosing().flush(null, { status: 204, statusText: 'No Content' });
+        await settle();
+
+        expect(TestBed.inject(Router).url).toBe(`/accounts/${other}`);
+      });
+    });
+
     it('cannot close an account that is already closed', async () => {
       await answer(account({ status: 'CLOSED', balance: 0 }));
 
