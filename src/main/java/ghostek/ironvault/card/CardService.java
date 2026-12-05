@@ -8,6 +8,7 @@ import ghostek.ironvault.card.dto.CardResponse;
 import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,8 +30,11 @@ public class CardService {
     // Accounts are looked up through their service, which also normalizes the IBAN and answers 404
     private final AccountService accountService;
 
-    // The account lookup and the insert run in one transaction, so the account cannot change in between
+    // The account lookup and the insert run in one transaction, so the account cannot change in between.
+    // Only the account's owner or an admin: @accountAccess is the AccountAccess bean, called from the rule
+    // (a bean reference of Spring's expression language). Anyone else gets 403, even for an unknown IBAN
     @Transactional
+    @PreAuthorize("hasRole('ADMIN') or @accountAccess.isOwner(#iban, authentication)")
     public CardResponse issue(String iban) {
         Account account = accountService.getEntityByIban(iban);
         // A frozen or closed account is understood but breaks a rule: 409, not 400
@@ -58,13 +62,16 @@ public class CardService {
     }
 
     // readOnly: no dirty checking, Hibernate does not keep copies of the loaded entities to compare on exit
+    // Only the card's owner or an admin: @cardAccess follows card -> account -> customer
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or @cardAccess.isOwner(#id, authentication)")
     public CardResponse getById(Long id) {
         return CardResponse.from(findCard(id));
     }
 
     // An unknown account is a 404; an account without cards is an empty list, not an error
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or @accountAccess.isOwner(#iban, authentication)")
     public List<CardResponse> listByAccount(String iban) {
         Account account = accountService.getEntityByIban(iban);
         return cardRepository.findByAccountIdOrderByIdAsc(account.getId()).stream()
@@ -75,6 +82,7 @@ public class CardService {
     // ACTIVE and BLOCKED go back and forth, and both can be cancelled. CANCELLED is final.
     // The same status again changes nothing and answers 200, so repeating the PUT is safe
     @Transactional
+    @PreAuthorize("hasRole('ADMIN') or @cardAccess.isOwner(#id, authentication)")
     public CardResponse changeStatus(Long id, CardStatus newStatus) {
         Card card = findCard(id);
         if (card.getStatus() == newStatus) {

@@ -12,6 +12,9 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     // Derived queries: Spring builds the SQL from the method name
     Optional<Account> findByIban(String iban);
 
+    // exists...: a "is there a row" query, used by AccountAccess to check the owner without loading the account
+    boolean existsByIbanAndCustomerId(String iban, Long customerId);
+
     // CustomerId: Spring follows the customer relation and compares its id
     List<Account> findByCustomerIdOrderByIdAsc(Long customerId);
 

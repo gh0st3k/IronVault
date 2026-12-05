@@ -53,8 +53,12 @@ public class AccountService {
         return AccountResponse.from(accountRepository.save(account));
     }
 
-    // readOnly: no dirty checking, Hibernate does not keep copies of the loaded entities to compare on exit
+    // readOnly: no dirty checking, Hibernate does not keep copies of the loaded entities to compare on exit.
+    // The owner is not in the path, so the rule asks a bean: @accountAccess is a bean reference of Spring's
+    // expression language (SpEL), the AccountAccess component. Anyone but the owner or an admin gets 403, even
+    // for an unknown IBAN
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or @accountAccess.isOwner(#iban, authentication)")
     public AccountResponse getByIban(String iban) {
         return AccountResponse.from(getEntityByIban(iban));
     }
@@ -72,9 +76,11 @@ public class AccountService {
 
     // The account stays for its history, with status CLOSED. Only an empty account can close: the money must
     // be moved out first. Closing twice changes nothing (DELETE is idempotent), not even closedAt.
+    // Only the owner or an admin, the same rule as reading.
     // @EventListener methods run synchronously, inside this transaction: if cancelling a card fails, the
     // account is not closed either
     @Transactional
+    @PreAuthorize("hasRole('ADMIN') or @accountAccess.isOwner(#iban, authentication)")
     public void close(String iban) {
         Account account = getEntityByIban(iban);
         if (account.getStatus() == AccountStatus.CLOSED) {

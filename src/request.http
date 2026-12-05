@@ -119,11 +119,12 @@ Content-Type: application/json
   "currency": "EUR"
 }
 
-### Read an account by IBAN (the first one opened is ES80 9999 0001 4500 0000 0001): 200, or 404
+### Read an account by IBAN (the first one opened is ES80 9999 0001 4500 0000 0001): 200 for its owner or an admin.
+# Another customer gets 403, also for an IBAN that does not exist; only an admin gets 404
 GET http://localhost:8080/api/accounts/ES8099990001450000000001
 Authorization: Bearer {{token}}
 
-### List the accounts of customer 1: 200, [] if it has none, 404 for an unknown customer
+### List the accounts of customer 1: 200, [] if it has none. Another customer gets 403; an admin gets 404 for an unknown one
 GET http://localhost:8080/api/customers/1/accounts
 Authorization: Bearer {{token}}
 
@@ -132,11 +133,11 @@ Authorization: Bearer {{token}}
 POST http://localhost:8080/api/accounts/ES8099990001450000000001/cards
 Authorization: Bearer {{token}}
 
-### Read card 1: 200, or 404
+### Read card 1: 200 for the owner of its account or an admin. Another customer gets 403, an admin 404 for an unknown id
 GET http://localhost:8080/api/cards/1
 Authorization: Bearer {{token}}
 
-### List the cards of Ana's first account: 200, [] if it has none, 404 for an unknown account
+### List the cards of Ana's first account: 200, [] if it has none. Another customer gets 403, an admin 404 for an unknown IBAN
 GET http://localhost:8080/api/accounts/ES8099990001450000000001/cards
 Authorization: Bearer {{token}}
 
