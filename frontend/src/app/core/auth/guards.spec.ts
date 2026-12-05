@@ -86,6 +86,30 @@ describe('guards', () => {
       expect(TestBed.inject(Session).token()).toBe(renewed);
     });
 
+    it('leaves the user logged out, with no notice, when they log out while the token is renewed', async () => {
+      await logInAs(['CUSTOMER']);
+      letTheTokenExpire();
+      const session = TestBed.inject(Session);
+      const backend = TestBed.inject(HttpTestingController);
+
+      const opened = RouterTestingHarness.create('/accounts');
+      await new Promise((resolve) => setTimeout(resolve));
+      const refresh = backend.expectOne('/api/auth/refresh');
+      const loggedOut = session.logout();
+      backend.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
+      await loggedOut;
+      refresh.flush({
+        accessToken: fakeJwt({ sub: '42', roles: ['CUSTOMER'], exp: 1_900_000_900 }),
+        tokenType: 'Bearer',
+        expiresIn: 900,
+      });
+      await opened;
+
+      expect(TestBed.inject(Router).url).toBe('/login');
+      expect(session.loggedIn()).toBe(false);
+      expect(session.notice()).toBeNull();
+    });
+
     it('keeps an expired session when the API cannot be reached to renew it', async () => {
       await logInAs(['CUSTOMER']);
       letTheTokenExpire();

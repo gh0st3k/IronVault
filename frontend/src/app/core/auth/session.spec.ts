@@ -231,6 +231,21 @@ describe('Session', () => {
       expect(session.notice()).toBeNull();
     });
 
+    it('never brings the session back with a refresh that lands after logout', async () => {
+      await logIn(['CUSTOMER']);
+      const refreshed = session.refresh();
+      const refresh = http.expectOne('/api/auth/refresh');
+
+      const loggedOut = session.logout();
+      http.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
+      await loggedOut;
+      refresh.flush({ accessToken: renewed, tokenType: 'Bearer', expiresIn: 900 });
+
+      await expect(refreshed).resolves.toBe(false);
+      expect(session.loggedIn()).toBe(false);
+      expect(session.token()).toBeNull();
+    });
+
     it('sends one request for calls made while a refresh is on its way', async () => {
       const first = session.refresh();
       const second = session.refresh();

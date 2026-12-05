@@ -40,6 +40,9 @@ export class Session {
   private readonly noticeText = signal<string | null>(null);
   // The refresh on its way, shared by everyone who asks for one meanwhile
   private refreshing: Promise<boolean> | null = null;
+  // Goes up whenever a session starts or ends here. A refresh answer that lands after that belongs to
+  // a session that is over, and must not bring it back
+  private generation = 0;
 
   // Why the user was sent back to the login page, if the session ended without them asking
   readonly notice = this.noticeText.asReadonly();
@@ -54,6 +57,7 @@ export class Session {
     const response = await firstValueFrom(
       this.http.post<TokenResponse>('/api/auth/login', credentials),
     );
+    this.generation++;
     this.start(response, credentials.email);
     this.noticeText.set(null);
   }
@@ -70,10 +74,14 @@ export class Session {
   }
 
   private async requestRefresh(): Promise<boolean> {
+    const generation = this.generation;
     try {
       const response = await firstValueFrom(
         this.http.post<TokenResponse>('/api/auth/refresh', null),
       );
+      if (generation !== this.generation) {
+        return false;
+      }
       // All tabs share the refresh cookie: after a login as someone else in another tab, it renews
       // that other user. For this tab the session is over then, and nothing runs as the new user.
       // A restore, with nobody logged in yet, takes whoever the cookie belongs to
@@ -125,6 +133,7 @@ export class Session {
   // The API revokes the refresh cookie and clears it; without that a reload would bring the session
   // back. The token is forgotten here even when the API cannot be reached: the user asked to leave
   async logout(): Promise<void> {
+    this.generation++;
     try {
       await firstValueFrom(this.http.post<void>('/api/auth/logout', null));
     } catch {
@@ -143,6 +152,7 @@ export class Session {
   // The API no longer accepts the token (expired, or the customer was closed): log out and tell the
   // login page why the user is back there
   expire(): void {
+    this.generation++;
     this.current.set(null);
     this.noticeText.set('Your session has ended. Log in again.');
   }

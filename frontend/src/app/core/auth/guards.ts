@@ -12,8 +12,10 @@ import { Session } from './session';
 // and the page shows the error of its own requests
 async function stillLoggedIn(session: Session): Promise<boolean> {
   if (session.hasExpired()) {
+    const token = session.token();
     try {
-      if (!(await session.refresh())) {
+      // Only the session that asked: one the user left meanwhile ends without a notice
+      if (!(await session.refresh()) && session.token() === token) {
         session.expire();
       }
     } catch {
