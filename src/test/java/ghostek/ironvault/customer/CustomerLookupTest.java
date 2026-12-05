@@ -35,16 +35,17 @@ class CustomerLookupTest {
         customerRepository.deleteAll();
     }
 
+    // The customer reads their own whole record, as the profile page needs it, but never the password hash
     @Test
-    void getById_existingCustomer_returns200WithoutPrivateData() throws Exception {
+    void getById_existingCustomer_returns200WithTheRecordButNeverTheHash() throws Exception {
         Customer saved = customerRepository.save(customer());
 
         mockMvc.perform(get("/api/customers/{id}", saved.getId()).with(asCustomer(saved.getId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(saved.getId().intValue()))
                 .andExpect(jsonPath("$.firstName").value("Ana"))
-                .andExpect(jsonPath("$.passwordHash").doesNotExist())
-                .andExpect(jsonPath("$.email").doesNotExist());
+                .andExpect(jsonPath("$.email").value(saved.getEmail()))
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
     }
 
     @Test

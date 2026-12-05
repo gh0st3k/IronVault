@@ -16,6 +16,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.node.StringNode;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -100,23 +101,40 @@ class CustomerControllerTest {
         verify(customerService, never()).registerCustomer(any());
     }
 
-    // The service hands over the whole entity: the controller must only show the public fields
+    // GET by id is only for the customer themselves or an admin: it shows the whole record, for the profile
+    // page, but never the password hash
     @Test
-    void getCustomer_existing_returns200WithoutPrivateFields() throws Exception {
+    void getCustomer_existing_returns200WithTheRecordButNeverTheHash() throws Exception {
         Customer customer = new Customer();
         customer.setId(7L);
+        customer.setDocumentType(DocumentType.DNI);
+        customer.setDocumentCountry("ES");
+        customer.setDocumentNumber("12345678Z");
         customer.setFirstName("Ana");
+        customer.setFirstSurname("García");
+        customer.setSecondSurname("López");
+        customer.setBirthDate(LocalDate.of(1990, 5, 17));
         customer.setEmail("ana@example.com");
+        customer.setPhone("600000000");
+        customer.setAddress("Rúa do Vilar 1");
         customer.setPasswordHash("$argon2id$fake");
         when(customerService.getCustomer(7L)).thenReturn(customer);
 
         mockMvc.perform(get("/api/customers/7").with(asCustomer(7L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.documentType").value("DNI"))
+                .andExpect(jsonPath("$.documentCountry").value("ES"))
+                .andExpect(jsonPath("$.documentNumber").value("12345678Z"))
                 .andExpect(jsonPath("$.firstName").value("Ana"))
-                .andExpect(jsonPath("$.email").doesNotExist())
-                .andExpect(jsonPath("$.passwordHash").doesNotExist())
-                .andExpect(jsonPath("$.closedAt").isEmpty());
+                .andExpect(jsonPath("$.firstSurname").value("García"))
+                .andExpect(jsonPath("$.secondSurname").value("López"))
+                .andExpect(jsonPath("$.birthDate").value("1990-05-17"))
+                .andExpect(jsonPath("$.email").value("ana@example.com"))
+                .andExpect(jsonPath("$.phone").value("600000000"))
+                .andExpect(jsonPath("$.address").value("Rúa do Vilar 1"))
+                .andExpect(jsonPath("$.closedAt").isEmpty())
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
     }
 
     // A closed customer is still there, with the time it was closed (ISO 8601)
