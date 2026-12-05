@@ -165,6 +165,56 @@ describe('Register', () => {
     expect(await (await field('Second surname (optional)')).getTextErrors()).toEqual([]);
   });
 
+  it('puts each field the API refuses under that field, with the detail on top', async () => {
+    await fillIn({ 'Document number': 'X1' });
+
+    await createAccount();
+    backend.expectOne('/api/customers').flush(
+      {
+        title: 'Bad Request',
+        status: 400,
+        detail: 'Some fields are not valid',
+        errors: {
+          documentNumber: 'Document number is not valid for a passport',
+          phone: 'Phone number must be at most 50 characters',
+          notAField: 'Ignored',
+        },
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await settle();
+
+    expect(page().querySelector('[role="alert"]')?.textContent).toContain(
+      'Some fields are not valid',
+    );
+    expect(await (await field('Document number')).getTextErrors()).toEqual([
+      'Document number is not valid for a passport',
+    ]);
+    expect(await (await field('Phone')).getTextErrors()).toEqual([
+      'Phone number must be at most 50 characters',
+    ]);
+    expect(await (await field('First name')).getTextErrors()).toEqual([]);
+  });
+
+  it('forgets what the API said about a field once the visitor changes it', async () => {
+    await fillIn();
+    await createAccount();
+    backend.expectOne('/api/customers').flush(
+      {
+        title: 'Bad Request',
+        status: 400,
+        detail: 'Some fields are not valid',
+        errors: { documentNumber: 'Document number is not valid for a passport' },
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await settle();
+
+    await type('Document number', 'P7654321');
+
+    expect(await (await field('Document number')).getTextErrors()).toEqual([]);
+  });
+
   it('shows the detail on top when the document or the email is already registered', async () => {
     await fillIn();
 

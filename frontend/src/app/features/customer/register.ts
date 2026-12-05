@@ -9,7 +9,9 @@ import {
   minLength,
   pattern,
   required,
+  TreeValidationResult,
   validate,
+  ValidationError,
 } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -17,7 +19,7 @@ import { MatError, MatFormField, MatHint, MatInput, MatLabel } from '@angular/ma
 import { MatOption, MatSelect } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { Session } from '../../core/auth/session';
-import { problemMessage } from '../../core/problem-detail';
+import { problemMessage, problemOf } from '../../core/problem-detail';
 import { GuestFrame } from '../../shared/guest-frame';
 import { CustomerApi } from './customer-api';
 import { CustomerRequest, DOCUMENT_TYPE_LABELS, DOCUMENT_TYPES, DocumentType } from './models';
@@ -128,14 +130,14 @@ export class Register {
     { submission: { action: () => this.register() } },
   );
 
-  private async register(): Promise<undefined> {
+  private async register(): Promise<TreeValidationResult> {
     this.problem.set('');
     const request = toRequest(this.registration());
     try {
       await this.api.register(request);
     } catch (error) {
       this.problem.set(problemMessage(error));
-      return undefined;
+      return this.fieldErrors(problemOf(error)?.errors);
     }
     // The customer exists now: log in with what they just typed, as the login page would
     try {
@@ -146,6 +148,21 @@ export class Register {
     }
     await this.router.navigateByUrl('/accounts');
     return undefined;
+  }
+
+  // A 400 names each refused field with the name of the request body, which is also the name of the
+  // form field. Signal Forms show these errors under their fields until the visitor changes the value
+  private fieldErrors(
+    errors: Readonly<Record<string, string>> | undefined,
+  ): ValidationError.WithOptionalFieldTree[] {
+    const fields = this.registration();
+    return Object.entries(errors ?? {})
+      .filter(([name]) => name in fields)
+      .map(([name, message]) => ({
+        kind: 'server',
+        message,
+        fieldTree: this.registerForm[name as keyof Registration],
+      }));
   }
 }
 
