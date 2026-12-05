@@ -178,6 +178,26 @@ describe('Profile', () => {
       expect(await (await field('phone')).getValue()).toBe('+34 611 111 111');
     });
 
+    it('gives the session the new email, so the user menu shows it', async () => {
+      await (await field('email')).setValue('Ana.New@Example.com');
+
+      await save();
+      backend.expectOne('/api/customers/42').flush(null, NO_CONTENT);
+      await answer({ ...DETAIL, email: 'ana.new@example.com' });
+
+      expect(TestBed.inject(Session).email()).toBe('ana.new@example.com');
+    });
+
+    it('leaves the email of the session alone when only the phone changed', async () => {
+      await (await field('phone')).setValue('+34 611 111 111');
+
+      await save();
+      backend.expectOne('/api/customers/42').flush(null, NO_CONTENT);
+      await answer({ ...DETAIL, phone: '+34 611 111 111' });
+
+      expect(TestBed.inject(Session).email()).toBe('ana@example.com');
+    });
+
     it('disables the button while the request runs', async () => {
       await (await field('phone')).setValue('+34 611 111 111');
 

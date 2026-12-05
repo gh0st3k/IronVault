@@ -124,6 +124,11 @@ export class Profile {
     } finally {
       this.saving.set(false);
     }
+    // The API stores the email trimmed and in lower case, and the session shows it from now on
+    const newEmail = operations.find((each) => each.op === 'replace' && each.path === '/email');
+    if (newEmail !== undefined) {
+      this.session.setEmail(newEmail.value.toLowerCase());
+    }
     this.customer.reload();
     this.snackBar.open('Profile saved', 'Dismiss', { duration: 8000 });
     return undefined;
