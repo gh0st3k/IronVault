@@ -67,6 +67,14 @@ public class DemoData implements ApplicationRunner {
             log.info("Demo data already loaded");
             return;
         }
+        // Customers but no Ana: a database used for something else. Its documents or emails could collide with
+        // the demo ones and stop the application, so the demo data goes only into an empty database
+        long customers = jdbc.queryForObject("select count(*) from customers", Long.class);
+        if (customers > 0) {
+            log.warn("Demo data not loaded: the database already has {} customers. To start from an empty one: "
+                    + "docker compose --profile app down -v", customers);
+            return;
+        }
         // One transaction for the whole seed: the services' @Transactional methods join it (REQUIRED), so a
         // failure halfway leaves nothing behind, and the check above can trust that Ana means everything
         transactionTemplate.executeWithoutResult(status -> seed());

@@ -100,6 +100,22 @@ class DemoDataTest {
         assertThat(count("select count(*) from customers where email like ?")).isEqualTo(3);
     }
 
+    // A database someone used before: Ana is not found by her email, but her document is taken. The loader must
+    // leave that database alone instead of stopping the application on the duplicate document
+    @Test
+    void demo_onADatabaseWithOtherCustomers_loadsNothingAndDoesNotFail() throws Exception {
+        long before = jdbc.queryForObject("select count(*) from transactions", Long.class);
+        jdbc.update("update customers set email = 'ana.dev@example.com' where email = ?", DemoData.ANA_EMAIL);
+        try {
+            demoData.run(null);
+
+            assertThat(jdbc.queryForObject("select count(*) from transactions", Long.class)).isEqualTo(before);
+            assertThat(count("select count(*) from customers where email like ?")).isEqualTo(2);
+        } finally {
+            jdbc.update("update customers set email = ? where email = 'ana.dev@example.com'", DemoData.ANA_EMAIL);
+        }
+    }
+
     private long count(String sql) {
         return jdbc.queryForObject(sql, Long.class, DEMO);
     }
