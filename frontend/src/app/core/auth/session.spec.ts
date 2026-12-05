@@ -181,6 +181,21 @@ describe('Session', () => {
       expect(session.email()).toBe('ana@example.com');
     });
 
+    it('takes a token of another user as an ended session, and never installs it', async () => {
+      // Another tab logged in as someone else and replaced the refresh cookie, which all tabs share
+      const token = await logIn(['CUSTOMER']);
+      const bruno = fakeJwt({ sub: '7', roles: ['CUSTOMER'], exp: 1_900_000_900 });
+
+      const refreshed = session.refresh();
+      http
+        .expectOne('/api/auth/refresh')
+        .flush({ accessToken: bruno, tokenType: 'Bearer', expiresIn: 900 });
+
+      await expect(refreshed).resolves.toBe(false);
+      expect(session.token()).toBe(token);
+      expect(session.claims()?.sub).toBe('42');
+    });
+
     it('answers false and changes nothing when the API ends the session', async () => {
       const refreshed = session.refresh();
       http

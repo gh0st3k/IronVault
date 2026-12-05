@@ -152,6 +152,29 @@ describe('authInterceptor', () => {
     expect((failure as HttpErrorResponse).status).toBe(0);
   });
 
+  it('ends the session, and never sends the request as someone else, when the cookie now belongs to another user', async () => {
+    const harness = await RouterTestingHarness.create('/accounts');
+    await logIn();
+    let failure: unknown;
+
+    http.get('/api/customers/42').subscribe({ error: (error) => (failure = error) });
+    refuse(backend.expectOne('/api/customers/42'));
+    backend.expectOne('/api/auth/refresh').flush({
+      accessToken: fakeJwt({ sub: '7', roles: ['CUSTOMER'], exp: 1_900_000_900 }),
+      tokenType: 'Bearer',
+      expiresIn: 900,
+    });
+    await settle();
+    await harness.fixture.whenStable();
+
+    backend.expectNone('/api/customers/42');
+    const session = TestBed.inject(Session);
+    expect(session.loggedIn()).toBe(false);
+    expect(session.notice()).toBe('Your session has ended. Log in again.');
+    expect(TestBed.inject(Router).url).toContain('/login');
+    expect((failure as HttpErrorResponse).status).toBe(401);
+  });
+
   it('ends the session when the API rejects even the renewed token', async () => {
     const harness = await RouterTestingHarness.create('/accounts');
     await logIn();

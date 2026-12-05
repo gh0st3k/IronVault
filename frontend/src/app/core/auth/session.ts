@@ -74,6 +74,13 @@ export class Session {
       const response = await firstValueFrom(
         this.http.post<TokenResponse>('/api/auth/refresh', null),
       );
+      // All tabs share the refresh cookie: after a login as someone else in another tab, it renews
+      // that other user. For this tab the session is over then, and nothing runs as the new user.
+      // A restore, with nobody logged in yet, takes whoever the cookie belongs to
+      const current = this.current();
+      if (current !== null && readClaims(response.accessToken).sub !== current.claims.sub) {
+        return false;
+      }
       // The token carries no email: a renewed session keeps the one it had, if any
       this.start(response, this.email());
       return true;
