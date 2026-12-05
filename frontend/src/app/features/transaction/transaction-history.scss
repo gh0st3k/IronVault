@@ -1,0 +1,42 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  max-width: 64rem;
+}
+
+mat-progress-bar,
+.filters {
+  margin-bottom: var(--iv-space-4);
+}
+
+// The filters sit in one row on a wide screen and stack on a phone
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--iv-space-3);
+
+  mat-form-field {
+    flex: 1 1 14rem;
+  }
+
+  .account {
+    flex-basis: 20rem;
+  }
+}
+
+// The table fills its panel edge to edge
+.movements {
+  padding: 0;
+  overflow: hidden;
+}
+
+.empty {
+  h2 {
+    font-size: var(--iv-font-size-lg);
+  }
+
+  p {
+    margin: var(--iv-space-2) 0 var(--iv-space-4);
+    color: var(--iv-color-slate);
+  }
+}

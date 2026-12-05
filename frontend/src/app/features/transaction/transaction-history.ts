@@ -1,13 +1,101 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject, linkedSignal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { form, FormField } from '@angular/forms/signals';
+import { MatButton } from '@angular/material/button';
+import { MatFormField, MatLabel } from '@angular/material/input';
+import { MatPaginator, PageEvent } from '@angular/material/paginator';
+import { MatProgressBar } from '@angular/material/progress-bar';
+import { MatOption, MatSelect } from '@angular/material/select';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
+import { Session } from '../../core/auth/session';
+import { IbanPipe } from '../../shared/iban-pipe';
+import { LoadError } from '../../shared/load-error';
+import { PageRequest, Paged } from '../../shared/paged';
+import { AccountApi } from '../account/account-api';
+import { ACCOUNT_STATUS_LABELS, AccountResponse } from '../account/models';
+import { TransactionResponse } from './models';
+import { MovementTable } from './movement-table';
+import { TransactionApi } from './transaction-api';
 
-// Placeholder until the money movements (#74) and the history (#75) are built
+interface HistoryFilters {
+  readonly iban: string;
+}
+
+// /transactions?iban=<iban>: the whole history of one account in numbered pages, newest first
 @Component({
   selector: 'iv-transaction-history',
-  template: `
-    <h1>Transactions</h1>
-    <p class="iv-lead">
-      Deposits, withdrawals and transfers, and the history of each account, will be here.
-    </p>
-  `,
+  imports: [
+    FormField,
+    IbanPipe,
+    LoadError,
+    MatButton,
+    MatFormField,
+    MatLabel,
+    MatOption,
+    MatPaginator,
+    MatProgressBar,
+    MatSelect,
+    MovementTable,
+    RouterLink,
+  ],
+  templateUrl: './transaction-history.html',
+  styleUrl: './transaction-history.scss',
 })
-export class TransactionHistory {}
+export class TransactionHistory {
+  private readonly api = inject(TransactionApi);
+  private readonly session = inject(Session);
+
+  private readonly wanted = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(map((params) => params.get('iban') ?? '')),
+    { initialValue: '' },
+  );
+  protected readonly accounts = inject(AccountApi).accountsOf(
+    computed(() => this.session.claims()?.sub),
+  );
+  protected readonly statusLabels = ACCOUNT_STATUS_LABELS;
+
+  // What the user is looking at. The account starts as the one in the address, or else the first
+  // active one, since a closed account rarely has anything new
+  private readonly filters = linkedSignal<
+    { accounts: readonly AccountResponse[]; wanted: string },
+    HistoryFilters
+  >({
+    source: () => ({
+      accounts: this.accounts.hasValue() ? this.accounts.value() : [],
+      wanted: this.wanted(),
+    }),
+    computation: ({ accounts, wanted }) => ({
+      iban:
+        accounts.find((account) => account.iban === wanted)?.iban ??
+        accounts.find((account) => account.status === 'ACTIVE')?.iban ??
+        accounts[0]?.iban ??
+        '',
+    }),
+  });
+  protected readonly filterForm = form(this.filters);
+
+  protected readonly pageSizes = [10, 20, 50];
+  // Any change of what is shown starts again from the first page, keeping the page size
+  private readonly pageRequest = linkedSignal<HistoryFilters, PageRequest>({
+    source: this.filters,
+    computation: (_, previous) => ({ page: 0, size: previous?.value.size ?? 20 }),
+  });
+
+  protected readonly history = this.api.history(() => {
+    const { iban } = this.filters();
+    return iban ? { iban, ...this.pageRequest() } : undefined;
+  });
+  // The page on screen: kept while the next one loads, so the rows and the paginator stay in place
+  protected readonly shown = linkedSignal<
+    Paged<TransactionResponse> | undefined,
+    Paged<TransactionResponse> | undefined
+  >({
+    source: () => (this.history.hasValue() ? this.history.value() : undefined),
+    computation: (page, previous) => page ?? previous?.value,
+  });
+
+  protected turnPage(event: PageEvent): void {
+    this.pageRequest.set({ page: event.pageIndex, size: event.pageSize });
+  }
+}
