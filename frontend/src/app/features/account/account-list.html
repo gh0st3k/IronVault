@@ -3,6 +3,10 @@
     <h1>Accounts</h1>
     <p class="iv-lead">Your accounts, with what each one holds today.</p>
   </div>
+  <button matButton="filled" type="button" (click)="openAccount()">
+    <mat-icon aria-hidden="true">add</mat-icon>
+    Open an account
+  </button>
 </header>
 
 @if (accounts.isLoading()) {
@@ -16,6 +20,7 @@
     <section class="empty iv-panel">
       <h2>No accounts yet</h2>
       <p>Open your first account to deposit money and send transfers.</p>
+      <button matButton="outlined" type="button" (click)="openAccount()">Open an account</button>
     </section>
   } @else {
     <iv-account-table [accounts]="accounts.value()" />

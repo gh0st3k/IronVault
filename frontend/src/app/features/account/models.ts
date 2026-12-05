@@ -29,6 +29,12 @@ export const ACCOUNT_TYPE_LABELS: Readonly<Record<AccountType, string>> = {
   SAVINGS: 'Savings',
 };
 
+export const ACCOUNT_CURRENCY_LABELS: Readonly<Record<AccountCurrency, string>> = {
+  EUR: 'EUR, euro',
+  USD: 'USD, US dollar',
+  GBP: 'GBP, pound sterling',
+};
+
 export const ACCOUNT_STATUS_LABELS: Readonly<Record<AccountStatus, string>> = {
   ACTIVE: 'Active',
   FROZEN: 'Frozen',

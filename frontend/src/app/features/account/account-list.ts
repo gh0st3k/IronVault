@@ -1,20 +1,51 @@
 import { Component, computed, inject } from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { Session } from '../../core/auth/session';
+import { formatIban } from '../../shared/iban-pipe';
 import { LoadError } from '../../shared/load-error';
 import { AccountApi } from './account-api';
 import { AccountTable } from './account-table';
+import { AccountResponse } from './models';
+import { OpenAccountData, OpenAccountDialog } from './open-account-dialog';
 
 // /accounts for a customer: the accounts of whoever is logged in (sub in the token is the customer id)
 @Component({
   selector: 'iv-account-list',
-  imports: [AccountTable, LoadError, MatProgressBar],
+  imports: [AccountTable, LoadError, MatButton, MatIcon, MatProgressBar],
   templateUrl: './account-list.html',
   styleUrl: './account-list.scss',
 })
 export class AccountList {
   private readonly session = inject(Session);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
 
   private readonly customerId = computed(() => this.session.claims()?.sub);
   protected readonly accounts = inject(AccountApi).accountsOf(this.customerId);
+
+  protected openAccount(): void {
+    const customerId = this.customerId();
+    if (customerId === undefined) {
+      return;
+    }
+    this.dialog
+      .open<OpenAccountDialog, OpenAccountData, AccountResponse>(OpenAccountDialog, {
+        data: { customerId },
+        width: '28rem',
+      })
+      .afterClosed()
+      .subscribe((opened) => {
+        if (opened) {
+          // The balances come from the API again, never from arithmetic in the browser
+          this.accounts.reload();
+          this.snackBar.open(`Account ${formatIban(opened.iban)} is open.`, 'Dismiss', {
+            duration: 8000,
+          });
+        }
+      });
+  }
 }
