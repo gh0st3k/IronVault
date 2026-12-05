@@ -68,11 +68,11 @@ public class TransferController {
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "403", description = "The caller does not own the source account",
+            @ApiResponse(responseCode = "403", description = "The caller does not own the source account (also for one that does not exist)",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "The destination account does not exist",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "409", description = "An account is frozen or closed, the destination cannot receive money, or the currencies differ",
+            @ApiResponse(responseCode = "409", description = "An account is frozen or closed, the destination cannot receive money, the currencies differ, or another movement changed an account at the same time (try again)",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "422", description = "Insufficient funds (the problem carries the balance), or the key was already used for a different transfer",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))

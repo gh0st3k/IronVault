@@ -98,8 +98,8 @@ public class TransactionController {
     @Operation(summary = "List the movements of an account",
             description = "One page of movements, newest first by default. The size is capped at 100. The owner or an admin.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "One page: content and page totals",
-                    content = @Content(mediaType = JSON, schema = @Schema(implementation = TransactionResponse.class))),
+            @ApiResponse(responseCode = "200", description = "One page: the movements under content, the totals under page",
+                    content = @Content(mediaType = JSON)),
             @ApiResponse(responseCode = "400", description = "Unknown sort field, or a type that does not exist",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",

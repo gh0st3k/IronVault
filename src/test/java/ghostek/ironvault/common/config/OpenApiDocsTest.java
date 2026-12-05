@@ -78,6 +78,23 @@ class OpenApiDocsTest {
                         .value(hasItems("cursor", "limit")));
     }
 
+    @Test
+    void closingACustomer_documentsThe409ForOpenAccounts() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/customers/{id}'].delete.responses['409']"
+                        + ".content['application/problem+json']").exists());
+    }
+
+    // The history answers a page ({content, page}), not one movement
+    @Test
+    void history_doesNotDocumentItsPageAsASingleMovement() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/accounts/{iban}/transactions'].get.responses['200']"
+                        + ".content['application/json'].schema['$ref']").doesNotExist());
+    }
+
     // A Pageable must show as its page, size and sort parameters, never as one opaque "pageable" object that
     // Swagger UI would ask for as JSON
     @Test

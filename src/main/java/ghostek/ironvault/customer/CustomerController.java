@@ -130,19 +130,19 @@ public class CustomerController {
             description = "JSON Patch (RFC 6902) on /email, /phone and /address only. The customer themselves or an admin.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Patch applied, no body"),
-            @ApiResponse(responseCode = "400", description = "Malformed patch",
+            @ApiResponse(responseCode = "400", description = "Unreadable JSON, or an operation without op, path or value",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "Not the customer themselves or an admin",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "404", description = "No customer with that id",
+            @ApiResponse(responseCode = "404", description = "No customer with that id (admin only sees this)",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "409", description = "A test operation failed, the email belongs to another customer, or the customer is closed",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "415", description = "Content-Type is not application/json-patch+json",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "422", description = "The patch touches another path or leaves invalid data",
+            @ApiResponse(responseCode = "422", description = "The patch touches another path, gives a value of the wrong type, or leaves invalid data",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
     @PatchMapping(path = "/{id}", consumes = JSON_PATCH)
@@ -163,7 +163,9 @@ public class CustomerController {
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "Not the customer themselves or an admin",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "404", description = "No customer with that id",
+            @ApiResponse(responseCode = "404", description = "No customer with that id (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "The customer still has accounts that are not closed",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
     @DeleteMapping("/{id}")
