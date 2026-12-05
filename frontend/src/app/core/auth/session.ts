@@ -131,16 +131,20 @@ export class Session {
   }
 
   // The API revokes the refresh cookie and clears it; without that a reload would bring the session
-  // back. The token is forgotten here even when the API cannot be reached: the user asked to leave
+  // back. The token is forgotten here even when the API cannot be reached: the user asked to leave.
+  // The cookie may still be valid then, so the login page says what to do about it
   async logout(): Promise<void> {
     this.generation++;
+    let notice: string | null = null;
     try {
       await firstValueFrom(this.http.post<void>('/api/auth/logout', null));
     } catch {
-      // Nothing to show: the session ends in this tab either way
+      notice =
+        'You are logged out here, but the server could not be reached. ' +
+        'Close the browser on a shared computer.';
     } finally {
       this.current.set(null);
-      this.noticeText.set(null);
+      this.noticeText.set(notice);
     }
   }
 

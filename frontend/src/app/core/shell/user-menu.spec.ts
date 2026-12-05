@@ -129,5 +129,6 @@ describe('UserMenu', () => {
 
     expect(TestBed.inject(Session).loggedIn()).toBe(false);
     expect(TestBed.inject(Router).url).toBe('/login');
+    expect(TestBed.inject(Session).notice()).toContain('the server could not be reached');
   });
 });

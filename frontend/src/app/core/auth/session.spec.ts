@@ -116,15 +116,32 @@ describe('Session', () => {
     expect(session.email()).toBeNull();
   });
 
-  it('forgets the token even when the API cannot be reached to log out', async () => {
-    await logIn(['CUSTOMER']);
+  it.each([
+    ['cannot be reached', (logout: TestRequest) => logout.error(new ProgressEvent('error'))],
+    [
+      'fails',
+      (logout: TestRequest) =>
+        logout.flush(
+          { title: 'Internal Server Error', status: 500 },
+          { status: 500, statusText: 'Internal Server Error' },
+        ),
+    ],
+  ])(
+    'forgets the token when the API %s to log out, and says the server may still hold the session',
+    async (_why, answer) => {
+      await logIn(['CUSTOMER']);
 
-    const loggedOut = session.logout();
-    http.expectOne('/api/auth/logout').error(new ProgressEvent('error'));
+      const loggedOut = session.logout();
+      answer(http.expectOne('/api/auth/logout'));
 
-    await expect(loggedOut).resolves.toBeUndefined();
-    expect(session.loggedIn()).toBe(false);
-  });
+      await expect(loggedOut).resolves.toBeUndefined();
+      expect(session.loggedIn()).toBe(false);
+      expect(session.notice()).toBe(
+        'You are logged out here, but the server could not be reached. ' +
+          'Close the browser on a shared computer.',
+      );
+    },
+  );
 
   it('says why when the session ends on its own', async () => {
     await logIn(['CUSTOMER']);
