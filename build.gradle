@@ -55,6 +55,7 @@ dependencies {
 
     // Swagger UI / OpenAPI docs → http://localhost:8080/swagger-ui.html
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.0'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-scalar:3.0.0'
 
     // MapStruct (entity <-> DTO mapping)
     implementation 'org.mapstruct:mapstruct:1.6.3'
