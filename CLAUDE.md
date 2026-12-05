@@ -6,18 +6,20 @@ notes go in `CLAUDE.local.md`, which git ignores.
 ## The project
 
 IronVault is a simulated online banking REST API that Hugo (`gh0st3k`) and Nico (`Nicofs04`) build for the USC
-course Enxeñaría de Servizos. It is presented on **Wed 16 Dec, 09:00** and graded on complexity, completeness
+course Enxeñaría de Servizos. It is presented on **Wed 9 Dec, 09:00** and graded on complexity, completeness
 and correctness (70% teacher, 30% classmates). The teacher also reads this repo, and the repo is public.
 
 ## Who you work for
 
 Run `git config user.name`.
 
-- **Hugo**: Hugo leads. Hugo's modules are `customer`, `auth`, `notification`, `exchange` and `common`. The plan,
+- **Hugo**: Hugo leads. Hugo's modules are `customer`, `auth`, `notification` and `common`, and since 5 Dec the
+  money movements in `transaction` (deposits, withdrawals, transfers, history) and the whole web app. The plan,
   Nico's task specs and the reviews of Nico's PRs come from Hugo's side. Load `ironvault` and
   `ironvault-supervise`.
-- **Nico** (git name `Nicof04`): you implement Nico's modules, `account`, `card` and `transaction`, and Nico's
-  frontend pages, exactly as the issues say, and you ask on the issue when they do not say enough. Load
+- **Nico** (git name `Nicof04`): you implement Nico's modules, `account`, `card` and the ledger in
+  `transaction`, and since 5 Dec the course-topic extras assigned to you (`exchange` included), exactly as the
+  issues say, and you ask on the issue when they do not say enough. Load
   `ironvault` and `ironvault-worker`, and follow the rules below.
 
 Both sides load `ironvault-authorship` before writing anything for the repo or GitHub, and `ironvault-issues`
@@ -61,9 +63,9 @@ The hooks block personal tool files and attribution lines, and check the commit 
 1. **Only your orders.** Work only on the current `ready` issue assigned to `Nicofs04`, the comments and
    review comments from gh0st3k, or what Nico asks inside Nico's modules. No extra features, no refactors outside the task, no new dependencies
    the task does not name.
-2. **Only your modules.** Never edit Hugo's code (`customer`, `auth`, `notification`, `exchange`, `common`),
-   shared files (`build.gradle`, CI, `application.properties`) or the shared agent files listed above, unless
-   the task says so explicitly.
+2. **Only your modules.** Never edit Hugo's code (`customer`, `auth`, `notification`, `common`, the money
+   movements in `transaction`, `frontend/`), shared files (`build.gradle`, CI, `application.properties`) or the
+   shared agent files listed above, unless the task says so explicitly.
 3. **Never guess.** Verify every Spring/JPA/Jackson API in the course page, context7 or the real jar before
    using it. Never claim something works without fresh build or test output. When the spec is unclear on
    anything visible (URL, JSON, status code, table, contract), stop and ask on the issue.
@@ -97,6 +99,6 @@ The hooks block personal tool files and attribution lines, and check the commit 
 
 ## Each developer must be able to defend every line
 
-On 16 Dec each of us presents our own modules and answers the teacher's questions. Every commit gets an entry
+On 9 Dec each of us presents our own modules and answers the teacher's questions. Every commit gets an entry
 in the study note (what, why, one likely question with its answer). At the PR gate, walk the developer through
 the note before asking for a yes. Keep the code simple enough that the developer can explain it.

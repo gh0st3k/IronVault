@@ -6,15 +6,39 @@ teacher's material).
 
 ## Goal and grading
 
-- Presentation: **Wed 16 Dec, 09:00-11:30, Aula de Proxectos ETSE**. 15 min talk + 5 min questions.
-  **Book the slot before Fri 4 Dec** (Microsoft Bookings link on Moodle, one of us is enough).
-- Attend 9 and 10 Dec too: it counts as attendance and we grade the other groups there.
+- Presentation: **Wed 9 Dec, 09:00-11:30, Aula de Proxectos ETSE** (it was planned for 16 Dec until 5 Dec).
+  15 min talk + 5 min questions. The slot is booked.
+- Attend the other days (10 and 16 Dec) too: it counts as attendance and we grade the other groups there.
 - Grade: 70% teacher, 30% average of classmates. Everyone scores 0-10 on:
   - **complexity**: how complex the system is, how good the architecture decisions are
   - **completeness**: does it look like a complete v1?
   - **correctness**: does the design follow service oriented principles?
-- The teacher also reviews the repo: everything pushed to GitHub by 16 Dec.
+- The teacher also reviews the repo: everything pushed to GitHub by Tue 8 Dec at night.
 - The talk must be balanced: each of us presents our own modules.
+
+## Re-plan 5 Dec: one-day sprints until Wed 9 (#89)
+
+The presentation moved to Wed 9 Dec, so phases 2 to 4 below give way to four one-day sprints. The method is
+Scrum cut down to the time left:
+
+- **Sprints:** one per day, each a GitHub milestone. Sprint planning is that milestone's list in the morning;
+  the sprint review is what is merged on `main` that night and can be shown in `src/request.http` or the web app.
+- **Priorities (MoSCoW labels):** `must` (the demo fails without it), `should`, `could`, `wont`. A late sprint
+  drops `could` first, then `should`; `must` items never pass the freeze.
+- **Daily standup:** one comment on #89 each morning per side: merged yesterday, next today, blocked by.
+- **Work in progress:** one backend PR open per side at a time, small enough to review in minutes; the web app
+  in `frontend/` is a separate track.
+- **Definition of done:** the spec's acceptance met, positive and negative tests, CI green, merged, something
+  to show, and the study note.
+- **Freeze:** Tue 8 at 18:00. After it only fixes, then the rehearsal (#88).
+
+| Sprint | Hugo's side: core, web app, demo | Nico's side: course-topic extras |
+|---|---|---|
+| 1 Sat 5 | Nico's stack reviewed and merged; deposits and withdrawals (#47); web app shell (#59), its CI job (#60) and login (#61); closing a customer with open accounts (#58) | `@JsonView` views (#53); exchange rates with retries and a cache (#63) |
+| 2 Sun 6 | transfers (#48), history (#49); accounts (#72), money (#74) and register (#68) pages | statements with `@Async` (#52), rate limiting (#65), audit log (#50) |
+| 3 Mon 7 | live notifications (#62, #70); history (#75) and cards (#73) pages; refresh tokens (#57); profile (#69) | standing orders (#51), MCP server (#54), API versioning (#64) |
+| 4 Tue 8 | demo data (#76), one-command run (#77), README (#78), OpenAPI (#66), exchange page (#71), demo script and rehearsal (#88); freeze 18:00 | fixes; the part of the talk about the extras |
+| Wed 9 | presentation | presentation |
 
 ## Decisions
 
@@ -22,29 +46,34 @@ teacher's material).
 |---|---|
 | Packages | By feature: `customer/`, `auth/`, `notification/`, `exchange/`, `account/`, `card/`, `transaction/`, `common/`. Class names keep the layer (`XController`, `XService`, `XRepository`). |
 | Auth | Own login + JWT with `spring-boot-starter-oauth2-resource-server` (Nimbus, HS256), refresh tokens with rotation, Argon2id. The course calls a hand written JWT filter an antipattern, so no custom filter. |
-| Keycloak | Stretch in phase 3: a `keycloak` Spring profile that only switches the token issuer (`issuer-uri`). |
+| Keycloak | Dropped on 5 Dec (#67): no time before 9 Dec. |
 | PATCH | JSON Patch (RFC 6902, `application/json-patch+json`) with our own small util like the teacher's example repo (Jackson 3 safe). |
-| Extras | SSE live notifications, MCP server, Keycloak profile. gRPC: decide on 12 Dec only if everything else is done. |
+| Extras | SSE live notifications, MCP server. No gRPC and no Keycloak before the presentation. |
 | Frontend | Angular 22 + Angular Material 3 in `frontend/` (decided 2 Dec): the framework banking platforms build on (Backbase among them), TypeScript and dependency injection like the Spring side. Built alongside the backend from phase 2, each of us doing the pages of our own modules (`ironvault-frontend`). UI in English like the API. |
-| main | Protected: PR + green `build` check + 1 approval, no direct pushes. Nico's PRs merge after gh0st3k approves. Hugo's PRs go through the code review and the gate on his machine and are merged by Hugo as admin once CI is green (decided 1 Dec). |
+| main | Protected: PR + green `build` check + 1 approval, no direct pushes. Nico's PRs merge after gh0st3k approves; since 5 Dec Hugo's side merges them too, right after approving. Hugo's PRs go through the code review and the gate on his machine and are merged by Hugo as admin once CI is green (decided 1 Dec). |
 | Working mode (1 Dec) | Each agent session self-reviews and commits locally; the developer reviews the whole branch with a study note at the PR gate before anything is pushed. Every outward action needs the developer's yes. |
 | Coordination | Hugo is the lead: the specs and the reviews of Nico's PRs come from Hugo's side (`ironvault-supervise`). Since 2 Dec every task is a GitHub issue whose body is its spec, assigned to whoever builds it; questions and answers are comments on it (`ironvault-issues`). Nico's sessions build theirs (`ironvault-worker`). Both read this folder (`docs/team/`), the skills and `CLAUDE.md` from `main`. |
 
 ## Who owns what
 
+Since 5 Dec (#89) Hugo's side builds everything the demo shows, and Nico's side the course-topic extras.
+
 | Hugo | Nico |
 |---|---|
 | customers (CRUD, PATCH, validation, errors, 201 + Location) | accounts (Spanish IBAN with mod-97, link to customer, open/close) |
-| auth (login, JWT, refresh rotation, roles, ownership with `@PreAuthorize`) | cards (port `feature/card`) |
-| notifications (SSE, listens to Nico's events) | transfers, deposits, withdrawals (`@Transactional`, `@Version`, idempotency key) |
-| exchange rates (mock external API, `@Retryable`, `@ConcurrencyLimit`, Caffeine cache) | transaction history (Pageable + cursor, Query by Example filters) |
-| API versioning, Bucket4j rate limiting, OpenAPI, Keycloak profile | events, scheduled automatic payments, `@Async` statements, `@JsonView`, MCP server |
+| auth (login, JWT, refresh rotation, roles, ownership with `@PreAuthorize`) | cards, account and card ownership rules |
+| deposits, withdrawals, transfers (`@Transactional`, locks, idempotency key), `TransferCompleted` | the ledger table, audit log on `TransferCompleted`, `@Scheduled` standing orders, `@Async` statements |
+| transaction history (Pageable + cursor, Query by Example filters) | `@JsonView` account views, MCP server |
+| notifications (SSE, listens to `TransferCompleted`), OpenAPI | exchange rates (mock provider, `@Retryable`, `@ConcurrencyLimit`, Caffeine), Bucket4j rate limiting, API versioning |
+| the whole web app, demo data, one-command run, README, demo script | |
 
-Modules talk through events (Nico publishes `TransferCompleted`, Hugo's notifications listen), not by reaching into each other's internals.
+Modules talk through events (transfers publish `TransferCompleted`, notifications and the audit log listen), not
+by reaching into each other's internals.
 
 ## Phases
 
-Every task = 1 GitHub issue = 1 branch = 1 small PR that closes it.
+Every task = 1 GitHub issue = 1 branch = 1 small PR that closes it. Phases 0 and 1 are the history; from
+5 Dec the sprints above replace phases 2 to 4, which stay below as the original list.
 
 ### Phase 0 — foundation (Sun 29 Nov - Tue 1 Dec, one day late)
 Hugo
@@ -78,12 +107,12 @@ Hugo
 - [x] `build: ` cleanup PR: drop H2, duplicate test deps, pinned Testcontainers versions, tests on postgres:18 (#7)
 
 Nico (issues assigned to Nicofs04)
-- [ ] N1b: IBAN check digits 02-98, any whitespace (#36, PR #37)
-- [ ] N2: open accounts (#38, PR #39)
-- [ ] N3: ledger table, back to `ddl-auto=validate` (#44)
-- [ ] N4: debit cards (#45)
+- [x] N1b: IBAN check digits 02-98, any whitespace (#36, PR #37)
+- [x] N2: open accounts (#38, PR #39)
+- [x] N3: ledger table, back to `ddl-auto=validate` (#44)
+- [x] N4: debit cards (#45)
 - Migration numbers: the next free one on `main` when the migration is written
-- [ ] **Book the 16 Dec slot (whoever does it first, before Fri 4)**
+- [x] Book the slot (it is Wed 9 Dec)
 
 ### Phase 2 — security and money (Sat 5 - Tue 8 Dec)
 Hugo
@@ -96,8 +125,8 @@ Hugo
 - [ ] Web app: Angular 22 + Material, theme and shell (#59), CI job (#60), log in and out (#61)
 
 Nico
-- [ ] N14: only your own accounts, cards and movements, before deposits (#55)
-- [ ] N5: close accounts (#46)
+- [x] N14: only your own accounts, cards and movements, before deposits (#55)
+- [x] N5: close accounts (#46)
 - [ ] N6: deposits and withdrawals, 422 insufficient funds (#47)
 - [ ] N7: transfers (`@Transactional`, `@Version`, `Idempotency-Key`, `TransferCompleted`) (#48)
 - [ ] N8: history with pages, Query by Example filters and a cursor feed (#49)
@@ -148,7 +177,7 @@ Nico
 | Course page | In IronVault | Owner |
 |---|---|---|
 | 11 JPA | entity relations customer -> accounts -> cards/transactions | both |
-| 12 advanced queries | Query by Example filters on transactions | Nico |
+| 12 advanced queries | Query by Example filters on transactions | Hugo |
 | 13 pagination + cursors | customers list, transaction history | both |
 | 14 REST | all controllers | both |
 | 15 PATCH / JSON Patch | `PATCH /customers/{id}` | Hugo |
@@ -157,13 +186,13 @@ Nico
 | 18 status codes + headers | 201 + Location, 204, 409, 429 + Retry-After | both |
 | 19 Jackson | `@JsonView` accounts, date and money formats | Nico |
 | 20 async + scheduled | statements, automatic payments | Nico |
-| 21 versioning | API version header | Hugo |
-| 22 caches | exchange rates (Caffeine) | Hugo |
-| 23 transactions | transfers | Nico |
+| 21 versioning | API version header | Nico |
+| 22 caches | exchange rates (Caffeine) | Nico |
+| 23 transactions | transfers | Hugo |
 | 24 events | `TransferCompleted` -> notifications, audit | both |
 | 25 OpenAPI | springdoc + Scalar | Hugo |
 | 26 auth | login, JWT, roles, ownership | Hugo |
-| 27 OAuth/OIDC | Keycloak profile (stretch) | Hugo |
-| 28 SSE / MCP / gRPC | SSE (Hugo), MCP (Nico), gRPC maybe | both |
-| 29 resilience | exchange rate client | Hugo |
-| 30 rate limiting | login, transfers | Hugo |
+| 27 OAuth/OIDC | not covered (Keycloak dropped on 5 Dec) | - |
+| 28 SSE / MCP / gRPC | SSE (Hugo), MCP (Nico) | both |
+| 29 resilience | exchange rate client | Nico |
+| 30 rate limiting | login, transfers | Nico |

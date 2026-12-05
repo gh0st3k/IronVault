@@ -136,4 +136,5 @@ waits for a yes. Once steps 1-4 pass, create the issue, push, open the PR, wait 
 then report. Still ask first for: branch protection changes, anything that rewrites pushed history.
 
 Since 2 Dec (10:02) reviews of Nico's PRs are also posted from Hugo's machine without asking, once the
-`ironvault-supervise` check is done. Merging them stays with Nico.
+`ironvault-supervise` check is done. Since 5 Dec (#89) the lead side also merges them once approved and green,
+so Nico's side never waits for a merge; small findings become follow-up issues instead of change requests.
