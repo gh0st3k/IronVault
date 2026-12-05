@@ -146,6 +146,18 @@ class HistoryApiTest {
                 .andExpect(jsonPath("$.page.totalElements").value(0));
     }
 
+    // Sorting by a field the movements do not have is the client's mistake: 400, not 500
+    @Test
+    void history_sortByAnUnknownField_returns400() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+
+        mockMvc.perform(get("/api/accounts/{iban}/transactions", iban).param("sort", "nope")
+                        .with(asCustomer(ana)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Invalid sort"));
+    }
+
     @Test
     void history_emptyAccount_returns200WithAnEmptyPageAndFeed() throws Exception {
         long ana = registerCustomer();

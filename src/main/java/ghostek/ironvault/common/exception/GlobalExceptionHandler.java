@@ -3,6 +3,7 @@ package ghostek.ironvault.common.exception;
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -47,6 +48,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleBusinessRuleException(BusinessRuleException e, WebRequest request) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
         problem.setTitle("Business rule violated");
+        return problem;
+    }
+
+    // ?sort= names a field the entity does not have. Spring Data finds out only when it builds the query, so
+    // without this it would be a 500. Its message names the entity class, so only the field goes back
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ProblemDetail handlePropertyReferenceException(PropertyReferenceException e, WebRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                "Cannot sort by '" + e.getPropertyName() + "'");
+        problem.setTitle("Invalid sort");
         return problem;
     }
 
