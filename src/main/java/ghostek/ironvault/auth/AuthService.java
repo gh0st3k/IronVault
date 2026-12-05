@@ -16,15 +16,18 @@ public class AuthService {
 
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
 
-    public AuthService(AuthenticationManager authenticationManager, JwtService jwtService) {
+    public AuthService(AuthenticationManager authenticationManager, JwtService jwtService,
+                       RefreshTokenService refreshTokenService) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
     }
 
     // As in course page 26: the AuthenticationManager calls LoginUserDetailsService, checks the Argon2id
     // hash and refuses a disabled (closed) customer. Any failure is an AuthenticationException, answered 401
-    public TokenResponse login(LoginRequest request) {
+    public LoginResult login(LoginRequest request) {
         Authentication auth = authenticate(request);
 
         // ROLE_CUSTOMER -> CUSTOMER: the token carries the plain role names. Only the ROLE_ authorities are
@@ -37,8 +40,13 @@ public class AuthService {
                 .toList();
 
         // auth.getName() is the customer id, or "admin" for the admin (see LoginUserDetailsService)
-        String token = jwtService.generateToken(auth.getName(), roles);
-        return new TokenResponse(token, "Bearer", JwtService.ACCESS_TOKEN_TTL.toSeconds());
+        return session(auth.getName(), roles, refreshTokenService.issue(auth.getName()));
+    }
+
+    private LoginResult session(String subject, List<String> roles, String refreshToken) {
+        String accessToken = jwtService.generateToken(subject, roles);
+        return new LoginResult(new TokenResponse(accessToken, "Bearer", JwtService.ACCESS_TOKEN_TTL.toSeconds()),
+                refreshToken);
     }
 
     // A failure while looking the customer up (the database is down, say) reaches us as an

@@ -4,8 +4,11 @@ import ghostek.ironvault.auth.dto.LoginRequest;
 import ghostek.ironvault.auth.dto.TokenResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseCookie;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,6 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/auth")
 public class AuthController {
 
+    static final String REFRESH_COOKIE = "refresh_token";
+
     private final AuthService authService;
 
     public AuthController(AuthService authService) {
@@ -26,10 +31,28 @@ public class AuthController {
     // POST /api/auth/login: 200 with the access token, 401 for a wrong email or password or a closed
     // customer, 400 for a blank field. Nothing is created, so 200 and not 201. No token needed, so the API docs
     // show it without the lock (an empty @SecurityRequirements)
+    // The refresh token goes in a cookie, not in the body as on page 26: HttpOnly keeps it away from any script
+    // in the page, Secure from plain HTTP, SameSite=Strict from requests other sites make, and the path sends
+    // it only to /api/auth, never to the rest of the API
     @PostMapping("/login")
     @SecurityRequirements
-    public TokenResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
+        return withRefreshCookie(authService.login(request));
+    }
+
+    private static ResponseEntity<TokenResponse> withRefreshCookie(LoginResult result) {
+        ResponseCookie cookie = refreshCookie(result.refreshToken())
+                .maxAge(RefreshTokenService.REFRESH_TOKEN_TTL)
+                .build();
+        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie.toString()).body(result.tokens());
+    }
+
+    private static ResponseCookie.ResponseCookieBuilder refreshCookie(String value) {
+        return ResponseCookie.from(REFRESH_COOKIE, value)
+                .httpOnly(true)
+                .secure(true)
+                .sameSite("Strict")
+                .path("/api/auth");
     }
 
     // Only for this controller: a failed login (wrong password, unknown email, closed customer) gets one message
