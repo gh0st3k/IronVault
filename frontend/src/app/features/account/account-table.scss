@@ -61,27 +61,6 @@ a.iban {
   font-size: var(--iv-font-size-lg);
 }
 
-// Quiet chips: the status is information, not an alarm
-.status {
-  padding: var(--iv-space-1) var(--iv-space-3);
-  border: var(--iv-border-width) solid var(--iv-color-hairline);
-  border-radius: var(--iv-radius-control);
-  color: var(--iv-color-slate);
-  font-size: var(--iv-font-size-xs);
-  font-weight: var(--iv-font-weight-medium);
-
-  &[data-status='FROZEN'] {
-    border-color: transparent;
-    background: var(--mat-sys-secondary-container);
-    color: var(--mat-sys-on-secondary-container);
-  }
-
-  &[data-status='CLOSED'] {
-    border-color: transparent;
-    background: var(--mat-sys-surface-container-high);
-  }
-}
-
 .account--closed {
   .iban,
   .iv-amount {

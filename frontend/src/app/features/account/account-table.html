@@ -11,7 +11,7 @@
           <span class="iban iv-figures">{{ account.iban | iban }}</span>
         }
       </div>
-      <span class="status" [attr.data-status]="account.status">
+      <span class="status iv-status" [attr.data-status]="account.status">
         {{ statusLabels[account.status] }}
       </span>
       <span class="iv-amount">{{ account.balance | currency: account.currency }}</span>
