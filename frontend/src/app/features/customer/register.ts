@@ -17,11 +17,8 @@ import {
   FormRoot,
   maxLength,
   minLength,
-  PathKind,
   pattern,
   required,
-  SchemaPath,
-  SchemaPathRules,
   TreeValidationResult,
   validate,
   ValidationError,
@@ -35,6 +32,7 @@ import { Session } from '../../core/auth/session';
 import { problemMessage, problemOf } from '../../core/problem-detail';
 import { GuestFrame } from '../../shared/guest-frame';
 import { CustomerApi } from './customer-api';
+import { filledIn } from './filled-in';
 import { CustomerRequest, DOCUMENT_TYPE_LABELS, DOCUMENT_TYPES, DocumentType } from './models';
 
 // What the form holds while the visitor types: every field as text, as the inputs give it
@@ -127,7 +125,9 @@ export class Register {
       maxLength(path.secondSurname, 100, { message: 'Use at most 100 characters.' });
       required(path.birthDate, { message: 'Enter your date of birth.' });
       validate(path.birthDate, ({ value }) =>
-        value() && value() >= today() ? { kind: 'past', message: 'Enter a date in the past.' } : undefined,
+        value() && value() >= today()
+          ? { kind: 'past', message: 'Enter a date in the past.' }
+          : undefined,
       );
 
       filledIn(path.email, 'Enter your email.');
@@ -162,7 +162,11 @@ export class Register {
       const taken = takenField(error);
       if (taken) {
         this.registerForm[taken]().focusBoundControl();
-        return { kind: 'server', message: problemMessage(error), fieldTree: this.registerForm[taken] };
+        return {
+          kind: 'server',
+          message: problemMessage(error),
+          fieldTree: this.registerForm[taken],
+        };
       }
       this.problem.set(problemMessage(error));
       const errors = Object.entries(problemOf(error)?.errors ?? {});
@@ -236,18 +240,6 @@ function takenField(error: unknown): 'email' | 'documentNumber' | undefined {
     return 'email';
   }
   return /\bdocument\b/i.test(detail) ? 'documentNumber' : undefined;
-}
-
-// Required, as the API's @NotBlank means it: the required rule only refuses an empty value, and a
-// value of only spaces would reach the API empty once trimmed, or blank for a password
-function filledIn<TPathKind extends PathKind>(
-  path: SchemaPath<string, SchemaPathRules.Supported, TPathKind>,
-  message: string,
-): void {
-  required(path, { message });
-  validate(path, ({ value }) =>
-    value() !== '' && value().trim() === '' ? { kind: 'required', message } : undefined,
-  );
 }
 
 // Today as an ISO date in the visitor's time zone, the form a date input gives
