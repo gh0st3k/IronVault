@@ -68,6 +68,10 @@ dependencies {
     // Argon2 Hashing via Bouncy Castle
     implementation 'org.bouncycastle:bcprov-jdk18on:1.86'
 
+    // @Cacheable with Caffeine as the cache: entries that expire on their own (course page 22)
+    implementation 'org.springframework.boot:spring-boot-starter-cache'
+    implementation 'com.github.ben-manes.caffeine:caffeine'
+
     // Same Mockito version the test starters bring, managed by Spring Boot; the agent needs only this jar
     mockitoAgent('org.mockito:mockito-core') {
         transitive = false
