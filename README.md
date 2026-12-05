@@ -56,6 +56,18 @@ variables are already set). A blank email or a password under 12 characters stop
 Nobody can register or change their email to the admin's; pick one no customer already has, because the admin
 is checked first and that customer could no longer log in.
 
+The web app needs Node.js 26 (the version CI and the Docker image use). With the API running, in another
+terminal:
+
+```
+cd frontend
+npm ci
+npm start
+```
+
+It serves on http://localhost:4200 and sends every `/api` request to the API on 8080 (`proxy.conf.json`), so
+the browser sees a single origin, as it does behind nginx in Docker Compose.
+
 ### Demo data
 
 With the `demo` profile the application starts from a bank that looks used: three customers, five accounts,
@@ -85,6 +97,14 @@ These logins exist only with the demo profile, on a demo database.
 ```
 
 Docker must be running: the integration tests start their own PostgreSQL 18 with Testcontainers.
+
+The web app has its own tests (Vitest) and build:
+
+```
+cd frontend
+npm test -- --watch=false
+npm run build
+```
 
 ## API so far
 
