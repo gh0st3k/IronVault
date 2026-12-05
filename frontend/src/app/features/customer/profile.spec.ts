@@ -251,6 +251,20 @@ describe('Profile', () => {
       await answer({ ...DETAIL, phone: '+34 611 111 111' });
     });
 
+    it('accepts an email with spaces around it, and sends it trimmed', async () => {
+      await (await field('email')).setValue('  ana.new@example.com ');
+
+      await save();
+
+      const request = backend.expectOne('/api/customers/42');
+      expect(request.request.body).toEqual([
+        { op: 'test', path: '/email', value: 'ana@example.com' },
+        { op: 'replace', path: '/email', value: 'ana.new@example.com' },
+      ]);
+      request.flush(null, NO_CONTENT);
+      await answer({ ...DETAIL, email: 'ana.new@example.com' });
+    });
+
     it('does not send an email that is not an email, or a field left empty', async () => {
       await (await field('email')).setValue('not-an-email');
       await (await field('phone')).setValue('   ');
