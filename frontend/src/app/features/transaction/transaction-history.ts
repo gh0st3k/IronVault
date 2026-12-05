@@ -9,6 +9,7 @@ import { MatOption, MatSelect } from '@angular/material/select';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { Session } from '../../core/auth/session';
+import { reloadOnTransfer } from '../../core/notifications/reload-on-transfer';
 import { IbanPipe } from '../../shared/iban-pipe';
 import { LoadError } from '../../shared/load-error';
 import { PageRequest, Paged } from '../../shared/paged';
@@ -82,15 +83,29 @@ export class TransactionHistory {
       accounts: this.accounts.hasValue() ? this.accounts.value() : [],
       wanted: this.wanted(),
     }),
-    computation: ({ accounts, wanted }, previous) => ({
-      type: previous?.value.type ?? '',
-      description: previous?.value.description ?? '',
-      iban:
+    computation: ({ accounts, wanted }, previous) => {
+      // Reading the accounts again, after a transfer, must not undo the account the customer chose;
+      // a new address does
+      const kept =
+        previous?.source.wanted === wanted
+          ? accounts.find((account) => account.iban === previous.value.iban)?.iban
+          : undefined;
+      const iban =
+        kept ??
         accounts.find((account) => account.iban === wanted)?.iban ??
         accounts.find((account) => account.status === 'ACTIVE')?.iban ??
         accounts[0]?.iban ??
-        '',
-    }),
+        '';
+      // The same account: the same filters, so the history is not asked for twice
+      if (previous !== undefined && previous.value.iban === iban) {
+        return previous.value;
+      }
+      return {
+        type: previous?.value.type ?? '',
+        description: previous?.value.description ?? '',
+        iban,
+      };
+    },
   });
   // Whether the empty page means "nothing matches" or "nothing yet"
   protected readonly filtered = computed(() => {
@@ -132,6 +147,17 @@ export class TransactionHistory {
     computation: ({ iban, page }, previous) =>
       page ?? (previous?.source.iban === iban ? previous.value : undefined),
   });
+
+  constructor() {
+    // A transfer on the account shown adds a movement and changes its balance in the list
+    reloadOnTransfer(
+      () => [this.filters().iban],
+      () => {
+        this.history.reload();
+        this.accounts.reload();
+      },
+    );
+  }
 
   protected turnPage(event: PageEvent): void {
     this.pageRequest.set({ page: event.pageIndex, size: event.pageSize });
