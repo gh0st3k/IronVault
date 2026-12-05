@@ -58,6 +58,23 @@ describe('Session', () => {
     expect(session.isAdmin()).toBe(false);
   });
 
+  it('takes a new email for the logged in user, keeping the token and the claims', async () => {
+    const token = await logIn(['CUSTOMER']);
+
+    session.setEmail('ana.new@example.com');
+
+    expect(session.email()).toBe('ana.new@example.com');
+    expect(session.token()).toBe(token);
+    expect(session.claims()?.sub).toBe('42');
+  });
+
+  it('ignores a new email when nobody is logged in', () => {
+    session.setEmail('ana.new@example.com');
+
+    expect(session.loggedIn()).toBe(false);
+    expect(session.email()).toBeNull();
+  });
+
   it('recognises the administrator by the ADMIN role', async () => {
     await logIn(['ADMIN']);
 
