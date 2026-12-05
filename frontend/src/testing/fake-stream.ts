@@ -4,6 +4,8 @@
 export class FakeConnection {
   private readonly chunks: Uint8Array[] = [];
   private waiting: { resolve: (r: ReadableStreamReadResult<Uint8Array>) => void; reject: (e: unknown) => void } | null = null;
+  // True once the client gave up on the body, as response.body.cancel() does
+  cancelled = false;
   private finished = false;
   private failure: unknown = null;
 
@@ -39,6 +41,10 @@ export class FakeConnection {
   }
 
   readonly body = {
+    cancel: () => {
+      this.cancelled = true;
+      return Promise.resolve();
+    },
     getReader: () => ({
       read: () =>
         new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {

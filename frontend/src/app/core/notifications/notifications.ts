@@ -150,6 +150,11 @@ export class Notifications {
       renewed = false;
     };
     while (!signal.aborted) {
+      // One controller for each attempt: whatever ends it, the connection is let go of, and ending the
+      // session ends it too
+      const attempt = new AbortController();
+      const endAttempt = () => attempt.abort();
+      signal.addEventListener('abort', endAttempt, { once: true });
       try {
         const token = await this.freshToken();
         if (token === null || signal.aborted) {
@@ -157,25 +162,30 @@ export class Notifications {
         }
         const response = await this.connect(STREAM_URL, {
           headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
-          signal,
+          signal: attempt.signal,
         });
-        if (response.status === 403) {
-          return;
-        }
-        if (response.status === 401) {
-          // The access token is short-lived: renew it once and connect again at once. A renewed
-          // token that is refused too means the session is over
-          if (renewed || (await this.session.renew(token)) === null) {
+        if (response.ok) {
+          await this.read(response, attempt.signal, good);
+        } else {
+          void response.body?.cancel().catch(() => undefined);
+          if (response.status === 403) {
             return;
           }
-          renewed = true;
-          continue;
-        }
-        if (response.ok) {
-          await this.read(response, signal, good);
+          if (response.status === 401) {
+            // The access token is short-lived: renew it once and connect again at once. A renewed
+            // token that is refused too means the session is over
+            if (renewed || (await this.session.renew(token)) === null) {
+              return;
+            }
+            renewed = true;
+            continue;
+          }
         }
       } catch {
         // The connection broke, or the token could not be renewed just now: try again below
+      } finally {
+        signal.removeEventListener('abort', endAttempt);
+        attempt.abort();
       }
       if (signal.aborted) {
         return;

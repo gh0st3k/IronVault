@@ -326,6 +326,26 @@ describe('Notifications', () => {
       expect(delays).toEqual([]);
     });
 
+    it.each([403, 500])('lets go of the connection that answered %s', async (status) => {
+      streams.answerNext(status);
+
+      await start();
+
+      await eventually(() => expect(streams.connections[0].cancelled).toBe(true));
+      expect(streams.connections[0].signal.aborted).toBe(true);
+    });
+
+    it('lets go of the connection that answered 401 before it renews', async () => {
+      streams.answerNext(401);
+      await start();
+
+      await eventually(() => answerRefresh(renewedToken()));
+
+      await eventually(() => expect(streams.connections.length).toBe(2));
+      expect(streams.connections[0].cancelled).toBe(true);
+      expect(streams.connections[0].signal.aborted).toBe(true);
+    });
+
     it('stops on a 403 without trying again', async () => {
       streams.answerNext(403);
 
