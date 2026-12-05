@@ -102,6 +102,32 @@ export class FakeStreams {
   };
 }
 
+// For tests only: the timers of the notification stream, which never run by themselves. A test fires
+// the one it wants, and a timer whose attempt is over resolves to false, as the real one does
+export class FakeTimers {
+  readonly started: { ms: number; signal: AbortSignal; fire: () => void }[] = [];
+
+  readonly after = (ms: number, signal: AbortSignal): Promise<boolean> =>
+    new Promise<boolean>((resolve) => {
+      this.started.push({ ms, signal, fire: () => resolve(true) });
+      signal.addEventListener('abort', () => resolve(false));
+    });
+
+  // The timers of that length that are still waiting, oldest first
+  waiting(ms: number): { fire: () => void }[] {
+    return this.started.filter((timer) => timer.ms === ms && !timer.signal.aborted);
+  }
+
+  // Lets the newest timer of that length that is still waiting go off
+  fire(ms: number): void {
+    const waiting = this.waiting(ms);
+    if (waiting.length === 0) {
+      throw new Error(`No timer of ${ms} ms is waiting`);
+    }
+    waiting[waiting.length - 1].fire();
+  }
+}
+
 // Waits until the check stops throwing: the service works in promises, so a test lets them run
 export async function eventually(check: () => void): Promise<void> {
   for (let attempt = 0; ; attempt++) {

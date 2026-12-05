@@ -16,9 +16,10 @@ import { parseSse, SSE_START, SseEvent } from './sse-parser';
 
 const STREAM_URL = '/api/notifications/stream';
 const KEPT = 20;
-// The waits before connecting again after the stream ends or fails; the last one repeats. A good
-// connection starts the list again
+// The waits before connecting again after the stream ends or fails; the last one repeats
 const RECONNECT_DELAYS = [1_000, 2_000, 5_000, 10_000, 30_000];
+// How long a stream must stay up for the waits to start again from the first
+const STABLE_MS = 30_000;
 
 // fetch and the wait between two attempts are injected so that the tests can drive the stream: they
 // are the two things a test cannot get from the real browser without real time and a real server
@@ -27,22 +28,29 @@ export const NOTIFICATION_FETCH = new InjectionToken<typeof fetch>('NOTIFICATION
   factory: () => globalThis.fetch.bind(globalThis),
 });
 
+// Waits that the attempt can cut short. WAIT is the pause before connecting again and resolves either
+// way; TIMER says whether the time went by (true) or the attempt ended first (false)
+function sleep(ms: number, signal: AbortSignal): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    const finish = (elapsed: boolean) => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+      resolve(elapsed);
+    };
+    const onAbort = () => finish(false);
+    const timer = setTimeout(() => finish(true), ms);
+    signal.addEventListener('abort', onAbort);
+  });
+}
+
 export const NOTIFICATION_WAIT = new InjectionToken<(ms: number, signal: AbortSignal) => Promise<void>>(
   'NOTIFICATION_WAIT',
-  {
-    providedIn: 'root',
-    factory: () => (ms, signal) =>
-      new Promise<void>((resolve) => {
-        const done = () => {
-          clearTimeout(timer);
-          signal.removeEventListener('abort', done);
-          resolve();
-        };
-        const timer = setTimeout(done, ms);
-        signal.addEventListener('abort', done);
-      }),
-  },
+  { providedIn: 'root', factory: () => async (ms, signal) => void (await sleep(ms, signal)) },
 );
+
+export const NOTIFICATION_TIMER = new InjectionToken<
+  (ms: number, signal: AbortSignal) => Promise<boolean>
+>('NOTIFICATION_TIMER', { providedIn: 'root', factory: () => sleep });
 
 // A transfer that touched one of the customer's accounts, as the stream announces it. ownIban is the
 // customer's account and otherIban the one on the other side
@@ -102,6 +110,7 @@ export class Notifications {
   private readonly locale = inject(LOCALE_ID);
   private readonly connect = inject(NOTIFICATION_FETCH);
   private readonly wait = inject(NOTIFICATION_WAIT);
+  private readonly timer = inject(NOTIFICATION_TIMER);
 
   private readonly list = signal<readonly TransferNotice[]>([]);
   private readonly unreadCount = signal(0);
@@ -145,9 +154,6 @@ export class Notifications {
   private async run(signal: AbortSignal): Promise<void> {
     let failures = 0;
     let renewed = false;
-    const good = () => {
-      failures = 0;
-    };
     while (!signal.aborted) {
       // One controller for each attempt: whatever ends it, the connection is let go of, and ending the
       // session ends it too
@@ -165,7 +171,16 @@ export class Notifications {
         });
         if (response.ok) {
           renewed = false;
-          await this.read(response, attempt.signal, good);
+          // A stream that stays up this long was a good one, and the next failure starts the waits
+          // again. One that ends sooner counts as a failure: with more than five tabs the server
+          // drops the oldest stream, and waiting longer each time ends that loop
+          const onConnected = () =>
+            void this.timer(STABLE_MS, attempt.signal).then((elapsed) => {
+              if (elapsed) {
+                failures = 0;
+              }
+            });
+          await this.read(response, attempt.signal, onConnected);
         } else {
           void response.body?.cancel().catch(() => undefined);
           if (response.status === 403) {

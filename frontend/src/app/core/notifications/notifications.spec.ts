@@ -3,11 +3,16 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { eventually, FakeStreams } from '../../../testing/fake-stream';
+import { eventually, FakeStreams, FakeTimers } from '../../../testing/fake-stream';
 import { logInAs } from '../../../testing/log-in';
 import { fakeJwt } from '../../../testing/fake-jwt';
 import { Session } from '../auth/session';
-import { Notifications, NOTIFICATION_FETCH, NOTIFICATION_WAIT } from './notifications';
+import {
+  Notifications,
+  NOTIFICATION_FETCH,
+  NOTIFICATION_TIMER,
+  NOTIFICATION_WAIT,
+} from './notifications';
 
 const OWN = 'ES8099990001450000000001';
 const FRIEND = 'ES5399990001450000000002';
@@ -27,6 +32,7 @@ function transfer(kind: 'received' | 'sent', overrides: Record<string, unknown> 
 
 describe('Notifications', () => {
   let streams: FakeStreams;
+  let timers: FakeTimers;
   let service: Notifications;
   let snackBar: MatSnackBar;
   let open: ReturnType<typeof vi.spyOn>;
@@ -35,6 +41,7 @@ describe('Notifications', () => {
 
   beforeEach(() => {
     streams = new FakeStreams();
+    timers = new FakeTimers();
     delays = [];
     TestBed.configureTestingModule({
       providers: [
@@ -42,6 +49,7 @@ describe('Notifications', () => {
         provideHttpClientTesting(),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: NOTIFICATION_FETCH, useValue: streams.fetch },
+        { provide: NOTIFICATION_TIMER, useValue: timers.after },
         {
           provide: NOTIFICATION_WAIT,
           useValue: (ms: number) => {
@@ -242,16 +250,33 @@ describe('Notifications', () => {
       expect(delays).toEqual([1000, 2000, 5000, 10000, 30000, 30000]);
     });
 
-    it('starts again from one second after a good connection', async () => {
+    it('starts again from one second after a stream that stayed up for 30 seconds', async () => {
       streams.answerNext(500, 500);
       await start();
       await eventually(() => expect(streams.connections.length).toBe(3));
       streams.last.push('event: connected\ndata: {}\n\n');
+      await eventually(() => expect(timers.waiting(30_000).length).toBe(1));
+      timers.fire(30_000);
+      await new Promise((resolve) => setTimeout(resolve));
 
       streams.last.fail(new TypeError('network'));
 
       await eventually(() => expect(streams.connections.length).toBe(4));
       expect(delays).toEqual([1000, 2000, 1000]);
+    });
+
+    it('counts a stream that ends soon after it connected as a failure', async () => {
+      await start();
+
+      for (let index = 0; index < 3; index++) {
+        await eventually(() => expect(streams.connections.length).toBe(index + 1));
+        streams.connections[index].push('event: connected\ndata: {}\n\n');
+        streams.connections[index].end();
+      }
+
+      // Many tabs make the server drop the oldest stream: waiting longer each time ends that loop
+      await eventually(() => expect(streams.connections.length).toBe(4));
+      expect(delays).toEqual([1000, 2000, 5000]);
     });
 
     it('uses the token the session has by then', async () => {
