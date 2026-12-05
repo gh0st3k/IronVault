@@ -109,6 +109,18 @@ describe('Session', () => {
     expect(session.notice()).toBeNull();
   });
 
+  it('knows when the token has passed its expiry time', async () => {
+    await logIn(['CUSTOMER']);
+    const expiry = 1_900_000_000 * 1000;
+
+    expect(session.hasExpired(expiry - 1000)).toBe(false);
+    expect(session.hasExpired(expiry)).toBe(true);
+  });
+
+  it('has nothing to expire while nobody is logged in', () => {
+    expect(session.hasExpired()).toBe(false);
+  });
+
   it('gives no notice when the user logs out on purpose', async () => {
     await logIn(['CUSTOMER']);
 

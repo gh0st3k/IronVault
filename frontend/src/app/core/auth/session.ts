@@ -58,6 +58,13 @@ export class Session {
     this.noticeText.set(null);
   }
 
+  // The token says when it stops being valid (exp, in seconds). Past that moment the API rejects it,
+  // so the screens must stop treating the user as logged in too. now is a parameter for the tests
+  hasExpired(now = Date.now()): boolean {
+    const claims = this.claims();
+    return claims !== null && claims.exp * 1000 <= now;
+  }
+
   logout(): void {
     this.current.set(null);
     this.noticeText.set(null);
