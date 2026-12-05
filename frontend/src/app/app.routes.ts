@@ -1,3 +1,13 @@
 import { Routes } from '@angular/router';
+import { Shell } from './core/shell/shell';
 
-export const routes: Routes = [];
+// Each feature brings its own routes file, loaded only when the user first opens that section, so
+// work on a feature never needs to touch this file
+export const routes: Routes = [
+  {
+    path: '',
+    component: Shell,
+    children: [],
+  },
+  { path: '**', redirectTo: '' },
+];
