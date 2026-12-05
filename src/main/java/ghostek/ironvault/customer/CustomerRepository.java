@@ -26,4 +26,10 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Customer c where c.id = :id")
     Optional<Customer> findByIdForUpdate(Long id);
+
+    // SELECT ... FOR SHARE: other readers go on, but it waits for a FOR UPDATE (a close of the same customer),
+    // and a FOR UPDATE waits for it, until the transaction ends
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select c from Customer c where c.id = :id")
+    Optional<Customer> findByIdForShare(Long id);
 }

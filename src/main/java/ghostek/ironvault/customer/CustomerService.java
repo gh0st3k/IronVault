@@ -103,6 +103,16 @@ public class CustomerService {
                 .orElseThrow(() -> new ResourceNotFoundException("Customer " + id + " not found"));
     }
 
+    // For opening an account: the row stays locked FOR SHARE until the caller's transaction ends, so a close
+    // of the same customer waits for the new account to be saved, or the opening waits for the close and
+    // then sees the customer closed. Without it both could pass their checks at once. The caller must be
+    // @Transactional, or the lock is gone when this method returns
+    @Transactional
+    public Customer getByIdForShare(Long id) {
+        return customerRepository.findByIdForShare(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer " + id + " not found"));
+    }
+
     // The same customer, for GET /api/customers/{id}: only the customer themselves (the token's subject is the
     // customer id) or an admin. Anyone else gets 403, even for an id that does not exist, so the answer does not
     // tell which ids exist. #id is the parameter, authentication the caller

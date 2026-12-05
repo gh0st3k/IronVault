@@ -20,6 +20,10 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.time.LocalDate;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
@@ -29,7 +33,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// A customer can only be closed once every account of theirs is closed (#58)
+// A customer can only be closed once every account of theirs is closed (#58), and closing never races past
+// an account being opened at the same moment
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -101,6 +106,39 @@ class CustomerCloseGuardTest {
                 .andExpect(status().isNoContent());
 
         assertThat(customerRepository.findById(ana).orElseThrow().isClosed()).isTrue();
+    }
+
+    // Closing and opening an account at the same moment, many times: whichever commits first wins, and the
+    // other one is refused. Never a closed customer with an account that is not closed
+    @Test
+    void closeAndOpenAtTheSameTime_neverLeaveAClosedCustomerWithAnOpenAccount() throws Exception {
+        for (int round = 0; round < 15; round++) {
+            long customer = saveCustomer();
+            CountDownLatch start = new CountDownLatch(1);
+            try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+                Future<Integer> close = pool.submit(() -> {
+                    start.await();
+                    return mockMvc.perform(delete("/api/customers/{id}", customer).with(asCustomer(customer)))
+                            .andReturn().getResponse().getStatus();
+                });
+                Future<Integer> open = pool.submit(() -> {
+                    start.await();
+                    return mockMvc.perform(post("/api/customers/{id}/accounts", customer)
+                                    .with(asCustomer(customer))
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"type\": \"CHECKING\", \"currency\": \"EUR\"}"))
+                            .andReturn().getResponse().getStatus();
+                });
+                start.countDown();
+                assertThat(close.get()).isIn(204, 409);
+                assertThat(open.get()).isIn(201, 409);
+            }
+
+            boolean closed = customerRepository.findById(customer).orElseThrow().isClosed();
+            boolean hasOpenAccount = accountRepository.findByCustomerIdOrderByIdAsc(customer).stream()
+                    .anyMatch(account -> account.getStatus() != AccountStatus.CLOSED);
+            assertThat(closed && hasOpenAccount).as("round %d: closed with an open account", round).isFalse();
+        }
     }
 
     private String openAccount(long customerId) throws Exception {
