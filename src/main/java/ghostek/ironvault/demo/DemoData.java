@@ -55,7 +55,9 @@ public class DemoData implements ApplicationRunner {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactionTemplate;
 
-    // Day of the month being written (days ago) and how many movements that day already has
+    // One "today" for the whole seed, so a seed that runs across midnight keeps its order. Then the day being
+    // written (days ago, oldest first) and how many movements that day already has
+    private OffsetDateTime today;
     private int day = Integer.MAX_VALUE;
     private int movementOfDay;
 
@@ -72,6 +74,7 @@ public class DemoData implements ApplicationRunner {
     }
 
     private void seed() {
+        today = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.DAYS);
         long ana = register(DocumentType.DNI, "ES", "12345678Z", "Ana", "García", "López", ANA_EMAIL,
                 "+34 600 111 222", "Rúa do Franco 12, Santiago de Compostela", LocalDate.of(1994, 3, 14));
         long bruno = register(DocumentType.PASSPORT, "PT", "P4821937", "Bruno", "Costa", null,
@@ -110,17 +113,14 @@ public class DemoData implements ApplicationRunner {
         transfer(2, carla, carlaChecking, anaChecking, "25.00", "Lunch");
         withdraw(1, ana, anaChecking, "40.00", "Cash withdrawal");
 
-        // The customers, their accounts and cards are older than the first salary
+        // The customers, their accounts and cards are older than the first salary. Only the rows made here
         OffsetDateTime joined = startOfDay(32);
-        jdbc.update("update customers set created_at = ? where email like '%@ironvault.example'", joined);
-        jdbc.update("""
-                update accounts set created_at = ? where customer_id in
-                (select id from customers where email like '%@ironvault.example')
-                """, joined.plusDays(1));
-        jdbc.update("""
-                update cards set created_at = ? where account_id in (select a.id from accounts a join customers c
-                on c.id = a.customer_id where c.email like '%@ironvault.example')
-                """, joined.plusDays(1));
+        for (long customerId : List.of(ana, bruno, carla)) {
+            jdbc.update("update customers set created_at = ? where id = ?", joined, customerId);
+            jdbc.update("update accounts set created_at = ? where customer_id = ?", joined.plusDays(1), customerId);
+            jdbc.update("update cards set created_at = ? where account_id in "
+                    + "(select id from accounts where customer_id = ?)", joined.plusDays(1), customerId);
+        }
     }
 
     private long register(DocumentType type, String country, String number, String firstName, String firstSurname,
@@ -165,8 +165,8 @@ public class DemoData implements ApplicationRunner {
         return startOfDay(daysAgo).plusHours(9).plusMinutes(97L * movementOfDay++);
     }
 
-    private static OffsetDateTime startOfDay(int daysAgo) {
-        return OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.DAYS).minusDays(daysAgo);
+    private OffsetDateTime startOfDay(int daysAgo) {
+        return today.minusDays(daysAgo);
     }
 
     // The services check who is calling (@PreAuthorize): run the call as that customer, as a token would,
