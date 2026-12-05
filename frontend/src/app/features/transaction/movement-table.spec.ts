@@ -52,6 +52,12 @@ describe('MovementTable', () => {
     expect(cell(rows()[0], 'counterparty')).toBe('ES53 9999 0001 4500 0000 0002');
   });
 
+  it('marks a movement with no other account with a dash, not an empty cell', async () => {
+    await show([movement({ counterpartyIban: null })]);
+
+    expect(cell(rows()[0], 'counterparty')).toBe('–');
+  });
+
   it('names the type when the movement has no description', async () => {
     await show([movement({ type: 'CARD_PAYMENT', description: null })]);
 
