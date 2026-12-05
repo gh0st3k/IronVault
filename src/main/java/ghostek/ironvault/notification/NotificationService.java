@@ -10,6 +10,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -32,11 +33,19 @@ public class NotificationService {
     public SseEmitter subscribe(Long customerId) {
         // 0: no timeout, the connection stays open until the client leaves or a send fails
         SseEmitter emitter = new SseEmitter(0L);
-        List<SseEmitter> own = streams.computeIfAbsent(customerId, id -> new CopyOnWriteArrayList<>());
-        while (own.size() >= MAX_STREAMS_PER_CUSTOMER) {
-            own.removeFirst().complete();
-        }
-        own.add(emitter);
+        // compute: the cap and the add run atomically with remove() on the list that is in the map, so a
+        // stream closing at the same moment can neither orphan this one nor empty the list under the cap
+        List<SseEmitter> evicted = new ArrayList<>();
+        streams.compute(customerId, (id, own) -> {
+            List<SseEmitter> list = own == null ? new CopyOnWriteArrayList<>() : own;
+            while (list.size() >= MAX_STREAMS_PER_CUSTOMER) {
+                evicted.add(list.removeFirst());
+            }
+            list.add(emitter);
+            return list;
+        });
+        // Completed outside compute: completing runs callbacks that call remove() on the same map
+        evicted.forEach(SseEmitter::complete);
 
         emitter.onCompletion(() -> remove(customerId, emitter));
         emitter.onTimeout(() -> remove(customerId, emitter));
