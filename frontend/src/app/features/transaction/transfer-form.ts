@@ -165,7 +165,9 @@ export class TransferForm {
     }
   }
 
+  // The balances in the From list are the ones read before the last transfer: read them again
   protected startAgain(): void {
+    this.accounts.reload();
     this.sent.set(undefined);
     this.details.set({ ...EMPTY, fromIban: this.details().fromIban });
     this.transferForm().reset();

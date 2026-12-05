@@ -107,6 +107,22 @@ describe('TransferForm', () => {
     await (await loader.getHarness(MatButtonHarness.with({ text }))).click();
   }
 
+  // A plain click: Material harnesses wait for a stable app, which a pending resource never is
+  async function click(text: string): Promise<void> {
+    Array.from(page().querySelectorAll('button'))
+      .find((button) => button.textContent?.includes(text))!
+      .click();
+    await settle();
+  }
+
+  function myAccounts(savingsBalance = 120.5): AccountResponse[] {
+    return [
+      account(MAIN),
+      account(SAVINGS, { type: 'SAVINGS', balance: savingsBalance }),
+      account(FROZEN, { status: 'FROZEN' }),
+    ];
+  }
+
   async function sendAndCatch(): Promise<TestRequest> {
     await press('Send');
     return backend.expectOne('/api/transfers');
@@ -175,7 +191,9 @@ describe('TransferForm', () => {
     backend.expectOne(`/api/accounts/${SAVINGS}`).flush(account(SAVINGS));
     await harness.fixture.whenStable();
 
-    await press('New transfer');
+    await click('New transfer');
+    backend.expectOne('/api/customers/42/accounts').flush(myAccounts());
+    await harness.fixture.whenStable();
     await fillIn(FRIEND, '20');
     await press('Review transfer');
     const second = await sendAndCatch();
@@ -186,6 +204,21 @@ describe('TransferForm', () => {
     second.flush(SENT, { status: 201, statusText: 'Created' });
     await settle();
     backend.expectOne(`/api/accounts/${SAVINGS}`).flush(account(SAVINGS));
+  });
+
+  it('reads the balances of the accounts again for a new transfer', async () => {
+    await fillIn(FRIEND, '20');
+    await press('Review transfer');
+    (await sendAndCatch()).flush(SENT, { status: 201, statusText: 'Created' });
+    await settle();
+    backend.expectOne(`/api/accounts/${SAVINGS}`).flush(account(SAVINGS, { balance: 100.5 }));
+    await harness.fixture.whenStable();
+
+    await click('New transfer');
+    backend.expectOne('/api/customers/42/accounts').flush(myAccounts(100.5));
+    await harness.fixture.whenStable();
+
+    expect(await (await loader.getHarness(MatSelectHarness)).getValueText()).toContain('€100.50');
   });
 
   it('uses a new key once the details change', async () => {
