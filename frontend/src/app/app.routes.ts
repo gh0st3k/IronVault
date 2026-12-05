@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { guestGuard, loggedInGuard } from './core/auth/guards';
+import { customerGuard, guestGuard, loggedInGuard } from './core/auth/guards';
 
 // Each feature brings its own routes file, loaded only when the user first opens that section, so
 // work on a feature never needs to touch this file
@@ -36,7 +36,12 @@ export const routes: Routes = [
         path: 'notifications',
         loadChildren: () => import('./features/notification/notification.routes'),
       },
-      { path: 'customers', loadChildren: () => import('./features/customer/customer.routes') },
+      {
+        // The customer's own record: the administrator has none, and is sent to the home page
+        path: 'profile',
+        canMatch: [customerGuard],
+        loadChildren: () => import('./features/customer/customer.routes'),
+      },
     ],
   },
   { path: '**', redirectTo: '' },
