@@ -301,6 +301,32 @@ class TransferApiTest {
         assertThat(balanceOf(to)).isEqualByComparingTo("0");
     }
 
+    // Both sides may read a transfer, and an admin; anyone else gets 403 even for an id that does not exist
+    @Test
+    void getTransfer_eitherSideOrAdmin_returns200_otherCustomer403_unknownAsAdmin404() throws Exception {
+        long ana = registerCustomer();
+        long bea = registerCustomer();
+        long eve = registerCustomer();
+        String from = openAccount(ana, "EUR");
+        String to = openAccount(bea, "EUR");
+        deposit(ana, from, "10.00");
+        long id = idOf(transfer(asCustomer(ana), UUID.randomUUID(), from, to, "5.00", null)
+                .andExpect(status().isCreated()).andReturn());
+
+        for (RequestPostProcessor reader : List.of(asCustomer(ana), asCustomer(bea), asAdmin())) {
+            mockMvc.perform(get("/api/transfers/{id}", id).with(reader))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(id))
+                    .andExpect(jsonPath("$.fromIban").value(from));
+        }
+        mockMvc.perform(get("/api/transfers/{id}", id).with(asCustomer(eve)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/transfers/{id}", Long.MAX_VALUE).with(asCustomer(eve)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/transfers/{id}", Long.MAX_VALUE).with(asAdmin()))
+                .andExpect(status().isNotFound());
+    }
+
     private ResultActions transfer(RequestPostProcessor who, UUID key, String from, String to, String amount,
                                    String description) throws Exception {
         return mockMvc.perform(transferRequest(who, from, to, amount, description)

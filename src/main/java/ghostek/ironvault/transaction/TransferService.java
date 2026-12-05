@@ -5,6 +5,7 @@ import ghostek.ironvault.account.AccountService;
 import ghostek.ironvault.account.Iban;
 import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.InvalidInputException;
+import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.transaction.dto.TransferRequest;
 import ghostek.ironvault.transaction.dto.TransferResponse;
 import lombok.RequiredArgsConstructor;
@@ -87,6 +88,15 @@ public class TransferService {
                 from.getCustomer().getId(), to.getCustomer().getId(), amount, transfer.getCurrency(),
                 transfer.getCreatedAt()));
         return TransferResponse.from(transfer);
+    }
+
+    // Either side of the transfer or an admin; the accounts are read inside the transaction for the IBANs
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or @transferAccess.isParty(#id, authentication)")
+    public TransferResponse getById(Long id) {
+        return transferRepository.findById(id)
+                .map(TransferResponse::from)
+                .orElseThrow(() -> new ResourceNotFoundException("Transfer " + id + " not found"));
     }
 
     // The key must come back with the same transfer: same accounts and amount (the description is free text)
