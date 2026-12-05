@@ -242,6 +242,18 @@ describe('TransactionHistory', () => {
     });
   });
 
+  it('never shows the rows of one account under another', async () => {
+    await open('/transactions');
+    await answer(historyOf(MAIN), paged([movement(45)], 0, 45));
+
+    await choose(page().querySelector('.account mat-select')!, 'ES27 9999 0001 4500 0000 0003');
+
+    expect(rows()).toEqual([]);
+    expect(page().querySelector('mat-progress-bar')).not.toBeNull();
+    await answer(historyOf(SAVINGS), paged([movement(3)]));
+    expect(rows()).toEqual(['Movement 3']);
+  });
+
   it('says so when no movement matches', async () => {
     await open('/transactions');
 

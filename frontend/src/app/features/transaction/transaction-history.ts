@@ -114,13 +114,18 @@ export class TransactionHistory {
       description: description.trim() || undefined,
     };
   });
-  // The page on screen: kept while the next one loads, so the rows and the paginator stay in place
+  // The page on screen: kept while the next one of the same account loads, so the rows and the
+  // paginator stay in place. Another account starts empty: its rows are not the old ones
   protected readonly shown = linkedSignal<
-    Paged<TransactionResponse> | undefined,
+    { iban: string; page: Paged<TransactionResponse> | undefined },
     Paged<TransactionResponse> | undefined
   >({
-    source: () => (this.history.hasValue() ? this.history.value() : undefined),
-    computation: (page, previous) => page ?? previous?.value,
+    source: () => ({
+      iban: this.filters().iban,
+      page: this.history.hasValue() ? this.history.value() : undefined,
+    }),
+    computation: ({ iban, page }, previous) =>
+      page ?? (previous?.source.iban === iban ? previous.value : undefined),
   });
 
   protected turnPage(event: PageEvent): void {
