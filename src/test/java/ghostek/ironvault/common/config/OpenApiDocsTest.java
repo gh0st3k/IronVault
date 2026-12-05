@@ -81,6 +81,9 @@ class OpenApiDocsTest {
     void transfer_documentsTheIdempotencyKeyHeader() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tags[*].name").value(hasItem("Transfers")))
+                .andExpect(jsonPath("$.paths['/api/transfers'].post.responses['422']"
+                        + ".content['application/problem+json']").exists())
                 .andExpect(jsonPath("$.paths['/api/transfers'].post.parameters[?(@.name == 'Idempotency-Key' "
                         + "&& @.in == 'header')]").isNotEmpty());
     }
