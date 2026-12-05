@@ -70,6 +70,11 @@ export class Session {
     this.noticeText.set(null);
   }
 
+  // A sentence for the login page, when the app sends the user there without them asking
+  leaveNotice(text: string): void {
+    this.noticeText.set(text);
+  }
+
   // The API no longer accepts the token (expired, or the customer was closed): log out and tell the
   // login page why the user is back there
   expire(): void {

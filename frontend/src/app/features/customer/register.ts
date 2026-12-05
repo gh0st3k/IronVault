@@ -153,6 +153,8 @@ export class Register {
     try {
       await this.session.login({ email: request.email, password: request.password });
     } catch {
+      // The account exists, and registering again would be refused: the login page says so
+      this.session.leaveNotice('Your account was created. Log in to continue.');
       await this.router.navigateByUrl('/login');
       return undefined;
     }

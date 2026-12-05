@@ -120,6 +120,27 @@ describe('Register', () => {
     expect(TestBed.inject(Router).url).toBe('/accounts');
   });
 
+  it('sends the visitor to log in, saying the account exists, when the login after it fails', async () => {
+    await fillIn();
+
+    await createAccount();
+    backend
+      .expectOne('/api/customers')
+      .flush({ id: 7, firstName: 'Ana', closedAt: null }, { status: 201, statusText: 'Created' });
+    await settle();
+    backend
+      .expectOne('/api/auth/login')
+      .flush(
+        { title: 'Internal Server Error', status: 500 },
+        { status: 500, statusText: 'Internal Server Error' },
+      );
+    await settle();
+
+    expect(TestBed.inject(Router).url).toBe('/login');
+    expect(TestBed.inject(Session).notice()).toBe('Your account was created. Log in to continue.');
+    expect(TestBed.inject(Session).loggedIn()).toBe(false);
+  });
+
   it('sends the second surname when there is one', async () => {
     await fillIn({ 'Second surname (optional)': ' Varela ' });
 
