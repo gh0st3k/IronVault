@@ -16,6 +16,30 @@ teacher's material).
 - The teacher also reviews the repo: everything pushed to GitHub by Tue 8 Dec at night.
 - The talk must be balanced: each of us presents our own modules.
 
+## Re-plan 5 Dec: one-day sprints until Wed 9 (#89)
+
+The presentation moved to Wed 9 Dec, so phases 2 to 4 below give way to four one-day sprints. The method is
+Scrum cut down to the time left:
+
+- **Sprints:** one per day, each a GitHub milestone. Sprint planning is that milestone's list in the morning;
+  the sprint review is what is merged on `main` that night and can be shown in `src/request.http` or the web app.
+- **Priorities (MoSCoW labels):** `must` (the demo fails without it), `should`, `could`, `wont`. A late sprint
+  drops `could` first, then `should`; `must` items never pass the freeze.
+- **Daily standup:** one comment on #89 each morning per side: merged yesterday, next today, blocked by.
+- **Work in progress:** one backend PR open per side at a time, small enough to review in minutes; the web app
+  in `frontend/` is a separate track.
+- **Definition of done:** the spec's acceptance met, positive and negative tests, CI green, merged, something
+  to show, and the study note.
+- **Freeze:** Tue 8 at 18:00. After it only fixes, then the rehearsal (#88).
+
+| Sprint | Hugo's side: core, web app, demo | Nico's side: course-topic extras |
+|---|---|---|
+| 1 Sat 5 | Nico's stack reviewed and merged; deposits and withdrawals (#47); web app shell (#59), its CI job (#60) and login (#61); closing a customer with open accounts (#58) | `@JsonView` views (#53); exchange rates with retries and a cache (#63) |
+| 2 Sun 6 | transfers (#48), history (#49); accounts (#72), money (#74) and register (#68) pages | statements with `@Async` (#52), rate limiting (#65), audit log (#50) |
+| 3 Mon 7 | live notifications (#62, #70); history (#75) and cards (#73) pages; refresh tokens (#57); profile (#69) | standing orders (#51), MCP server (#54), API versioning (#64) |
+| 4 Tue 8 | demo data (#76), one-command run (#77), README (#78), OpenAPI (#66), exchange page (#71), demo script and rehearsal (#88); freeze 18:00 | fixes; the part of the talk about the extras |
+| Wed 9 | presentation | presentation |
+
 ## Decisions
 
 | Topic | Decision |
@@ -44,7 +68,8 @@ Modules talk through events (Nico publishes `TransferCompleted`, Hugo's notifica
 
 ## Phases
 
-Every task = 1 GitHub issue = 1 branch = 1 small PR that closes it.
+Every task = 1 GitHub issue = 1 branch = 1 small PR that closes it. Phases 0 and 1 are the history; from
+5 Dec the sprints above replace phases 2 to 4, which stay below as the original list.
 
 ### Phase 0 — foundation (Sun 29 Nov - Tue 1 Dec, one day late)
 Hugo
@@ -78,12 +103,12 @@ Hugo
 - [x] `build: ` cleanup PR: drop H2, duplicate test deps, pinned Testcontainers versions, tests on postgres:18 (#7)
 
 Nico (issues assigned to Nicofs04)
-- [ ] N1b: IBAN check digits 02-98, any whitespace (#36, PR #37)
-- [ ] N2: open accounts (#38, PR #39)
-- [ ] N3: ledger table, back to `ddl-auto=validate` (#44)
-- [ ] N4: debit cards (#45)
+- [x] N1b: IBAN check digits 02-98, any whitespace (#36, PR #37)
+- [x] N2: open accounts (#38, PR #39)
+- [x] N3: ledger table, back to `ddl-auto=validate` (#44)
+- [x] N4: debit cards (#45)
 - Migration numbers: the next free one on `main` when the migration is written
-- [ ] **Book the 16 Dec slot (whoever does it first, before Fri 4)**
+- [x] Book the slot (it is Wed 9 Dec)
 
 ### Phase 2 — security and money (Sat 5 - Tue 8 Dec)
 Hugo
@@ -96,8 +121,8 @@ Hugo
 - [ ] Web app: Angular 22 + Material, theme and shell (#59), CI job (#60), log in and out (#61)
 
 Nico
-- [ ] N14: only your own accounts, cards and movements, before deposits (#55)
-- [ ] N5: close accounts (#46)
+- [x] N14: only your own accounts, cards and movements, before deposits (#55)
+- [x] N5: close accounts (#46)
 - [ ] N6: deposits and withdrawals, 422 insufficient funds (#47)
 - [ ] N7: transfers (`@Transactional`, `@Version`, `Idempotency-Key`, `TransferCompleted`) (#48)
 - [ ] N8: history with pages, Query by Example filters and a cursor feed (#49)
