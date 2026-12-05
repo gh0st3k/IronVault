@@ -12,6 +12,10 @@ describe('amountProblem', () => {
     expect(amountProblem('')).toBeUndefined();
   });
 
+  it('refuses an amount of only spaces, which the required rule lets through', () => {
+    expect(amountProblem('   ')).toBe('Enter an amount.');
+  });
+
   it('refuses more than two decimals, as the API does', () => {
     expect(amountProblem('10.005')).toBe('Use at most 2 decimals.');
   });
