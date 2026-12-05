@@ -6,10 +6,19 @@
     </p>
 
     @if (problem()) {
-      <p class="iv-message iv-message--problem" role="alert">
+      <div class="iv-message iv-message--problem" role="alert">
         <mat-icon aria-hidden="true">error</mat-icon>
-        <span>{{ problem() }}</span>
-      </p>
+        <div>
+          <span>{{ problem() }}</span>
+          @if (otherProblems().length > 0) {
+            <ul class="other-problems">
+              @for (message of otherProblems(); track $index) {
+                <li>{{ message }}</li>
+              }
+            </ul>
+          }
+        </div>
+      </div>
     }
 
     <fieldset>

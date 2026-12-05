@@ -73,6 +73,8 @@ export class Register {
     label: DOCUMENT_TYPE_LABELS[type],
   }));
   protected readonly problem = signal('');
+  // What the API said about fields this form does not have: shown under the problem, never lost
+  protected readonly otherProblems = signal<readonly string[]>([]);
 
   private readonly registration = signal<Registration>({
     documentType: 'DNI',
@@ -132,12 +134,17 @@ export class Register {
 
   private async register(): Promise<TreeValidationResult> {
     this.problem.set('');
+    this.otherProblems.set([]);
     const request = toRequest(this.registration());
     try {
       await this.api.register(request);
     } catch (error) {
       this.problem.set(problemMessage(error));
-      return this.fieldErrors(problemOf(error)?.errors);
+      const errors = Object.entries(problemOf(error)?.errors ?? {});
+      this.otherProblems.set(
+        errors.filter(([name]) => !this.isField(name)).map(([, message]) => message),
+      );
+      return this.fieldErrors(errors);
     }
     // The customer exists now: log in with what they just typed, as the login page would
     try {
@@ -153,16 +160,20 @@ export class Register {
   // A 400 names each refused field with the name of the request body, which is also the name of the
   // form field. Signal Forms show these errors under their fields until the visitor changes the value
   private fieldErrors(
-    errors: Readonly<Record<string, string>> | undefined,
+    errors: readonly (readonly [string, string])[],
   ): ValidationError.WithOptionalFieldTree[] {
-    const fields = this.registration();
-    return Object.entries(errors ?? {})
-      .filter(([name]) => name in fields)
+    return errors
+      .filter(([name]) => this.isField(name))
       .map(([name, message]) => ({
         kind: 'server',
         message,
         fieldTree: this.registerForm[name as keyof Registration],
       }));
+  }
+
+  // Own keys only: "toString" or "constructor" from the API must not count as fields of the form
+  private isField(name: string): name is keyof Registration {
+    return Object.hasOwn(this.registration(), name);
   }
 }
 

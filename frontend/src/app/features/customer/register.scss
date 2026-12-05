@@ -32,6 +32,11 @@
   margin: 0;
 }
 
+.other-problems {
+  margin: var(--iv-space-1) 0 0;
+  padding-inline-start: var(--iv-space-5);
+}
+
 // Each group of fields in two columns; the first field of a group takes the whole row
 fieldset {
   display: grid;

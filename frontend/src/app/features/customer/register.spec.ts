@@ -196,6 +196,27 @@ describe('Register', () => {
     expect(await (await field('First name')).getTextErrors()).toEqual([]);
   });
 
+  it('lists in the banner what the API says about fields the form does not have', async () => {
+    await fillIn();
+
+    await createAccount();
+    backend.expectOne('/api/customers').flush(
+      {
+        title: 'Bad Request',
+        status: 400,
+        detail: 'Some fields are not valid',
+        errors: { toString: 'Unknown field', middleName: 'Middle name is not allowed' },
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await settle();
+
+    const banner = page().querySelector('[role="alert"]')?.textContent ?? '';
+    expect(banner).toContain('Some fields are not valid');
+    expect(banner).toContain('Unknown field');
+    expect(banner).toContain('Middle name is not allowed');
+  });
+
   it('forgets what the API said about a field once the visitor changes it', async () => {
     await fillIn();
     await createAccount();
