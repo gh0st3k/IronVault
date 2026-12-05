@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -55,6 +56,25 @@ class OpenApiDocsTest {
                 .andExpect(jsonPath("$.paths['/api/notifications/stream'].get.responses['200']"
                         + ".content['text/event-stream']").exists())
                 .andExpect(jsonPath("$.paths['/api/notifications/stream'].get.responses['403']").exists());
+    }
+
+    @Test
+    void withdrawal_documentsTheInsufficientFunds422AsProblemJson() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tags[*].name").value(hasItem("Transactions")))
+                .andExpect(jsonPath("$.paths['/api/accounts/{iban}/withdrawals'].post.responses['422']"
+                        + ".content['application/problem+json']").exists());
+    }
+
+    @Test
+    void history_documentsItsQueryParameters() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/accounts/{iban}/transactions'].get.parameters[?(@.in == 'query')].name")
+                        .value(hasItems("page", "size", "sort", "type", "description")))
+                .andExpect(jsonPath("$.paths['/api/accounts/{iban}/transactions/feed'].get.parameters[?(@.in == 'query')].name")
+                        .value(hasItems("cursor", "limit")));
     }
 
     @Test
