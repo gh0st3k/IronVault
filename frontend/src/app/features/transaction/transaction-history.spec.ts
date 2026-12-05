@@ -8,6 +8,8 @@ import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { NOTIFICATION_FETCH, NOTIFICATION_WAIT } from '../../core/notifications/notifications';
+import { eventually, FakeStreams, transferEvent } from '../../../testing/fake-stream';
 import { logInAs } from '../../../testing/log-in';
 import { Paged } from '../../shared/paged';
 import { AccountResponse } from '../account/models';
@@ -58,14 +60,18 @@ function paged(
 describe('TransactionHistory', () => {
   let harness: RouterTestingHarness;
   let backend: HttpTestingController;
+  let streams: FakeStreams;
 
   async function open(url: string): Promise<void> {
+    streams = new FakeStreams();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'transactions', component: TransactionHistory }]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: NOTIFICATION_FETCH, useValue: streams.fetch },
+        { provide: NOTIFICATION_WAIT, useValue: () => new Promise<void>(() => undefined) },
       ],
     });
     backend = TestBed.inject(HttpTestingController);
@@ -178,6 +184,57 @@ describe('TransactionHistory', () => {
     expect(request.request.params.get('page')).toBe('0');
     await answer(request, paged([movement(3)]));
     expect(rows()).toEqual(['Movement 3']);
+  });
+
+  describe('when a transfer is announced', () => {
+    const FRIEND = 'ES5399990001450000000002';
+
+    it('reads the movements and the accounts again if it names the account shown', async () => {
+      await open('/transactions');
+      await answer(historyOf(MAIN), paged([movement(1)]));
+      await eventually(() => expect(streams.connections.length).toBe(1));
+
+      streams.last.push(transferEvent('received', FRIEND, MAIN));
+
+      await eventually(() => backend.expectOne('/api/customers/42/accounts').flush([
+        account(MAIN, { balance: 525 }),
+        account(SAVINGS),
+      ]));
+      await settle();
+      await answer(historyOf(MAIN), paged([movement(2), movement(1)]));
+      expect(rows()).toEqual(['Movement 2', 'Movement 1']);
+    });
+
+    it('leaves the page alone if it names another account', async () => {
+      await open('/transactions');
+      await answer(historyOf(MAIN), paged([movement(1)]));
+      await eventually(() => expect(streams.connections.length).toBe(1));
+
+      streams.last.push(transferEvent('received', FRIEND, SAVINGS));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      TestBed.tick();
+
+      backend.expectNone('/api/customers/42/accounts');
+      backend.expectNone((r) => r.url.endsWith('/transactions'));
+    });
+
+    it('keeps the account the customer chose when the accounts are read again', async () => {
+      await open('/transactions');
+      await answer(historyOf(MAIN), paged([movement(1)]));
+      await choose(page().querySelector('.account mat-select')!, 'ES27 9999 0001 4500 0000 0003');
+      await answer(historyOf(SAVINGS), paged([movement(3)]));
+      await eventually(() => expect(streams.connections.length).toBe(1));
+
+      streams.last.push(transferEvent('received', FRIEND, SAVINGS));
+
+      await eventually(() => backend.expectOne('/api/customers/42/accounts').flush([
+        account(MAIN),
+        account(SAVINGS, { balance: 525 }),
+      ]));
+      await settle();
+      await answer(historyOf(SAVINGS), paged([movement(4), movement(3)]));
+      expect(rows()).toEqual(['Movement 4', 'Movement 3']);
+    });
   });
 
   describe('filters', () => {

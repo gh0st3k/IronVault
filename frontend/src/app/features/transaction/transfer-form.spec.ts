@@ -14,6 +14,8 @@ import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { NOTIFICATION_FETCH, NOTIFICATION_WAIT } from '../../core/notifications/notifications';
+import { eventually, FakeStreams, transferEvent } from '../../../testing/fake-stream';
 import { logInAs } from '../../../testing/log-in';
 import { AccountResponse } from '../account/models';
 import { TransferResponse } from './models';
@@ -55,8 +57,10 @@ describe('TransferForm', () => {
   let harness: RouterTestingHarness;
   let backend: HttpTestingController;
   let loader: HarnessLoader;
+  let streams: FakeStreams;
 
   beforeEach(async () => {
+    streams = new FakeStreams();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -65,6 +69,8 @@ describe('TransferForm', () => {
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: NOTIFICATION_FETCH, useValue: streams.fetch },
+        { provide: NOTIFICATION_WAIT, useValue: () => new Promise<void>(() => undefined) },
       ],
     });
     backend = TestBed.inject(HttpTestingController);
@@ -127,6 +133,29 @@ describe('TransferForm', () => {
     await press('Send');
     return backend.expectOne('/api/transfers');
   }
+
+  it('reads the balances in the From list again when a transfer reaches one of the accounts', async () => {
+    await eventually(() => expect(streams.connections.length).toBe(1));
+    const from = await loader.getHarness(MatSelectHarness);
+
+    streams.last.push(transferEvent('received', FRIEND, SAVINGS));
+
+    await eventually(() => backend.expectOne('/api/customers/42/accounts').flush(myAccounts(145.5)));
+    await settle();
+    await from.open();
+    const options = await from.getOptions();
+    expect(await options[1].getText()).toContain('€145.50');
+  });
+
+  it('leaves the list alone for a transfer between other accounts', async () => {
+    await eventually(() => expect(streams.connections.length).toBe(1));
+
+    streams.last.push(transferEvent('received', FRIEND, 'ES0000000000000000000009'));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    TestBed.tick();
+
+    backend.expectNone('/api/customers/42/accounts');
+  });
 
   it('sends only from active accounts, starting with the one in the address', async () => {
     const from = await loader.getHarness(MatSelectHarness);

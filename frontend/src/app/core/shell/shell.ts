@@ -8,6 +8,7 @@ import { MatToolbar } from '@angular/material/toolbar';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { Brand } from '../../shared/brand';
+import { NotificationBell } from './notification-bell';
 import { UserMenu } from './user-menu';
 
 interface NavItem {
@@ -41,6 +42,7 @@ const NARROW_VIEWPORT = '(max-width: 959.98px)';
     MatSidenavContainer,
     MatSidenavContent,
     MatToolbar,
+    NotificationBell,
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
