@@ -6,6 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { logInAs } from '../../../testing/log-in';
 import { adminGuard, guestGuard, loggedInGuard } from './guards';
+import { Session } from './session';
 
 @Component({ template: '' })
 class Blank {}
@@ -25,9 +26,16 @@ describe('guards', () => {
     });
   });
 
+  afterEach(() => vi.useRealTimers());
+
   async function landingOf(url: string): Promise<string> {
     await RouterTestingHarness.create(url);
     return TestBed.inject(Router).url;
+  }
+
+  // Moves the clock to the expiry time of the tokens that logInAs hands out
+  function letTheTokenExpire(): void {
+    vi.setSystemTime(1_900_000_000 * 1000);
   }
 
   describe('loggedInGuard', () => {
@@ -39,6 +47,16 @@ describe('guards', () => {
       await logInAs(['CUSTOMER']);
 
       expect(await landingOf('/accounts')).toBe('/accounts');
+    });
+
+    it('ends an expired session and sends the user to the login page', async () => {
+      await logInAs(['CUSTOMER']);
+      letTheTokenExpire();
+
+      expect(await landingOf('/accounts')).toBe('/login');
+      const session = TestBed.inject(Session);
+      expect(session.loggedIn()).toBe(false);
+      expect(session.notice()).toBe('Your session has ended. Log in again.');
     });
   });
 
@@ -58,6 +76,14 @@ describe('guards', () => {
     it('sends an anonymous user to the login page', async () => {
       expect(await landingOf('/admin')).toBe('/login');
     });
+
+    it('sends an administrator whose token has expired to the login page', async () => {
+      await logInAs(['ADMIN']);
+      letTheTokenExpire();
+
+      expect(await landingOf('/admin')).toBe('/login');
+      expect(TestBed.inject(Session).loggedIn()).toBe(false);
+    });
   });
 
   describe('guestGuard', () => {
@@ -69,6 +95,14 @@ describe('guards', () => {
       await logInAs(['CUSTOMER']);
 
       expect(await landingOf('/login')).toBe('/');
+    });
+
+    it('shows the login page to someone whose token has expired', async () => {
+      await logInAs(['CUSTOMER']);
+      letTheTokenExpire();
+
+      expect(await landingOf('/login')).toBe('/login');
+      expect(TestBed.inject(Session).loggedIn()).toBe(false);
     });
   });
 });
