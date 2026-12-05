@@ -1,17 +1,22 @@
 # IronVault
 
-A simulated online banking REST API built with Spring Boot, for the course Enxeñaría de Servizos
-(Universidade de Santiago de Compostela, 2026/27).
+A simulated online banking REST API built with Spring Boot, and the web app that uses it, for the course
+Enxeñaría de Servizos (Universidade de Santiago de Compostela, 2026/27).
 
-Work in progress: customer registration is done. Accounts, cards, transfers and authentication come next.
+Customers register, log in, open accounts, get debit cards, deposit, withdraw and transfer money, read their
+history page by page and see a transfer arrive the moment it happens. An administrator can see every
+customer.
 
 ## Stack
 
-- Java 25, Spring Boot 4.1 (Spring MVC, Spring Data JPA with Hibernate 7, Bean Validation, Spring Security)
+- Java 25, Spring Boot 4.1 (Spring MVC, Spring Data JPA with Hibernate 7, Bean Validation, Spring Security
+  as an OAuth2 resource server)
 - PostgreSQL 18 with Flyway migrations
 - Argon2id password hashing (Bouncy Castle)
+- OpenAPI description with springdoc, shown in Swagger UI and Scalar
+- Web app: Angular 22 with Angular Material, tested with Vitest
 - Tests with JUnit 5, MockMvc and Testcontainers
-- GitHub Actions builds and tests every pull request
+- Docker Compose runs everything; GitHub Actions builds and tests every pull request
 
 ## Run it
 
