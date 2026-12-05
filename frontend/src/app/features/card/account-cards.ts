@@ -33,6 +33,7 @@ export class AccountCards {
   // it starts again with each account
   protected readonly problem = linkedSignal({ source: () => this.account().iban, computation: () => '' });
   protected readonly issuing = signal(false);
+  protected readonly lastFour = lastFour;
   // The card whose request is on its way: the buttons of every card wait for the answer, since only one
   // request runs at a time
   protected readonly busyId = signal<number | undefined>(undefined);

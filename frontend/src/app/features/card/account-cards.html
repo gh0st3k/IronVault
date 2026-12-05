@@ -44,6 +44,7 @@
                   <button
                     matButton="outlined"
                     type="button"
+                    [attr.aria-label]="'Block card ending ' + lastFour(card.maskedNumber)"
                     [disabled]="busyId() !== undefined"
                     (click)="change(card, 'BLOCKED')"
                   >
@@ -53,6 +54,7 @@
                   <button
                     matButton="outlined"
                     type="button"
+                    [attr.aria-label]="'Unblock card ending ' + lastFour(card.maskedNumber)"
                     [disabled]="busyId() !== undefined"
                     (click)="change(card, 'ACTIVE')"
                   >
@@ -62,6 +64,7 @@
                 <button
                   matButton
                   type="button"
+                  [attr.aria-label]="'Cancel card ending ' + lastFour(card.maskedNumber)"
                   [disabled]="busyId() !== undefined"
                   (click)="askToCancel(card)"
                 >

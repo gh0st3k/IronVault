@@ -207,6 +207,20 @@ describe('AccountCards', () => {
       expect(page().textContent).not.toMatch(/\bBlock\b(?!ed)/);
     });
 
+    it('names each button after its card, for a screen reader', async () => {
+      await show([card(), card({ id: 6, maskedNumber: '**** **** **** 9999', status: 'BLOCKED' })]);
+
+      const names = Array.from(page().querySelectorAll('.actions button')).map((each) =>
+        each.getAttribute('aria-label'),
+      );
+      expect(names).toEqual([
+        'Block card ending 5678',
+        'Cancel card ending 5678',
+        'Unblock card ending 9999',
+        'Cancel card ending 9999',
+      ]);
+    });
+
     it('offers nothing on a cancelled card, which is final', async () => {
       await show([card({ status: 'CANCELLED' })]);
 
