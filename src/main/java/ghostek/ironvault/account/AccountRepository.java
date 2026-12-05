@@ -15,6 +15,9 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     // exists...: a "is there a row" query, used by AccountAccess to check the owner without loading the account
     boolean existsByIbanAndCustomerId(String iban, Long customerId);
 
+    // StatusNot: "where status <> ?", for the accounts of a customer that are not closed yet
+    boolean existsByCustomerIdAndStatusNot(Long customerId, AccountStatus status);
+
     // CustomerId: Spring follows the customer relation and compares its id
     List<Account> findByCustomerIdOrderByIdAsc(Long customerId);
 

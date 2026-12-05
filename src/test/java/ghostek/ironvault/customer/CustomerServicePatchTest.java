@@ -50,12 +50,16 @@ class CustomerServicePatchTest {
     @Mock
     private AdminAccount adminAccount;
 
+    @Mock
+    private CustomerAccounts customerAccounts;
+
     private CustomerService customerService;
     private Customer ana;
 
     @BeforeEach
     void setUp() {
-        customerService = new CustomerService(customerRepository, passwordEncoder, VALIDATOR, JSON, adminAccount);
+        customerService = new CustomerService(customerRepository, passwordEncoder, VALIDATOR, JSON, adminAccount,
+                customerAccounts);
         ana = new Customer();
         ana.setId(1L);
         ana.setEmail("ana@example.com");

@@ -1,5 +1,6 @@
 package ghostek.ironvault.customer;
 
+import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.DuplicateResourceException;
 import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
@@ -51,7 +52,11 @@ class CustomerServiceTest {
     @Mock
     private AdminAccount adminAccount;
 
-    // Builds the real service through its constructor, passing the two mocks
+    // Answers false to hasOpenAccounts unless a test says otherwise
+    @Mock
+    private CustomerAccounts customerAccounts;
+
+    // Builds the real service through its constructor, passing the mocks
     @InjectMocks
     private CustomerService customerService;
 
@@ -200,6 +205,19 @@ class CustomerServiceTest {
         assertFalse(ana.getClosedAt().isBefore(before));
     }
 
+    @Test
+    void closeCustomer_withOpenAccounts_isRefusedAndStaysOpen() {
+        Customer ana = new Customer();
+        when(customerRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(ana));
+        when(customerAccounts.hasOpenAccounts(1L)).thenReturn(true);
+
+        BusinessRuleException refused = assertThrows(BusinessRuleException.class,
+                () -> customerService.closeCustomer(1L));
+
+        assertEquals("Customer 1 still has open accounts", refused.getMessage());
+        assertNull(ana.getClosedAt());
+    }
+
     // DELETE is idempotent: closing a closed customer changes nothing and keeps the first date
     @Test
     void closeCustomer_alreadyClosed_keepsTheFirstDate() {
@@ -211,6 +229,7 @@ class CustomerServiceTest {
         customerService.closeCustomer(1L);
 
         assertEquals(firstClose, ana.getClosedAt());
+        verifyNoInteractions(customerAccounts);
     }
 
     @Test

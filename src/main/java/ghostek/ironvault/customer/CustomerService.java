@@ -20,6 +20,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -47,6 +48,7 @@ public class CustomerService {
     private final Validator validator;
     private final JsonMapper jsonMapper;
     private final AdminAccount adminAccount;
+    private final CustomerAccounts customerAccounts;
 
     // Both checks and the insert run in one database transaction: all or nothing
     @Transactional
@@ -99,6 +101,16 @@ public class CustomerService {
     @Transactional(readOnly = true)
     public Customer getById(Long id) {
         return customerRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer " + id + " not found"));
+    }
+
+    // For opening an account: the row stays locked FOR SHARE until the caller's transaction ends, so a close
+    // of the same customer waits for the new account to be saved, or the opening waits for the close and
+    // then sees the customer closed. Without it both could pass their checks at once. The caller must be
+    // @Transactional: MANDATORY refuses a call without one, since the lock would be gone when this returns
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Customer getByIdForShare(Long id) {
+        return customerRepository.findByIdForShare(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer " + id + " not found"));
     }
 
@@ -158,15 +170,20 @@ public class CustomerService {
     }
 
     // DELETE: closing keeps the row and records when. Idempotent: a closed customer stays closed with its
-    // first date. Same row lock as patchContact, so a close and a patch of one customer never overlap.
-    // Only the customer themselves or an admin
+    // first date. Refused (409) while any account is not closed. Same row lock as patchContact, so a close
+    // and a patch of one customer never overlap. Only the customer themselves or an admin
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or #id.toString() == authentication.name")
     public void closeCustomer(Long id) {
         Customer customer = findForUpdate(id);
-        if (!customer.isClosed()) {
-            customer.setClosedAt(OffsetDateTime.now());
+        if (customer.isClosed()) {
+            return;
         }
+        // Accounts left open would hold money nobody can reach any more
+        if (customerAccounts.hasOpenAccounts(id)) {
+            throw new BusinessRuleException("Customer " + id + " still has open accounts");
+        }
+        customer.setClosedAt(OffsetDateTime.now());
     }
 
     private Customer findForUpdate(Long id) {
