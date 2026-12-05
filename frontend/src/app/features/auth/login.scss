@@ -13,6 +13,17 @@
 
   .iv-lead {
     margin-bottom: var(--iv-space-5);
+
+    a {
+      border-radius: var(--iv-radius-control);
+      color: var(--mat-sys-primary);
+      font-weight: var(--iv-font-weight-medium);
+
+      &:focus-visible {
+        outline: var(--iv-focus-width) solid var(--mat-sys-primary);
+        outline-offset: var(--iv-space-1);
+      }
+    }
   }
 }
 

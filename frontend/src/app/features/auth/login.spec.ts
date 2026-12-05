@@ -63,6 +63,12 @@ describe('Login', () => {
     await harness.fixture.whenStable();
   }
 
+  it('leads a visitor without an account to the register page', async () => {
+    await openLoginPage();
+
+    expect(page().querySelector('a[href="/register"]')?.textContent).toContain('Create one');
+  });
+
   it('logs in with the email and password and opens the home page', async () => {
     await openLoginPage();
     await fillIn('admin@ironvault.example', 'development-only-admin-password');

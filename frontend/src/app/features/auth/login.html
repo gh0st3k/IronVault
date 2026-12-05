@@ -1,7 +1,10 @@
 <iv-guest-frame>
   <form class="card" [formRoot]="loginForm">
     <h1>Log in</h1>
-    <p class="iv-lead">Use the email and password of your IronVault account.</p>
+    <p class="iv-lead">
+      Use the email and password of your IronVault account. No account yet?
+      <a routerLink="/register">Create one</a>
+    </p>
 
     @if (notice()) {
       <p class="iv-message iv-message--notice" role="status">
