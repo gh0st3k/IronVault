@@ -34,6 +34,24 @@ variables are already set). A blank email or a password under 12 characters stop
 Nobody can register or change their email to the admin's; pick one no customer already has, because the admin
 is checked first and that customer could no longer log in.
 
+### Demo data
+
+With the `demo` profile the application starts from a bank that looks used: three customers, five accounts,
+two cards and a month of deposits, withdrawals and transfers, made through the same services as the API.
+It is loaded once; later starts keep it.
+
+```
+./gradlew bootRun --args='--spring.profiles.active=demo'
+```
+
+| Customer | Email | Password |
+|---|---|---|
+| Ana García López | `ana@ironvault.example` | `IronVault-Demo-26` |
+| Bruno Costa | `bruno@ironvault.example` | `IronVault-Demo-26` |
+| Carla Méndez Rivas | `carla@ironvault.example` | `IronVault-Demo-26` |
+
+These logins exist only with the demo profile, on a demo database.
+
 - Example requests: `src/request.http` (IntelliJ HTTP client)
 - API docs: http://localhost:8080/swagger-ui.html
 - Health: http://localhost:8080/actuator/health
