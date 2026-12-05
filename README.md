@@ -238,20 +238,35 @@ with the Authorize button.
 
 ## Project layout
 
-Packages are split by feature, each with its own controller, service, repository and DTOs:
+The API's packages are split by feature, each with its own controller, service, repository, entities and
+DTOs; the web app's folders follow the same modules:
 
 ```
 src/main/java/ghostek/ironvault/
-├── customer/   registration and lookup
-├── common/     error handling and security configuration
-└── ...         account, card, transaction, auth, notification (coming)
+├── customer/       registration, lookup, contact changes with JSON Patch, closing
+├── auth/           login, refresh tokens, logout
+├── account/        accounts and their IBANs
+├── card/           debit cards
+├── transaction/    ledger, deposits, withdrawals, transfers, history
+├── notification/   live notifications over Server-Sent Events
+├── common/         errors, security, OpenAPI setup, JSON Patch
+└── demo/           demo data for the demo profile
+src/main/resources/db/migration/   Flyway migrations
+src/test/java/ghostek/ironvault/   tests, one package per module
+src/request.http                   example requests
+frontend/src/app/
+├── core/           session and tokens, the notification stream, the shell
+├── shared/         money, IBAN and error display, confirm dialog
+└── features/       one folder per module: pages and their API services
+compose.yaml, Dockerfile, frontend/Dockerfile   everything with one command
 ```
 
 ## Team
 
 | | Modules |
 |---|---|
-| Hugo ([@gh0st3k](https://github.com/gh0st3k)) | customers, authentication, notifications, exchange rates |
-| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, transfers, transaction history |
+| Hugo ([@gh0st3k](https://github.com/gh0st3k)) | customers, authentication, notifications, money movements (deposits, withdrawals, transfers, history), the web app, shared configuration |
+| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras: account views, exchange rates, rate limiting, statements, audit log, standing orders, API versioning, MCP server |
 
-Every change reaches `main` through a pull request with a green build.
+Every change reaches `main` through a pull request with a green build. The plan, with its sprints, is in
+`docs/team/PLAN.md`, and each task is a GitHub issue.
