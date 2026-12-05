@@ -147,7 +147,6 @@ export class Notifications {
     let renewed = false;
     const good = () => {
       failures = 0;
-      renewed = false;
     };
     while (!signal.aborted) {
       // One controller for each attempt: whatever ends it, the connection is let go of, and ending the
@@ -165,16 +164,18 @@ export class Notifications {
           signal: attempt.signal,
         });
         if (response.ok) {
+          renewed = false;
           await this.read(response, attempt.signal, good);
         } else {
           void response.body?.cancel().catch(() => undefined);
           if (response.status === 403) {
             return;
           }
-          if (response.status === 401) {
-            // The access token is short-lived: renew it once and connect again at once. A renewed
-            // token that is refused too means the session is over
-            if (renewed || (await this.session.renew(token)) === null) {
+          // The access token is short-lived: renew it once and connect again at once. When even the
+          // renewed one is refused, wait like for any failure: a later renewal, or the interceptor on
+          // the next request, decides what happens to the session
+          if (response.status === 401 && !renewed) {
+            if ((await this.session.renew(token)) === null) {
               return;
             }
             renewed = true;

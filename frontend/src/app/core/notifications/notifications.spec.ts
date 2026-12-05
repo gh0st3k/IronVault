@@ -315,15 +315,15 @@ describe('Notifications', () => {
       expect(delays).toEqual([]);
     });
 
-    it('stops when the renewed token is refused too', async () => {
+    it('waits and tries again when the renewed token is refused too', async () => {
       streams.answerNext(401, 401);
       await start();
       await eventually(() => answerRefresh(renewedToken()));
-      await eventually(() => expect(streams.connections.length).toBe(2));
 
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      expect(streams.connections.length).toBe(2);
-      expect(delays).toEqual([]);
+      await eventually(() => expect(streams.connections.length).toBe(3));
+      // The session is not judged here: a later renewal or the interceptor decides
+      expect(delays).toEqual([1000]);
+      expect(streams.last.authorization).toBe(`Bearer ${renewedToken()}`);
     });
 
     it.each([403, 500])('lets go of the connection that answered %s', async (status) => {
