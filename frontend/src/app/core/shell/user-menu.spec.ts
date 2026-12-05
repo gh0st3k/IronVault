@@ -117,6 +117,23 @@ describe('UserMenu', () => {
     expect(TestBed.inject(Router).url).toBe('/login');
   });
 
+  it('sends one logout request when Log out is clicked twice', async () => {
+    await logInAs(['CUSTOMER']);
+    const { harness } = await openMenu();
+    const logOut = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel button'),
+    ).find((button) => button.textContent?.includes('Log out'))!;
+
+    logOut.click();
+    logOut.click();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/auth/logout')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await loggedOut(harness);
+
+    expect(TestBed.inject(Router).url).toBe('/login');
+  });
+
   it('logs out and goes to the login page even when the API cannot be reached', async () => {
     await logInAs(['CUSTOMER']);
     const { menu, harness } = await openMenu();

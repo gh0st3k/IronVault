@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
@@ -24,7 +24,7 @@ import { Session } from '../auth/session';
           <span class="who__role">{{ role() }}</span>
         </div>
         <mat-divider />
-        <button mat-menu-item type="button" (click)="logOut()">
+        <button mat-menu-item type="button" [disabled]="loggingOut()" (click)="logOut()">
           <mat-icon aria-hidden="true">logout</mat-icon>
           <span>Log out</span>
         </button>
@@ -59,9 +59,19 @@ export class UserMenu {
   private readonly router = inject(Router);
 
   protected readonly role = computed(() => (this.session.isAdmin() ? 'Administrator' : 'Customer'));
+  // One logout at a time: a double click must not send the request twice
+  protected readonly loggingOut = signal(false);
 
   protected async logOut(): Promise<void> {
-    await this.session.logout();
-    await this.router.navigateByUrl('/login');
+    if (this.loggingOut()) {
+      return;
+    }
+    this.loggingOut.set(true);
+    try {
+      await this.session.logout();
+      await this.router.navigateByUrl('/login');
+    } finally {
+      this.loggingOut.set(false);
+    }
   }
 }
