@@ -1,0 +1,66 @@
+import { Component, inject, input, linkedSignal } from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { MatProgressBar } from '@angular/material/progress-bar';
+import { RouterLink } from '@angular/router';
+import { LoadError } from '../../shared/load-error';
+import { TransactionFeed, TransactionResponse } from './models';
+import { MovementTable } from './movement-table';
+import { TransactionApi } from './transaction-api';
+
+const FEED_LIMIT = 10;
+
+// The newest movements of one account, read with the cursor feed of the API: "Load more" asks for the
+// movements older than the last one shown and adds them underneath, until the API says there are none
+@Component({
+  selector: 'iv-recent-activity',
+  imports: [LoadError, MatButton, MatProgressBar, MovementTable, RouterLink],
+  templateUrl: './recent-activity.html',
+  styleUrl: './recent-activity.scss',
+})
+export class RecentActivity {
+  readonly iban = input.required<string>();
+
+  // The cursor of the page being read: none for the newest page, and none again for another account
+  private readonly cursor = linkedSignal<string, number | undefined>({
+    source: this.iban,
+    computation: () => undefined,
+  });
+  protected readonly page = inject(TransactionApi).feed(() => ({
+    iban: this.iban(),
+    limit: FEED_LIMIT,
+    cursor: this.cursor(),
+  }));
+
+  // Every movement read so far. The newest page starts the list again; each older page is added under
+  // it. While a page loads the rows on screen stay, unless they belong to another account
+  protected readonly movements = linkedSignal<
+    { iban: string; cursor: number | undefined; page: TransactionFeed | undefined },
+    readonly TransactionResponse[]
+  >({
+    source: () => ({
+      iban: this.iban(),
+      cursor: this.cursor(),
+      page: this.page.hasValue() ? this.page.value() : undefined,
+    }),
+    computation: ({ iban, cursor, page }, previous) => {
+      const shown = previous?.source.iban === iban ? previous.value : [];
+      if (page === undefined) {
+        return shown;
+      }
+      return cursor === undefined ? page.data : [...shown, ...page.data];
+    },
+  });
+
+  // After a movement on the account: back to the newest page, read again
+  refresh(): void {
+    if (this.cursor() === undefined) {
+      this.page.reload();
+    } else {
+      this.cursor.set(undefined);
+    }
+  }
+
+  protected loadMore(nextCursor: number): void {
+    this.cursor.set(nextCursor);
+  }
+}

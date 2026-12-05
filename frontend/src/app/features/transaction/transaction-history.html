@@ -1,0 +1,81 @@
+<h1>Transactions</h1>
+<p class="iv-lead">Every movement of one of your accounts, newest first.</p>
+
+@if (accounts.isLoading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading your accounts" />
+}
+
+@if (accounts.error(); as error) {
+  <iv-load-error [error]="error" (retry)="accounts.reload()" />
+} @else if (accounts.hasValue()) {
+  @if (accounts.value().length === 0) {
+    <section class="empty iv-panel">
+      <h2>No accounts yet</h2>
+      <p>Open an account to see its movements here.</p>
+      <a matButton="outlined" routerLink="/accounts">Go to your accounts</a>
+    </section>
+  } @else {
+    <div class="filters">
+      <mat-form-field appearance="outline" class="account" subscriptSizing="dynamic">
+        <mat-label>Account</mat-label>
+        <mat-select [formField]="filterForm.iban">
+          @for (account of accounts.value(); track account.iban) {
+            <mat-option [value]="account.iban">
+              <span class="iv-figures">{{ account.iban | iban }}</span>
+              @if (account.status !== 'ACTIVE') {
+                · {{ statusLabels[account.status] }}
+              }
+            </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="type" subscriptSizing="dynamic">
+        <mat-label>Type</mat-label>
+        <mat-select [formField]="filterForm.type">
+          <mat-option value="">All types</mat-option>
+          @for (option of types; track option.type) {
+            <mat-option [value]="option.type">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="description" subscriptSizing="dynamic">
+        <mat-label>Description contains</mat-label>
+        <input matInput type="search" autocomplete="off" [formField]="filterForm.description" />
+      </mat-form-field>
+    </div>
+
+    @if (history.isLoading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading the movements" />
+    }
+
+    @if (history.error(); as error) {
+      <iv-load-error [error]="error" (retry)="history.reload()" />
+    } @else if (shown(); as found) {
+      @if (found.page.totalElements === 0) {
+        <section class="empty iv-panel">
+          @if (filtered()) {
+            <h2>No movements match</h2>
+            <p>Try another type or description, or another account.</p>
+          } @else {
+            <h2>No movements yet</h2>
+            <p>Deposits, withdrawals and transfers of this account will appear here.</p>
+          }
+        </section>
+      } @else {
+        <div class="movements iv-panel">
+          <iv-movement-table [movements]="found.content" />
+          <mat-paginator
+            aria-label="Pages of movements"
+            [length]="found.page.totalElements"
+            [pageIndex]="found.page.number"
+            [pageSize]="found.page.size"
+            [pageSizeOptions]="pageSizes"
+            (page)="turnPage($event)"
+          />
+        </div>
+      }
+    }
+  }
+}

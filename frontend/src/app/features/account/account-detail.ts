@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, inject, linkedSignal, LOCALE_ID } from '@angular/core';
+import { Component, inject, linkedSignal, LOCALE_ID, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -16,6 +16,7 @@ import { LoadError } from '../../shared/load-error';
 import { formatMoney } from '../../shared/money';
 import { TransactionResponse } from '../transaction/models';
 import { MovementData, MovementDialog } from '../transaction/movement-dialog';
+import { RecentActivity } from '../transaction/recent-activity';
 import { AccountApi } from './account-api';
 import { ACCOUNT_STATUS_LABELS, ACCOUNT_TYPE_LABELS, AccountResponse } from './models';
 
@@ -30,6 +31,7 @@ import { ACCOUNT_STATUS_LABELS, ACCOUNT_TYPE_LABELS, AccountResponse } from './m
     MatButton,
     MatIcon,
     MatProgressBar,
+    RecentActivity,
     RouterLink,
   ],
   templateUrl: './account-detail.html',
@@ -47,6 +49,7 @@ export class AccountDetail {
   );
   protected readonly account = this.api.account(this.iban);
   protected readonly isAdmin = inject(Session).isAdmin;
+  private readonly activity = viewChild(RecentActivity);
 
   protected readonly typeLabels = ACCOUNT_TYPE_LABELS;
   protected readonly statusLabels = ACCOUNT_STATUS_LABELS;
@@ -64,8 +67,9 @@ export class AccountDetail {
       .afterClosed()
       .subscribe((movement) => {
         if (movement) {
-          // The page reads the account again; the snack bar quotes the balance the API computed
+          // The page reads the account and its activity again; the snack bar quotes the balance the API computed
           this.account.reload();
+          this.activity()?.refresh();
           const balance = formatMoney(movement.balanceAfter, movement.currency, this.locale);
           const done = kind === 'deposit' ? 'Deposit done' : 'Withdrawal done';
           this.snackBar.open(`${done}. New balance: ${balance}.`, 'Dismiss', { duration: 8000 });

@@ -1,3 +1,4 @@
+import { PageRequest } from '../../shared/paged';
 import { AccountCurrency } from '../account/models';
 
 // The money records of the API, field by field (transaction/dto in the backend). Amounts are always
@@ -10,6 +11,20 @@ export type TransactionType =
   | 'TRANSFER_OUT'
   | 'CARD_PAYMENT'
   | 'AUTOMATED_PAYMENT';
+
+export const TRANSACTION_TYPE_LABELS: Readonly<Record<TransactionType, string>> = {
+  DEPOSIT: 'Deposit',
+  WITHDRAWAL: 'Withdrawal',
+  TRANSFER_IN: 'Transfer in',
+  TRANSFER_OUT: 'Transfer out',
+  CARD_PAYMENT: 'Card payment',
+  AUTOMATED_PAYMENT: 'Automated payment',
+};
+
+// Money that came into the account; every other type took money out of it
+export function isIncoming(type: TransactionType): boolean {
+  return type === 'DEPOSIT' || type === 'TRANSFER_IN';
+}
 
 export interface TransactionResponse {
   readonly id: number;
@@ -44,4 +59,25 @@ export interface TransferResponse {
   readonly currency: AccountCurrency;
   readonly description: string | null;
   readonly createdAt: string;
+}
+
+// One page of the history of an account, with its optional filters. The description matches any part
+// of the text, whatever the case
+export interface HistoryQuery extends PageRequest {
+  readonly iban: string;
+  readonly type?: TransactionType;
+  readonly description?: string;
+}
+
+// The cursor feed: the newest movements first, then the ones older than the cursor
+export interface FeedQuery {
+  readonly iban: string;
+  readonly limit: number;
+  readonly cursor?: number;
+}
+
+// nextCursor is null when there is nothing older to read
+export interface TransactionFeed {
+  readonly data: readonly TransactionResponse[];
+  readonly nextCursor: number | null;
 }

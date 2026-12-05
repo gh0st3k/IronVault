@@ -1,0 +1,42 @@
+:host {
+  display: block;
+}
+
+.scroll {
+  overflow-x: auto;
+  border-radius: inherit;
+
+  &:focus-visible {
+    outline: var(--iv-focus-width) solid var(--mat-sys-primary);
+    outline-offset: calc(-1 * var(--iv-focus-width));
+  }
+}
+
+.date {
+  color: var(--iv-color-slate);
+  white-space: nowrap;
+}
+
+// The description on top, its type underneath in small print
+.description {
+  min-width: 10rem;
+
+  .text,
+  .kind {
+    display: block;
+  }
+
+  .kind {
+    color: var(--iv-color-slate);
+    font-size: var(--iv-font-size-sm);
+  }
+}
+
+.figure,
+.balance {
+  text-align: end;
+}
+
+.balance {
+  font-weight: var(--iv-font-weight-regular);
+}
