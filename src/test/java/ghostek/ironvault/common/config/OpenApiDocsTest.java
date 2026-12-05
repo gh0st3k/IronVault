@@ -1,0 +1,43 @@
+package ghostek.ironvault.common.config;
+
+import ghostek.ironvault.TestcontainersConfiguration;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// The API description (course page 25) is public and must say what each endpoint answers. Nothing here sends
+// a token: the docs and both viewers are open
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class OpenApiDocsTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void transfer_documentsTheIdempotencyKeyHeader() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/transfers'].post.parameters[?(@.name == 'Idempotency-Key' "
+                        + "&& @.in == 'header')]").isNotEmpty());
+    }
+
+    // Scalar's default path is /scalar (property scalar.path of springdoc-openapi-starter-webmvc-scalar 3.0.0)
+    @Test
+    void swaggerUiAndScalar_answerWithoutAToken() throws Exception {
+        mockMvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+        mockMvc.perform(get("/scalar"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("scalar")));
+    }
+}
