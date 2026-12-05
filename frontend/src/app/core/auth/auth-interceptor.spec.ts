@@ -134,6 +134,24 @@ describe('authInterceptor', () => {
     again.flush([]);
   });
 
+  it('keeps the session and gives the page the error when the token cannot be renewed for now', async () => {
+    const harness = await RouterTestingHarness.create('/accounts');
+    await logIn();
+    let failure: unknown;
+
+    http.get('/api/customers/42').subscribe({ error: (error) => (failure = error) });
+    refuse(backend.expectOne('/api/customers/42'));
+    backend.expectOne('/api/auth/refresh').error(new ProgressEvent('error'));
+    await settle();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Session).token()).toBe(token);
+    expect(TestBed.inject(Session).notice()).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/accounts');
+    expect(failure).toBeInstanceOf(HttpErrorResponse);
+    expect((failure as HttpErrorResponse).status).toBe(0);
+  });
+
   it('ends the session when the API rejects even the renewed token', async () => {
     const harness = await RouterTestingHarness.create('/accounts');
     await logIn();

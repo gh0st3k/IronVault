@@ -1,5 +1,9 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { fakeJwt } from '../../../testing/fake-jwt';
 import { Session } from './session';
@@ -188,6 +192,27 @@ describe('Session', () => {
 
       await expect(refreshed).resolves.toBe(false);
       expect(session.loggedIn()).toBe(false);
+      expect(session.notice()).toBeNull();
+    });
+
+    it.each([
+      ['cannot be reached', (refresh: TestRequest) => refresh.error(new ProgressEvent('error'))],
+      [
+        'fails',
+        (refresh: TestRequest) =>
+          refresh.flush(
+            { title: 'Internal Server Error', status: 500 },
+            { status: 500, statusText: 'Internal Server Error' },
+          ),
+      ],
+    ])('keeps the session and passes the error on when the API %s', async (_why, answer) => {
+      const token = await logIn(['CUSTOMER']);
+
+      const refreshed = session.refresh();
+      answer(http.expectOne('/api/auth/refresh'));
+
+      await expect(refreshed).rejects.toBeInstanceOf(HttpErrorResponse);
+      expect(session.token()).toBe(token);
       expect(session.notice()).toBeNull();
     });
 

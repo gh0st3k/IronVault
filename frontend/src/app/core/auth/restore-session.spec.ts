@@ -50,6 +50,14 @@ describe('provideSessionRestore', () => {
     expect(TestBed.inject(Router).url).toBe('/accounts');
   });
 
+  it('starts logged out, with no error, when the API cannot be reached', async () => {
+    await startApp((refresh) => refresh.error(new ProgressEvent('error')));
+
+    await RouterTestingHarness.create('/accounts');
+    expect(TestBed.inject(Router).url).toBe('/login');
+    expect(TestBed.inject(Session).notice()).toBeNull();
+  });
+
   it('starts logged out on the login page, with no error, when there is no session to restore', async () => {
     await startApp((refresh) =>
       refresh.flush(

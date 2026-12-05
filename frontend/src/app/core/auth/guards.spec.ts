@@ -86,6 +86,19 @@ describe('guards', () => {
       expect(TestBed.inject(Session).token()).toBe(renewed);
     });
 
+    it('keeps an expired session when the API cannot be reached to renew it', async () => {
+      await logInAs(['CUSTOMER']);
+      letTheTokenExpire();
+
+      const landing = await landingAfterRefresh('/accounts', (refresh) =>
+        refresh.error(new ProgressEvent('error')),
+      );
+
+      expect(landing).toBe('/accounts');
+      expect(TestBed.inject(Session).loggedIn()).toBe(true);
+      expect(TestBed.inject(Session).notice()).toBeNull();
+    });
+
     it('ends an expired session that cannot be renewed and sends the user to the login page', async () => {
       await logInAs(['CUSTOMER']);
       letTheTokenExpire();

@@ -7,11 +7,18 @@ import { Session } from './session';
 // and the role again on every request
 
 // A token past its expiry time is no session by itself: the API would reject it. The refresh cookie
-// may still renew it; only when it cannot does the session end here, with the notice that tells the
-// user why they are back on the login page
+// may still renew it; only when the API refuses does the session end here, with the notice that tells
+// the user why they are back on the login page. When the API cannot be reached the session stays,
+// and the page shows the error of its own requests
 async function stillLoggedIn(session: Session): Promise<boolean> {
-  if (session.hasExpired() && !(await session.refresh())) {
-    session.expire();
+  if (session.hasExpired()) {
+    try {
+      if (!(await session.refresh())) {
+        session.expire();
+      }
+    } catch {
+      // Nothing is known about the session yet: it is not ended for a passing failure
+    }
   }
   return session.loggedIn();
 }

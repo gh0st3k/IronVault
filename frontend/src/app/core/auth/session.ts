@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { computed, inject, Service, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
@@ -60,8 +60,10 @@ export class Session {
 
   // A new access token from the refresh cookie, which the browser sends by itself: JavaScript never
   // sees it. True when the session goes on; false when the API ends it, and then nothing changes here,
-  // so each caller decides what an ended session means for it. Calls made while a refresh is on its
-  // way share it: the API uses each refresh cookie once, so a second request would be refused
+  // so each caller decides what an ended session means for it. When the API cannot be reached or
+  // fails, nothing is known about the session: it stays, and the promise rejects with that error.
+  // Calls made while a refresh is on its way share it: the API uses each refresh cookie once, so a
+  // second request would be refused
   refresh(): Promise<boolean> {
     this.refreshing ??= this.requestRefresh().finally(() => (this.refreshing = null));
     return this.refreshing;
@@ -75,13 +77,17 @@ export class Session {
       // The token carries no email: a renewed session keeps the one it had, if any
       this.start(response, this.email());
       return true;
-    } catch {
-      return false;
+    } catch (error) {
+      // Only a 401 says the session is over; a network error or a 5xx says nothing about it
+      if (error instanceof HttpErrorResponse && error.status === HttpStatusCode.Unauthorized) {
+        return false;
+      }
+      throw error;
     }
   }
 
   // A token to send again a request the API rejected with staleToken, or null when the session is
-  // over. When another request already renewed the token, or the same user logged in again, the
+  // over. Rejects, like refresh, when the API cannot tell. When another request already renewed the token, or the same user logged in again, the
   // current token serves at once. A different user's token never does: that request was not theirs
   async renew(staleToken: string): Promise<string | null> {
     const current = this.current();
