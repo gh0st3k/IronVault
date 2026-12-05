@@ -5,7 +5,7 @@
   <mat-progress-bar mode="indeterminate" aria-label="Loading your profile" />
 }
 
-@if (customer.error(); as error) {
+@if (!detail() && customer.error(); as error) {
   <iv-load-error [error]="error" (retry)="customer.reload()" />
 } @else if (detail(); as current) {
   <section class="personal iv-panel" aria-labelledby="personal-heading">
@@ -32,6 +32,11 @@
 
   <form class="contact iv-panel" [formRoot]="contactForm" aria-labelledby="contact-heading">
     <h2 id="contact-heading">Contact details</h2>
+
+    <!-- The record could not be read again after a save or a conflict: what is shown stays -->
+    @if (customer.error(); as error) {
+      <iv-load-error [error]="error" (retry)="customer.reload()" />
+    }
 
     @if (problem()) {
       <p class="iv-message iv-message--problem" role="alert">

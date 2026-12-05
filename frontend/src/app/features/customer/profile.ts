@@ -58,9 +58,12 @@ export class Profile {
 
   private readonly id = computed(() => this.session.claims()?.sub);
   protected readonly customer = this.api.customer(this.id);
-  protected readonly detail = computed(() =>
-    this.customer.hasValue() ? this.customer.value() : undefined,
-  );
+  // The last record read: it stays when a later read fails, so the page and what the customer typed
+  // are not thrown away for an error that retrying may clear
+  protected readonly detail = linkedSignal<CustomerDetail | undefined, CustomerDetail | undefined>({
+    source: () => (this.customer.hasValue() ? this.customer.value() : undefined),
+    computation: (read, previous) => read ?? previous?.value,
+  });
   // The first name and the surnames; the second surname is missing for some customers
   protected readonly fullName = computed(() => {
     const detail = this.detail();

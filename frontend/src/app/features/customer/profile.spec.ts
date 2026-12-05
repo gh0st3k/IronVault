@@ -219,6 +219,27 @@ describe('Profile', () => {
       expect(button.disabled).toBe(true);
     });
 
+    it('keeps the page and shows the error beside the form when the record cannot be read again', async () => {
+      await (await field('phone')).setValue('+34 611 111 111');
+
+      await save();
+      backend.expectOne('/api/customers/42').flush(null, NO_CONTENT);
+      await answer(
+        { title: 'Server error', status: 500, detail: 'The profile is not available' },
+        { status: 500, statusText: 'Server Error' },
+      );
+
+      expect(page().querySelector('.personal')?.textContent).toContain('Ana Souto Pena');
+      expect(await (await field('phone')).getValue()).toBe('+34 611 111 111');
+      expect(page().querySelector('form [role="alert"]')?.textContent).toContain(
+        'The profile is not available',
+      );
+      // Trying again reads the record and clears the error
+      page().querySelector<HTMLButtonElement>('form [role="alert"] button')!.click();
+      await answer({ ...DETAIL, phone: '+34 611 111 111' });
+      expect(page().querySelector('form [role="alert"]')).toBeNull();
+    });
+
     it('disables the button while the request runs', async () => {
       await (await field('phone')).setValue('+34 611 111 111');
 
