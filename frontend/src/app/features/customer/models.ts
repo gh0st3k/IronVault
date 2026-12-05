@@ -33,3 +33,34 @@ export interface CustomerResponse {
   readonly firstName: string;
   readonly closedAt: string | null;
 }
+
+// GET /api/customers/{id}: the customer's whole record, apart from the password. birthDate is an ISO
+// date (yyyy-mm-dd); the second surname may be missing
+export interface CustomerDetail {
+  readonly id: number;
+  readonly documentType: DocumentType;
+  readonly documentCountry: string;
+  readonly documentNumber: string;
+  readonly firstName: string;
+  readonly firstSurname: string;
+  readonly secondSurname: string | null;
+  readonly birthDate: string;
+  readonly email: string;
+  readonly phone: string;
+  readonly address: string;
+  readonly closedAt: string | null;
+}
+
+// The part of the record that PATCH /api/customers/{id} may change
+export interface ContactDetails {
+  readonly email: string;
+  readonly phone: string;
+  readonly address: string;
+}
+
+// One operation of a JSON Patch (RFC 6902): the two this app sends
+export interface PatchOperation {
+  readonly op: 'test' | 'replace';
+  readonly path: '/email' | '/phone' | '/address';
+  readonly value: string;
+}
