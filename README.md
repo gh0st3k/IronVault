@@ -267,7 +267,7 @@ compose.yaml, Dockerfile, frontend/Dockerfile   everything with one command
 | | Modules |
 |---|---|
 | Hugo ([@gh0st3k](https://github.com/gh0st3k)) | customers, authentication, notifications, money movements (deposits, withdrawals, transfers, history), the web app, shared configuration |
-| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras: account views, exchange rates, rate limiting, statements, audit log, standing orders, API versioning, MCP server |
+| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras in progress: account views, exchange rates, rate limiting, statements, audit log, standing orders, API versioning, MCP server |
 
 Every change reaches `main` through a pull request with a green build. The plan, with its sprints, is in
 `docs/team/PLAN.md`, and each task is a GitHub issue.
