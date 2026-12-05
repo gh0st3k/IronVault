@@ -106,6 +106,22 @@ describe('RecentActivity', () => {
     expect(loadMore()).toBeDefined();
   });
 
+  it('keeps the rows on screen while a refresh reads the newest movements again', async () => {
+    await answer(feedRequest(), { data: [movement(5)], nextCursor: 5 });
+    loadMore()!.click();
+    await settle();
+    await answer(feedRequest(), { data: [movement(4)], nextCursor: 4 });
+
+    fixture.componentInstance.refresh();
+    await settle();
+
+    expect(descriptions()).toEqual(['Movement 5', 'Movement 4']);
+    const newest = feedRequest();
+    expect(newest.request.params.has('cursor')).toBe(false);
+    await answer(newest, { data: [movement(6), movement(5)], nextCursor: 5 });
+    expect(descriptions()).toEqual(['Movement 6', 'Movement 5']);
+  });
+
   it('says so when the account has no movements yet', async () => {
     await answer(feedRequest(), { data: [], nextCursor: null });
 

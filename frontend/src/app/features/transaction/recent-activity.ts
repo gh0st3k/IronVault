@@ -31,18 +31,23 @@ export class RecentActivity {
     cursor: this.cursor(),
   }));
 
-  // Every movement read so far. The newest page starts the list again; each older page is added under it
+  // Every movement read so far. The newest page starts the list again; each older page is added under
+  // it. While a page loads the rows on screen stay, unless they belong to another account
   protected readonly movements = linkedSignal<
-    { cursor: number | undefined; page: TransactionFeed | undefined },
+    { iban: string; cursor: number | undefined; page: TransactionFeed | undefined },
     readonly TransactionResponse[]
   >({
     source: () => ({
+      iban: this.iban(),
       cursor: this.cursor(),
       page: this.page.hasValue() ? this.page.value() : undefined,
     }),
-    computation: ({ cursor, page }, previous) => {
-      const before = cursor === undefined ? [] : (previous?.value ?? []);
-      return page ? [...before, ...page.data] : before;
+    computation: ({ iban, cursor, page }, previous) => {
+      const shown = previous?.source.iban === iban ? previous.value : [];
+      if (page === undefined) {
+        return shown;
+      }
+      return cursor === undefined ? page.data : [...shown, ...page.data];
     },
   });
 
