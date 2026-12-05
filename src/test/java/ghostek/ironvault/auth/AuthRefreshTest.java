@@ -113,6 +113,21 @@ class AuthRefreshTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    // The client calls refresh and logout exactly when its access token may have expired: an expired or
+    // broken Bearer header must not stop them
+    @Test
+    void refreshAndLogout_ignoreTheAuthorizationHeader() throws Exception {
+        Cookie cookie = refreshCookie(login("ana@example.com", PASSWORD));
+
+        Cookie next = refreshCookie(mockMvc.perform(post("/api/auth/refresh").cookie(cookie)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer expired.or.broken"))
+                .andExpect(status().isOk()).andReturn());
+        mockMvc.perform(post("/api/auth/logout").cookie(next)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer expired.or.broken"))
+                .andExpect(status().isNoContent());
+        assertThat(liveTokens()).isZero();
+    }
+
     @Test
     void logout_returns204_clearsTheCookie_andTheTokenNoLongerRefreshes() throws Exception {
         Cookie cookie = refreshCookie(login("ana@example.com", PASSWORD));

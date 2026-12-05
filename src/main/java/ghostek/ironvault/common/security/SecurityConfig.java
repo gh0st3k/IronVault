@@ -19,6 +19,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -53,10 +55,19 @@ public class SecurityConfig {
                 // point answers both a bad token and no token at all (401), its access denied handler a valid token
                 // that may not do something (403)
                 .oauth2ResourceServer(oauth2 -> oauth2
+                        .bearerTokenResolver(bearerTokenResolver())
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
                         .authenticationEntryPoint(problemHandler)
                         .accessDeniedHandler(problemHandler));
         return http.build();
+    }
+
+    // Login, refresh and logout never use the access token, and refresh and logout are called exactly when it
+    // may have expired. permitAll alone is not enough: the resource server checks any Bearer header first and
+    // would answer 401 to an expired one. Under /api/auth/ the header is simply not read
+    private static BearerTokenResolver bearerTokenResolver() {
+        DefaultBearerTokenResolver resolver = new DefaultBearerTokenResolver();
+        return request -> request.getRequestURI().startsWith("/api/auth/") ? null : resolver.resolve(request);
     }
 
     // We use Argon2id to hash the password for the customer account
