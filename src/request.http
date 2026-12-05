@@ -159,6 +159,40 @@ Content-Type: application/json
   "status": "CANCELLED"
 }
 
+### Deposit 100.00 into Ana's first account: 201 Created + Location /api/transactions/{id}, the movement with balanceAfter.
+# Owner only: another customer or an admin gets 403. Amount 0, negative or with 3 decimals: 400. Account not ACTIVE: 409
+POST http://localhost:8080/api/accounts/ES8099990001450000000001/deposits
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "amount": 100.00,
+  "description": "Salary"
+}
+
+### Withdraw 30.00: 201, balanceAfter 70.00
+POST http://localhost:8080/api/accounts/ES8099990001450000000001/withdrawals
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "amount": 30.00,
+  "description": "Cash"
+}
+
+### Withdraw more than the balance: 422 Insufficient funds, with the current balance in the problem; nothing changes
+POST http://localhost:8080/api/accounts/ES8099990001450000000001/withdrawals
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "amount": 1000.00
+}
+
+### Read movement 1: 200 for the owner of its account or an admin. Another customer gets 403, an admin 404 for an unknown id
+GET http://localhost:8080/api/transactions/1
+Authorization: Bearer {{token}}
+
 ### Close Ana's first account: 204, and again 204 (DELETE is idempotent). 409 while the balance is not zero.
 # The account stays with status CLOSED (GET still answers) and its cards are cancelled
 DELETE http://localhost:8080/api/accounts/ES8099990001450000000001
