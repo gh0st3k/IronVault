@@ -213,6 +213,29 @@ reaches only their own record (the token's `sub` is the customer id), even an id
 for them, and only an admin lists customers or reaches any record. In Swagger UI (http://localhost:8080/swagger-ui.html), paste the token
 with the Authorize button.
 
+## Decisions
+
+| Decision | Why | Course page |
+|---|---|---|
+| Packages by feature, and a module reaches another only through its service | Each module can be read, tested and owned on its own | — |
+| `customer` asks `account` about open accounts through its own `CustomerAccounts` interface | `account` already depends on `customer`; the interface avoids a cycle | — |
+| Flyway migrations and `ddl-auto=validate` | The schema is versioned and reviewed like code; Hibernate only checks it | — |
+| Money as `BigDecimal` and `NUMERIC(19,2)`, times as `OffsetDateTime` in UTC | No rounding errors, no time zone guesses | — |
+| JSON Patch with `test` operations for contact changes | Only the fields named change, and a `test` refuses a change made on stale data | 15 |
+| Errors as `ProblemDetail` from one `@RestControllerAdvice` | One error format for every endpoint, the one the RFC defines | 17 |
+| `201` + `Location`, `204` without body, `[]` for an empty list | The status code says what happened, as the REST rules ask | 14, 18 |
+| History in pages with Query by Example filters, plus a cursor feed | Pages for a table, a cursor for infinite scrolling that new movements cannot shift | 12, 13 |
+| A transfer is one `@Transactional` method, with `@Version` on the account | All or nothing, and two changes at once give a `409` instead of a lost update | 23 |
+| `Idempotency-Key` on transfers, stored with a `UNIQUE` constraint | `POST` is not idempotent; with the key, a retried request never moves the money twice | 33 (Tema 3) |
+| Events for what another module must react to (`AccountClosed`, `TransferCompleted`) | The module that publishes does not know who listens | 24 |
+| Notifications sent after commit through Server-Sent Events | A rolled-back transfer is never announced, and the browser needs no polling | 24, 28 |
+| JWT access tokens checked by Spring's resource server, rules in `@PreAuthorize` | No hand-written filter, which the course calls an antipattern; the rule sits on the method it protects | 26 |
+| A customer gets `403` for any record that is not theirs, even one that does not exist | A `404` would tell them which ids exist | 26 |
+| Refresh token in an `HttpOnly` cookie, rotated on every use | No script can read it, and a stolen copy ends the whole login | 26 |
+| Argon2id for passwords | Memory-hard, the OWASP recommendation; an expansion over the course | — |
+| OpenAPI annotations with Swagger UI and Scalar | The contract clients read, generated from the code | 25 |
+| An Angular web app behind nginx, on the same origin as the API | The refresh cookie stays `SameSite=Strict` and no CORS is needed | — |
+
 ## Project layout
 
 Packages are split by feature, each with its own controller, service, repository and DTOs:
