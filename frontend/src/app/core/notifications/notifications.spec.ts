@@ -126,7 +126,6 @@ describe('Notifications', () => {
     connection.push(first.slice(30) + transfer('sent', { transferId: 2 }));
 
     await eventually(() => expect(service.items().map((n) => n.transferId)).toEqual([2, 1]));
-    expect(service.last()?.transferId).toBe(2);
   });
 
   it('ignores events it does not know and data that is not JSON', async () => {

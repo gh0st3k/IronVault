@@ -122,8 +122,6 @@ export class Notifications {
   readonly items = this.list.asReadonly();
   // How many received transfers the customer has not seen yet; sent ones are their own doing
   readonly unread = this.unreadCount.asReadonly();
-  // The newest notification: pages that show an IBAN watch it to read their data again
-  readonly last = computed(() => this.list()[0]);
 
   // Who the stream runs for. The access token changes every few minutes; the stream must not restart
   // for that, only when the user is another one or nobody
