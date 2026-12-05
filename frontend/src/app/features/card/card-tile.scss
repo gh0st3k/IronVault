@@ -14,17 +14,20 @@
   aspect-ratio: 1.586;
   padding: var(--iv-space-5);
   border-radius: var(--iv-radius-panel);
+  border: 2px solid transparent;
   background: linear-gradient(145deg, var(--iv-color-iron-raised), var(--iv-color-iron));
   color: var(--iv-color-on-iron);
 }
 
-// A blocked card is still there but not usable; a cancelled one is gone for good
+// A blocked card is still there but not usable; a cancelled one is gone for good. The text is never
+// dimmed (it would fall below the AA contrast): the state shows in the chip, the border and the ground
 .card[data-status='BLOCKED'] {
-  opacity: 0.8;
+  border: 2px dashed var(--iv-color-brass-bright);
 }
 
 .card[data-status='CANCELLED'] {
-  opacity: 0.55;
+  border: 2px dashed var(--iv-color-on-iron-muted);
+  background: var(--iv-color-iron);
 
   .number {
     text-decoration: line-through;

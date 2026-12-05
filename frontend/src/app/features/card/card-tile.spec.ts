@@ -60,4 +60,13 @@ describe('CardTile', () => {
     expect(tile.querySelector('article')?.getAttribute('data-status')).toBe(status);
     expect(tile.querySelector('.iv-status')?.textContent?.trim()).toBe(label);
   });
+
+  // Dimming the whole tile fades its text below the contrast the app promises (WCAG AA); the state
+  // is shown by the chip, the border and the ground instead
+  it.each(['ACTIVE', 'BLOCKED', 'CANCELLED'] as const)('does not fade the text of a %s card', (status) => {
+    const tile = show(card({ status }));
+
+    const opacity = getComputedStyle(tile.querySelector('article')!).opacity;
+    expect(opacity === '' || opacity === '1').toBe(true);
+  });
 });
