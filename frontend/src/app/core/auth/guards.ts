@@ -28,7 +28,8 @@ export const adminGuard: CanMatchFn = () => {
   return session.isAdmin() || inject(Router).parseUrl('/');
 };
 
-// For the login page. Someone already logged in has nothing to do there and goes to the home page,
-// so a second login can never run on top of a live session
+// For the pages of someone not logged in: log in and register. Someone already logged in has nothing
+// to do there and goes to the home page, so a second login, or a new account, can never be made on
+// top of a live session
 export const guestGuard: CanMatchFn = () =>
   !stillLoggedIn(inject(Session)) || inject(Router).parseUrl('/');
