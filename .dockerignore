@@ -1,0 +1,8 @@
+# Only the Gradle files and src/ are needed to build the API image
+*
+!gradlew
+!settings.gradle
+!build.gradle
+!gradle/
+!src/
+src/test/

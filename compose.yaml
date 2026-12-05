@@ -1,3 +1,5 @@
+# Development: ./gradlew bootRun starts only postgres from here (Spring Boot's Docker Compose support).
+# The whole system with one command, for the demo: docker compose --profile app up --build
 services:
   postgres:
     image: 'postgres:18'
@@ -7,3 +9,38 @@ services:
       - 'POSTGRES_USER=myuser'
     ports:
       - '5432'
+    # Lets the API wait until PostgreSQL accepts connections
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U myuser -d mydatabase']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # The defaults below are for the demo on one machine only. Anywhere else, put real values in a .env file
+  # next to this one (git ignores it): JWT_SECRET of at least 32 bytes, ADMIN_EMAIL, ADMIN_PASSWORD.
+  # API_PORT and WEB_PORT change the ports on this machine when 8080 or 4200 are taken
+  api:
+    profiles: [app]
+    build: .
+    environment:
+      SPRING_DATASOURCE_URL: 'jdbc:postgresql://postgres:5432/mydatabase'
+      SPRING_DATASOURCE_USERNAME: 'myuser'
+      SPRING_DATASOURCE_PASSWORD: 'secret'
+      SPRING_PROFILES_ACTIVE: 'demo'
+      JWT_SECRET: '${JWT_SECRET:-demo-only-secret-do-not-use-elsewhere-0123456789}'
+      ADMIN_EMAIL: '${ADMIN_EMAIL:-admin@ironvault.example}'
+      ADMIN_PASSWORD: '${ADMIN_PASSWORD:-IronVault-Admin-26}'
+    ports:
+      - '${API_PORT:-8080}:8080'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # The web app on http://localhost:4200, with /api/ passed to the api service
+  web:
+    profiles: [app]
+    build: frontend
+    ports:
+      - '${WEB_PORT:-4200}:4200'
+    depends_on:
+      - api

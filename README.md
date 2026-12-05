@@ -15,6 +15,23 @@ Work in progress: customer registration is done. Accounts, cards, transfers and 
 
 ## Run it
 
+### Everything with one command
+
+With only Docker installed:
+
+```
+docker compose --profile app up --build
+```
+
+This starts PostgreSQL, the API with the demo data (see below) and the web app. Open http://localhost:4200
+and log in as a demo customer, or as the admin `admin@ironvault.example` / `IronVault-Admin-26`. The API
+itself answers on http://localhost:8080. These secrets are demo defaults for one machine; anywhere else, set
+`JWT_SECRET`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in a `.env` file next to `compose.yaml`. If 8080 or 4200
+are taken, set `API_PORT` or `WEB_PORT` there too. `docker compose --profile app down -v` stops everything
+and deletes the data.
+
+### For development
+
 You need JDK 25 and Docker running.
 
 ```
