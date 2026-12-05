@@ -25,11 +25,15 @@
             >{{ typeLabels[group.account.type] }} account · {{ group.account.currency }}</span
           >
         </header>
-        <ul class="tiles">
-          @for (card of group.cards; track card.id) {
-            <li><iv-card-tile [card]="card" [currency]="group.account.currency" /></li>
-          }
-        </ul>
+        @if (group.error; as groupError) {
+          <iv-load-error [error]="groupError" (retry)="retry()" />
+        } @else {
+          <ul class="tiles">
+            @for (card of group.cards; track card.id) {
+              <li><iv-card-tile [card]="card" [currency]="group.account.currency" /></li>
+            }
+          </ul>
+        }
       </section>
     }
   }

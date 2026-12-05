@@ -14,6 +14,8 @@ import { CardResponse } from './models';
 interface CardGroup {
   readonly account: AccountResponse;
   readonly cards: readonly CardResponse[];
+  // Set when the cards of this account could not be read: the other groups stay on the page
+  readonly error?: unknown;
 }
 
 // /cards: every card of the customer, grouped by the account it belongs to. The API reads cards per
@@ -32,14 +34,21 @@ export class CardList {
   protected readonly accounts = inject(AccountApi).accountsOf(
     computed(() => this.session.claims()?.sub),
   );
-  // The cards of every account, read again whenever the accounts are. Accounts without cards stay out
+  // The cards of every account, read again whenever the accounts are. Accounts without cards stay out,
+  // and an account whose cards fail keeps its own error instead of hiding the rest
   private readonly read = resource({
     params: () => (this.accounts.hasValue() ? this.accounts.value() : undefined),
     loader: async ({ params }): Promise<readonly CardGroup[]> => {
       const groups = await Promise.all(
-        params.map(async (account) => ({ account, cards: await this.cardApi.listOf(account.iban) })),
+        params.map(async (account): Promise<CardGroup> => {
+          try {
+            return { account, cards: await this.cardApi.listOf(account.iban) };
+          } catch (error) {
+            return { account, cards: [], error };
+          }
+        }),
       );
-      return groups.filter((group) => group.cards.length > 0);
+      return groups.filter((group) => group.error !== undefined || group.cards.length > 0);
     },
   });
 

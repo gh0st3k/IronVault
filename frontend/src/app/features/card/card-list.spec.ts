@@ -163,4 +163,29 @@ describe('CardList', () => {
     await answerCards(MAIN, [card(1, MAIN, '1111')]);
     expect(groups().length).toBe(1);
   });
+
+  it('keeps the cards of the accounts that loaded when another account fails, and retries that one', async () => {
+    await answerAccounts([account(MAIN), account(SAVINGS)]);
+    backend
+      .expectOne(`/api/accounts/${MAIN}/cards`)
+      .flush(
+        { title: 'Forbidden', status: 403, detail: 'You may not access this resource' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await answerCards(SAVINGS, [card(3, SAVINGS, '3333')]);
+
+    expect(groups().length).toBe(2);
+    expect(groups()[0].querySelector('[role="alert"]')?.textContent).toContain(
+      'You may not access this resource',
+    );
+    expect(groups()[1].textContent).toContain('•••• •••• •••• 3333');
+    expect(page().querySelector('.empty')).toBeNull();
+
+    groups()[0].querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    await settle();
+    backend.expectOne(`/api/accounts/${MAIN}/cards`).flush([card(1, MAIN, '1111')]);
+    await answerCards(SAVINGS, [card(3, SAVINGS, '3333')]);
+    expect(groups()[0].querySelector('[role="alert"]')).toBeNull();
+    expect(groups()[0].textContent).toContain('•••• •••• •••• 1111');
+  });
 });
