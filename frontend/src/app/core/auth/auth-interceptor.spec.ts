@@ -1,10 +1,20 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpErrorResponse,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { fakeJwt } from '../../../testing/fake-jwt';
 import { authInterceptor } from './auth-interceptor';
 import { Session } from './session';
+
+@Component({ template: '' })
+class Blank {}
 
 describe('authInterceptor', () => {
   const token = fakeJwt({ sub: '42', roles: ['CUSTOMER'], exp: 1_900_000_000 });
@@ -16,7 +26,7 @@ describe('authInterceptor', () => {
       providers: [
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
-        provideRouter([]),
+        provideRouter([{ path: '**', component: Blank }]),
       ],
     });
     http = TestBed.inject(HttpClient);
@@ -55,6 +65,40 @@ describe('authInterceptor', () => {
       request.flush({});
     },
   );
+
+  it('ends the session and goes to the login page when the API rejects the token', async () => {
+    const harness = await RouterTestingHarness.create();
+    await logIn();
+    let failure: unknown;
+
+    http.get('/api/customers/42').subscribe({ error: (error) => (failure = error) });
+    backend
+      .expectOne('/api/customers/42')
+      .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: 'Unauthorized' });
+    await harness.fixture.whenStable();
+
+    const session = TestBed.inject(Session);
+    expect(session.loggedIn()).toBe(false);
+    expect(session.notice()).toBe('Your session has ended. Log in again.');
+    expect(TestBed.inject(Router).url).toBe('/login');
+    expect(failure).toBeInstanceOf(HttpErrorResponse);
+  });
+
+  it('leaves a failed login to the login page itself', async () => {
+    const harness = await RouterTestingHarness.create('/login');
+    const login = TestBed.inject(Session).login({ email: 'ana@example.com', password: 'wrong' });
+
+    backend
+      .expectOne('/api/auth/login')
+      .flush(
+        { title: 'Authentication failed', status: 401, detail: 'Invalid email or password' },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+    await expect(login).rejects.toBeInstanceOf(HttpErrorResponse);
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Session).notice()).toBeNull();
+  });
 
   it('sends no token while nobody is logged in', () => {
     http.get('/api/customers/42').subscribe({ error: () => {} });

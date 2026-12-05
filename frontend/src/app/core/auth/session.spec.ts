@@ -90,4 +90,30 @@ describe('Session', () => {
     expect(session.token()).toBeNull();
     expect(session.email()).toBeNull();
   });
+
+  it('says why when the session ends on its own', async () => {
+    await logIn(['CUSTOMER']);
+
+    session.expire();
+
+    expect(session.loggedIn()).toBe(false);
+    expect(session.notice()).toBe('Your session has ended. Log in again.');
+  });
+
+  it('drops that notice once the user logs in again', async () => {
+    await logIn(['CUSTOMER']);
+    session.expire();
+
+    await logIn(['CUSTOMER']);
+
+    expect(session.notice()).toBeNull();
+  });
+
+  it('gives no notice when the user logs out on purpose', async () => {
+    await logIn(['CUSTOMER']);
+
+    session.logout();
+
+    expect(session.notice()).toBeNull();
+  });
 });

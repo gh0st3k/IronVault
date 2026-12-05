@@ -35,7 +35,10 @@ interface LoggedIn {
 export class Session {
   private readonly http = inject(HttpClient);
   private readonly current = signal<LoggedIn | null>(null);
+  private readonly noticeText = signal<string | null>(null);
 
+  // Why the user was sent back to the login page, if the session ended without them asking
+  readonly notice = this.noticeText.asReadonly();
   readonly loggedIn = computed(() => this.current() !== null);
   readonly token = computed(() => this.current()?.token ?? null);
   readonly claims = computed(() => this.current()?.claims ?? null);
@@ -52,10 +55,19 @@ export class Session {
       claims: readClaims(response.accessToken),
       email: credentials.email,
     });
+    this.noticeText.set(null);
   }
 
   logout(): void {
     this.current.set(null);
+    this.noticeText.set(null);
+  }
+
+  // The API no longer accepts the token (expired, or the customer was closed): log out and tell the
+  // login page why the user is back there
+  expire(): void {
+    this.current.set(null);
+    this.noticeText.set('Your session has ended. Log in again.');
   }
 }
 
