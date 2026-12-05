@@ -1,0 +1,72 @@
+package ghostek.ironvault.notification;
+
+import ghostek.ironvault.notification.dto.TransferNotification;
+import ghostek.ironvault.transaction.TransferCompleted;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
+
+// The open streams of each customer, and what is sent on them. The customer id is stored with the emitter
+// when the browser subscribes: the thread that later sends an event has no security context (page 28)
+@Slf4j
+@Service
+public class NotificationService {
+
+    // CopyOnWriteArrayList as in the course: sending walks the list while subscriptions come and go
+    private final Map<Long, List<SseEmitter>> streams = new ConcurrentHashMap<>();
+
+    public SseEmitter subscribe(Long customerId) {
+        // 0: no timeout, the connection stays open until the client leaves or a send fails
+        SseEmitter emitter = new SseEmitter(0L);
+        List<SseEmitter> own = streams.computeIfAbsent(customerId, id -> new CopyOnWriteArrayList<>());
+        own.add(emitter);
+
+        emitter.onCompletion(() -> remove(customerId, emitter));
+        emitter.onTimeout(() -> remove(customerId, emitter));
+        emitter.onError(error -> remove(customerId, emitter));
+
+        // The first event tells the client the stream is open, and sends the response headers at once
+        send(customerId, emitter, () -> SseEmitter.event().name("connected").data(Map.of()));
+        return emitter;
+    }
+
+    // AFTER_COMMIT (page 24): only a transfer that really happened is announced; a rolled-back one never
+    // reaches this method
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onTransferCompleted(TransferCompleted event) {
+        TransferNotification notification = TransferNotification.from(event);
+        sendToCustomer(event.fromCustomerId(), () -> SseEmitter.event().name("transfer-sent").data(notification));
+        sendToCustomer(event.toCustomerId(), () -> SseEmitter.event().name("transfer-received").data(notification));
+    }
+
+    private void sendToCustomer(Long customerId, Supplier<SseEmitter.SseEventBuilder> event) {
+        streams.getOrDefault(customerId, List.of()).forEach(emitter -> send(customerId, emitter, event));
+    }
+
+    // A new builder for every emitter: a builder adds its closing line each time it is built
+    private void send(Long customerId, SseEmitter emitter, Supplier<SseEmitter.SseEventBuilder> event) {
+        try {
+            emitter.send(event.get());
+        } catch (IOException | IllegalStateException gone) {
+            log.debug("Dropping a notification stream of customer {}: {}", customerId, gone.getMessage());
+            remove(customerId, emitter);
+            emitter.complete();
+        }
+    }
+
+    private void remove(Long customerId, SseEmitter emitter) {
+        streams.computeIfPresent(customerId, (id, own) -> {
+            own.remove(emitter);
+            return own.isEmpty() ? null : own;
+        });
+    }
+}
