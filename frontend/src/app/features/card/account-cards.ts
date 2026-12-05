@@ -60,7 +60,14 @@ export class AccountCards {
     }
   }
 
+  // A double click must not stack a second dialog: confirming it would cancel a cancelled card, a 409
+  private asking = false;
+
   protected askToCancel(card: CardResponse): void {
+    if (this.asking) {
+      return;
+    }
+    this.asking = true;
     this.dialog
       .open<ConfirmDialog, ConfirmData, boolean>(ConfirmDialog, {
         data: {
@@ -73,6 +80,7 @@ export class AccountCards {
       })
       .afterClosed()
       .subscribe((confirmed) => {
+        this.asking = false;
         if (confirmed) {
           void this.change(card, 'CANCELLED');
         }

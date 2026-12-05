@@ -309,6 +309,30 @@ describe('AccountCards', () => {
       expect(labels).toEqual(['Keep card', 'Cancel card']);
     });
 
+    it('opens one dialog however many times the button is pressed', async () => {
+      await show([card()]);
+      const cancel = page().querySelector<HTMLButtonElement>('button[aria-label^="Cancel card"]')!;
+
+      cancel.click();
+      cancel.click();
+      await settle();
+
+      const dialogs = await TestbedHarnessEnvironment.documentRootLoader(fixture).getAllHarnesses(
+        MatDialogHarness,
+      );
+      expect(dialogs.length).toBe(1);
+    });
+
+    it('asks again once the dialog is closed', async () => {
+      await show([card()]);
+      const first = await pressCancel();
+      await (await first.getHarness(MatButtonHarness.with({ text: 'Keep card' }))).click();
+
+      const second = await pressCancel();
+
+      expect(await (await second.host()).text()).toContain('final');
+    });
+
     it('sends nothing when the customer keeps the card', async () => {
       await show([card()]);
       const dialog = await pressCancel();
