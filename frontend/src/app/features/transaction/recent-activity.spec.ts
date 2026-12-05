@@ -1,0 +1,142 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { TransactionFeed, TransactionResponse } from './models';
+import { RecentActivity } from './recent-activity';
+
+const IBAN = 'ES8099990001450000000001';
+const OTHER = 'ES2799990001450000000003';
+
+function movement(id: number): TransactionResponse {
+  return {
+    id,
+    type: 'DEPOSIT',
+    amount: 10,
+    balanceAfter: 10 * id,
+    currency: 'EUR',
+    counterpartyIban: null,
+    description: `Movement ${id}`,
+    createdAt: '2026-12-05T10:00:00Z',
+  };
+}
+
+describe('RecentActivity', () => {
+  let fixture: ComponentFixture<RecentActivity>;
+  let backend: HttpTestingController;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    backend = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(RecentActivity);
+    fixture.componentRef.setInput('iban', IBAN);
+    await settle();
+  });
+
+  afterEach(() => backend.verify());
+
+  // The feed is a resource: a tick sends its request, and a macrotask lets the answer reach the page
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+  }
+
+  function feedRequest(iban = IBAN): TestRequest {
+    return backend.expectOne((r) => r.url === `/api/accounts/${iban}/transactions/feed`);
+  }
+
+  async function answer(request: TestRequest, feed: TransactionFeed): Promise<void> {
+    request.flush(feed);
+    await fixture.whenStable();
+  }
+
+  function page(): HTMLElement {
+    return fixture.nativeElement;
+  }
+
+  function descriptions(): string[] {
+    return Array.from(page().querySelectorAll('tr.movement .text')).map(
+      (cell) => cell.textContent?.trim() ?? '',
+    );
+  }
+
+  function loadMore(): HTMLButtonElement | undefined {
+    return Array.from(page().querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Load more'),
+    );
+  }
+
+  it('reads the ten newest movements of the account', async () => {
+    const request = feedRequest();
+
+    expect(request.request.params.get('limit')).toBe('10');
+    expect(request.request.params.has('cursor')).toBe(false);
+    await answer(request, { data: [movement(3), movement(2)], nextCursor: null });
+    expect(descriptions()).toEqual(['Movement 3', 'Movement 2']);
+  });
+
+  it('adds the older movements under the ones shown, then stops when there are no more', async () => {
+    await answer(feedRequest(), { data: [movement(5), movement(4)], nextCursor: 4 });
+
+    loadMore()!.click();
+    await settle();
+    const older = feedRequest();
+    expect(older.request.params.get('cursor')).toBe('4');
+    await answer(older, { data: [movement(3)], nextCursor: null });
+
+    expect(descriptions()).toEqual(['Movement 5', 'Movement 4', 'Movement 3']);
+    expect(loadMore()).toBeUndefined();
+  });
+
+  it('says so when the account has no movements yet', async () => {
+    await answer(feedRequest(), { data: [], nextCursor: null });
+
+    expect(page().querySelector('.none')?.textContent).toContain('No movements yet');
+    expect(page().querySelector('table')).toBeNull();
+  });
+
+  it('shows the problem with a way to try again', async () => {
+    feedRequest().flush(
+      { title: 'Internal Server Error', status: 500, detail: 'Something went wrong' },
+      { status: 500, statusText: 'Internal Server Error' },
+    );
+    await fixture.whenStable();
+
+    expect(page().querySelector('[role="alert"]')).not.toBeNull();
+    const retry = Array.from(page().querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Try again'),
+    )!;
+    retry.click();
+    await settle();
+    await answer(feedRequest(), { data: [movement(1)], nextCursor: null });
+    expect(descriptions()).toEqual(['Movement 1']);
+  });
+
+  it('starts again from the newest movements of another account', async () => {
+    await answer(feedRequest(), { data: [movement(5)], nextCursor: 5 });
+    loadMore()!.click();
+    await settle();
+    await answer(feedRequest(), { data: [movement(4)], nextCursor: 4 });
+
+    fixture.componentRef.setInput('iban', OTHER);
+    await settle();
+    const request = feedRequest(OTHER);
+
+    expect(request.request.params.has('cursor')).toBe(false);
+    await answer(request, { data: [movement(9)], nextCursor: null });
+    expect(descriptions()).toEqual(['Movement 9']);
+  });
+
+  it('links to the whole history of the account', async () => {
+    await answer(feedRequest(), { data: [movement(1)], nextCursor: null });
+
+    const link = page().querySelector<HTMLAnchorElement>('a.all');
+    expect(link?.getAttribute('href')).toBe(`/transactions?iban=${IBAN}`);
+  });
+});

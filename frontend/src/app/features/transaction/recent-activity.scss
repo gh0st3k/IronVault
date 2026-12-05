@@ -1,0 +1,48 @@
+section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-4);
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--iv-space-3);
+
+  h2 {
+    font-size: var(--iv-font-size-lg);
+  }
+}
+
+.all {
+  border-radius: var(--iv-radius-control);
+  color: var(--mat-sys-primary);
+  font-weight: var(--iv-font-weight-medium);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: var(--iv-focus-width) solid var(--mat-sys-primary);
+    outline-offset: var(--iv-space-1);
+  }
+}
+
+// The table fills its panel edge to edge
+iv-movement-table {
+  padding: 0;
+  overflow: hidden;
+}
+
+.none {
+  margin: 0;
+  color: var(--iv-color-slate);
+}
+
+.more {
+  align-self: center;
+}

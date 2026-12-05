@@ -1,0 +1,27 @@
+<section aria-labelledby="activity-title">
+  <header>
+    <h2 id="activity-title">Recent activity</h2>
+    <a class="all" routerLink="/transactions" [queryParams]="{ iban: iban() }">All movements</a>
+  </header>
+
+  @if (movements().length > 0) {
+    <iv-movement-table class="iv-panel" [movements]="movements()" />
+  }
+
+  @if (page.isLoading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading the movements" />
+  }
+
+  @if (page.error(); as error) {
+    <iv-load-error [error]="error" (retry)="page.reload()" />
+  } @else if (page.hasValue()) {
+    @if (movements().length === 0) {
+      <p class="none">No movements yet. Deposits, withdrawals and transfers will appear here.</p>
+    }
+    @if (page.value().nextCursor; as nextCursor) {
+      <button matButton="outlined" type="button" class="more" (click)="loadMore(nextCursor)">
+        Load more
+      </button>
+    }
+  }
+</section>
