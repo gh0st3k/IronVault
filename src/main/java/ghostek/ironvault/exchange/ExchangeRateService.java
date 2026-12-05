@@ -1,0 +1,26 @@
+package ghostek.ironvault.exchange;
+
+import ghostek.ironvault.account.AccountCurrency;
+import ghostek.ironvault.exchange.dto.ExchangeRatesResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.stereotype.Service;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+
+@Service
+@RequiredArgsConstructor
+public class ExchangeRateService {
+
+    private final ExchangeRateClient client;
+
+    // @Cacheable: the first call for a base runs the method and stores its answer in the "exchangeRates" cache,
+    // with the base as the key; later calls get the stored answer without reaching the provider. The entries
+    // expire after 60 s (spring.cache.caffeine.spec), so the rates are never more than a minute old.
+    // A call that ends in an exception stores nothing, so the next request asks the provider again
+    @Cacheable("exchangeRates")
+    public ExchangeRatesResponse getRates(AccountCurrency base) {
+        return new ExchangeRatesResponse(base, client.fetchRates(base), OffsetDateTime.now(ZoneOffset.UTC));
+    }
+}
