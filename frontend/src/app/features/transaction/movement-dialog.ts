@@ -74,8 +74,11 @@ export class MovementDialog {
     { submission: { action: () => this.send() } },
   );
 
+  // While the request runs the dialog cannot be dismissed: the money may move, and only the closing
+  // with the movement tells the page to read the account again
   private async send(): Promise<undefined> {
     this.problem.set('');
+    this.dialogRef.disableClose = true;
     const { amount, description } = this.movement();
     const request: MovementRequest = {
       amount: toAmount(amount),
@@ -88,6 +91,8 @@ export class MovementDialog {
       this.dialogRef.close(done);
     } catch (error) {
       this.problem.set(moneyProblem(error, this.data.currency, this.locale));
+    } finally {
+      this.dialogRef.disableClose = false;
     }
     return undefined;
   }

@@ -88,6 +88,41 @@ describe('MovementDialog', () => {
     expect(closedWith).toEqual(DEPOSIT);
   });
 
+  it('stays open while the movement is being sent, so its result is never lost', async () => {
+    open('deposit');
+    await fillIn('100');
+
+    await press('Deposit');
+    const request = backend.expectOne(`/api/accounts/${IBAN}/deposits`);
+    const dialog = await screen.getHarness(MatDialogHarness);
+    expect(
+      await (await dialog.getHarness(MatButtonHarness.with({ text: 'Cancel' }))).isDisabled(),
+    ).toBe(true);
+    await dialog.close();
+    expect(await screen.getAllHarnesses(MatDialogHarness)).toHaveLength(1);
+
+    request.flush(DEPOSIT, { status: 201, statusText: 'Created' });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(closedWith).toEqual(DEPOSIT);
+  });
+
+  it('can be closed again once a refused movement is back', async () => {
+    open('withdrawal');
+    await fillIn('1000');
+
+    await press('Withdraw');
+    backend
+      .expectOne(`/api/accounts/${IBAN}/withdrawals`)
+      .flush(
+        { title: 'Account not active', status: 409, detail: 'The account is frozen' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await new Promise((resolve) => setTimeout(resolve));
+    await (await screen.getHarness(MatDialogHarness)).close();
+
+    expect(await screen.getAllHarnesses(MatDialogHarness)).toHaveLength(0);
+  });
+
   it('sends no description when the user leaves it empty', async () => {
     open('withdrawal');
     await fillIn('30');

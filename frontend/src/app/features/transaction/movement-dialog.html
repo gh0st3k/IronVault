@@ -35,7 +35,14 @@
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
-    <button matButton type="button" mat-dialog-close>Cancel</button>
+    <button
+      matButton
+      type="button"
+      mat-dialog-close
+      [disabled]="movementForm().submitting()"
+    >
+      Cancel
+    </button>
     <button matButton="filled" type="submit" [disabled]="movementForm().submitting()">
       {{ deposit ? 'Deposit' : 'Withdraw' }}
     </button>
