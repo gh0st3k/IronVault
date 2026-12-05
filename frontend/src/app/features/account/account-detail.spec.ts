@@ -1,7 +1,11 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
@@ -66,10 +70,19 @@ describe('AccountDetail', () => {
     TestBed.tick();
   }
 
-  async function answer(body: object, init?: { status: number; statusText: string }) {
+  // The recent activity has its own spec: here its feed is answered with no movements, and the
+  // requests are returned for the tests that check when the page reads it
+  async function answer(
+    body: object,
+    init?: { status: number; statusText: string },
+  ): Promise<TestRequest[]> {
     await settle();
     backend.expectOne(`/api/accounts/${IBAN}`).flush(body, init);
+    await settle();
+    const feeds = backend.match((r) => r.url === `/api/accounts/${IBAN}/transactions/feed`);
+    feeds.forEach((feed) => feed.flush({ data: [], nextCursor: null }));
     await harness.fixture.whenStable();
+    return feeds;
   }
 
   it('shows the account in the address with its IBAN, balance and status', async () => {
@@ -119,6 +132,34 @@ describe('AccountDetail', () => {
       expect(page().querySelector('.summary .iv-amount')?.textContent?.trim()).toBe('$2,600.00');
       const snackBar = await screen.getHarness(MatSnackBarHarness);
       expect(await snackBar.getMessage()).toBe('Deposit done. New balance: $2,600.00.');
+    });
+
+    it('lists the recent activity, and reads it again after a movement', async () => {
+      expect((await answer(account())).length).toBe(1);
+      expect(page().querySelector('iv-recent-activity h2')?.textContent).toContain('Recent activity');
+      const screen = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
+
+      await (await screen.getHarness(MatButtonHarness.with({ text: /Withdraw/ }))).click();
+      const dialog = await screen.getHarness(MatDialogHarness);
+      await (await dialog.getHarness(MatInputHarness.with({ selector: '.amount' }))).setValue('40');
+      await (await dialog.getHarness(MatButtonHarness.with({ text: 'Withdraw' }))).click();
+      backend.expectOne(`/api/accounts/${IBAN}/withdrawals`).flush(
+        {
+          id: 8,
+          type: 'WITHDRAWAL',
+          amount: 40,
+          balanceAfter: 2460,
+          currency: 'USD',
+          counterpartyIban: null,
+          description: null,
+          createdAt: '2026-12-05T11:00:00Z',
+        },
+        { status: 201, statusText: 'Created' },
+      );
+      const again = await answer(account({ balance: 2460 }));
+
+      expect(again.length).toBe(1);
+      expect(again[0].request.params.has('cursor')).toBe(false);
     });
 
     it('leads to a transfer from this account', async () => {
@@ -228,6 +269,10 @@ describe('AccountDetail', () => {
       void TestBed.inject(Router).navigateByUrl(`/accounts/${other}`);
       await settle();
       backend.expectOne(`/api/accounts/${other}`).flush(account({ iban: other }));
+      await settle();
+      backend
+        .expectOne((r) => r.url === `/api/accounts/${other}/transactions/feed`)
+        .flush({ data: [], nextCursor: null });
       await harness.fixture.whenStable();
 
       expect(page().querySelector('h1')?.textContent?.trim()).toBe('ES53 9999 0001 4500 0000 0002');
@@ -243,6 +288,10 @@ describe('AccountDetail', () => {
         void TestBed.inject(Router).navigateByUrl(`/accounts/${other}`);
         await settle();
         backend.expectOne(`/api/accounts/${other}`).flush(account({ iban: other, balance: 0 }));
+        await settle();
+        backend
+          .expectOne((r) => r.url === `/api/accounts/${other}/transactions/feed`)
+          .flush({ data: [], nextCursor: null });
         await harness.fixture.whenStable();
       }
 

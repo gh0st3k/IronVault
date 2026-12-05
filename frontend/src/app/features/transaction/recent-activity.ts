@@ -46,6 +46,15 @@ export class RecentActivity {
     },
   });
 
+  // After a movement on the account: back to the newest page, read again
+  refresh(): void {
+    if (this.cursor() === undefined) {
+      this.page.reload();
+    } else {
+      this.cursor.set(undefined);
+    }
+  }
+
   protected loadMore(nextCursor: number): void {
     this.cursor.set(nextCursor);
   }
