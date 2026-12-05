@@ -154,6 +154,25 @@ h3 {
   letter-spacing: -0.01em;
 }
 
+h1 {
+  font-size: var(--iv-font-size-xxl);
+}
+
+h2 {
+  font-size: var(--iv-font-size-xl);
+}
+
+h3 {
+  font-size: var(--iv-font-size-lg);
+}
+
+// The sentence under a page title that says what the page is for
+.iv-lead {
+  max-width: 40rem;
+  margin: var(--iv-space-2) 0 var(--iv-space-6);
+  color: var(--iv-color-slate);
+}
+
 // Material Symbols from npm (angular.json). MatIconRegistry uses this class as the default font set
 .material-symbols-outlined {
   font-family: 'Material Symbols Outlined';
