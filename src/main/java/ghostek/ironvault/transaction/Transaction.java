@@ -1,38 +1,57 @@
 package ghostek.ironvault.transaction;
 
+import ghostek.ironvault.account.Account;
+import ghostek.ironvault.account.AccountCurrency;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.CreationTimestamp;
 
-import java.time.*;
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 
+// One movement of money on one account. Rows are only inserted, never changed, so the ledger is the history
 @Getter @Setter
 @NoArgsConstructor
 @Entity
-@Table (name = "transactions")
+@Table(name = "transactions")
 public class Transaction {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY) //used to create a random value for the argument ID
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private int amount;
+    // LAZY: listing movements does not load the account of each one unless someone reads it
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "account_id")
+    private Account account;
 
-    @Column(nullable = false)
-    private ZonedDateTime date; //the date the transaction was made with format "yyyy-mm-ddThh:mm:ss+02:00"
-
-    @Column(nullable = false)
     @Enumerated(EnumType.STRING)
-    private TransactionType type; //deposits, withdrawals, transfers, card payments, automated payments...
+    @Column(nullable = false, length = 30)
+    private TransactionType type;
 
-    @Column(nullable = false)
+    // Always positive: the type says the direction
+    @Column(nullable = false, precision = 19, scale = 2)
+    private BigDecimal amount;
+
+    @Column(nullable = false, precision = 19, scale = 2)
+    private BigDecimal balanceAfter;
+
+    // Copied from the account at the time of the movement, so the row reads on its own
     @Enumerated(EnumType.STRING)
-    private TransactionStatus status; //COMPLETED, PENDING, FAILED
+    @Column(nullable = false, length = 3)
+    private AccountCurrency currency;
 
-    @Column(length = 255)
-    private String description; //can be an empty value
+    // The other side of a transfer; empty for deposits and withdrawals
+    @Column(length = 34)
+    private String counterpartyIban;
 
+    private String description;
 
+    // The same id on both movements of one transfer
+    private Long transferId;
+
+    @CreationTimestamp
+    @Column(nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
 }
