@@ -16,6 +16,10 @@ export const routes: Routes = [
         loadChildren: () => import('./features/transaction/transaction.routes'),
       },
       { path: 'exchange', loadChildren: () => import('./features/exchange/exchange.routes') },
+      {
+        path: 'notifications',
+        loadChildren: () => import('./features/notification/notification.routes'),
+      },
     ],
   },
   { path: '**', redirectTo: '' },
