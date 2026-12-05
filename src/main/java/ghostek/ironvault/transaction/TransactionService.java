@@ -65,7 +65,7 @@ public class TransactionService {
     }
 
     // A frozen or closed account keeps its money where it is: the request is understood but breaks a rule (409)
-    private static void requireActive(Account account) {
+    static void requireActive(Account account) {
         if (account.getStatus() != AccountStatus.ACTIVE) {
             throw new BusinessRuleException("Account " + account.getIban() + " is " + account.getStatus()
                     + " and cannot move money");
