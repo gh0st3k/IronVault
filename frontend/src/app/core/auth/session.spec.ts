@@ -97,14 +97,29 @@ describe('Session', () => {
     expect(document.cookie).toBe('');
   });
 
-  it('forgets the token and the claims on logout', async () => {
+  it('ends the session on the API, then forgets the token and the claims', async () => {
     await logIn(['CUSTOMER']);
 
-    session.logout();
+    const loggedOut = session.logout();
+    const request = http.expectOne('/api/auth/logout');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toBeNull();
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    await loggedOut;
 
     expect(session.loggedIn()).toBe(false);
     expect(session.token()).toBeNull();
     expect(session.email()).toBeNull();
+  });
+
+  it('forgets the token even when the API cannot be reached to log out', async () => {
+    await logIn(['CUSTOMER']);
+
+    const loggedOut = session.logout();
+    http.expectOne('/api/auth/logout').error(new ProgressEvent('error'));
+
+    await expect(loggedOut).resolves.toBeUndefined();
+    expect(session.loggedIn()).toBe(false);
   });
 
   it('says why when the session ends on its own', async () => {
@@ -217,7 +232,9 @@ describe('Session', () => {
   it('gives no notice when the user logs out on purpose', async () => {
     await logIn(['CUSTOMER']);
 
-    session.logout();
+    const loggedOut = session.logout();
+    http.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
+    await loggedOut;
 
     expect(session.notice()).toBeNull();
   });

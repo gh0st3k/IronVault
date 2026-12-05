@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -41,6 +41,12 @@ describe('UserMenu', () => {
     return Promise.all(items.map((item) => item.getText()));
   }
 
+  // The logout answer reaches the menu through a promise; a macrotask lets it start the navigation
+  async function loggedOut(harness: RouterTestingHarness): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    await harness.fixture.whenStable();
+  }
+
   function menuPanelText(): string {
     return document.querySelector('.mat-mdc-menu-panel')?.textContent ?? '';
   }
@@ -79,12 +85,29 @@ describe('UserMenu', () => {
     expect(menuPanelText()).toContain('Administrator');
   });
 
-  it('logs out and goes to the login page', async () => {
+  it('logs out on the API and goes to the login page', async () => {
     await logInAs(['CUSTOMER']);
     const { menu, harness } = await openMenu();
 
     await menu.clickItem({ text: /Log out$/ });
-    await harness.fixture.whenStable();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/auth/logout')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await loggedOut(harness);
+
+    expect(TestBed.inject(Session).loggedIn()).toBe(false);
+    expect(TestBed.inject(Router).url).toBe('/login');
+  });
+
+  it('logs out and goes to the login page even when the API cannot be reached', async () => {
+    await logInAs(['CUSTOMER']);
+    const { menu, harness } = await openMenu();
+
+    await menu.clickItem({ text: /Log out$/ });
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/auth/logout')
+      .error(new ProgressEvent('error'));
+    await loggedOut(harness);
 
     expect(TestBed.inject(Session).loggedIn()).toBe(false);
     expect(TestBed.inject(Router).url).toBe('/login');

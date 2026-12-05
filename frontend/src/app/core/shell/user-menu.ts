@@ -57,9 +57,8 @@ export class UserMenu {
 
   protected readonly role = computed(() => (this.session.isAdmin() ? 'Administrator' : 'Customer'));
 
-  // Only forgets the token for now; once the logout endpoint exists (#57) it will also be revoked there
-  protected logOut(): void {
-    this.session.logout();
-    void this.router.navigateByUrl('/login');
+  protected async logOut(): Promise<void> {
+    await this.session.logout();
+    await this.router.navigateByUrl('/login');
   }
 }

@@ -16,7 +16,6 @@ import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { logInAs } from '../../../testing/log-in';
-import { Session } from '../../core/auth/session';
 import { AccountDetail } from './account-detail';
 import { AccountResponse } from './models';
 
@@ -170,7 +169,6 @@ describe('AccountDetail', () => {
     });
 
     it('offers the administrator no money movements, which only the owner may make', async () => {
-      TestBed.inject(Session).logout();
       await logInAs(['ADMIN']);
       await answer(account());
 

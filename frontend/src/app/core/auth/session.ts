@@ -109,9 +109,17 @@ export class Session {
     return claims !== null && claims.exp * 1000 <= now;
   }
 
-  logout(): void {
-    this.current.set(null);
-    this.noticeText.set(null);
+  // The API revokes the refresh cookie and clears it; without that a reload would bring the session
+  // back. The token is forgotten here even when the API cannot be reached: the user asked to leave
+  async logout(): Promise<void> {
+    try {
+      await firstValueFrom(this.http.post<void>('/api/auth/logout', null));
+    } catch {
+      // Nothing to show: the session ends in this tab either way
+    } finally {
+      this.current.set(null);
+      this.noticeText.set(null);
+    }
   }
 
   // A sentence for the login page, when the app sends the user there without them asking
