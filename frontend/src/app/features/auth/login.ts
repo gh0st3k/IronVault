@@ -12,6 +12,7 @@ import { Brand } from '../../shared/brand';
   selector: 'iv-login',
   imports: [Brand, FormField, FormRoot, MatButton, MatError, MatFormField, MatIcon, MatInput, MatLabel],
   templateUrl: './login.html',
+  styleUrl: './login.scss',
 })
 export class Login {
   private readonly session = inject(Session);
