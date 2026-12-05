@@ -46,8 +46,9 @@ flowchart LR
 ```
 
 Each package under `ghostek.ironvault` is one module with its own controller, service, repository, entities
-and DTOs. A module uses another only through its service, never through its repository: those are the solid
-arrows. The dashed arrows are looser links:
+and DTOs. A module never touches another module's repository: it asks that module's service (the solid
+arrows), and only the entities and enums are shared, so a card can point to its account. The dashed arrows
+are looser links:
 
 - `customer` refuses to close a customer who still has open accounts, but it cannot depend on `account`,
   which already depends on it. So `customer` declares the interface `CustomerAccounts` and `account`
@@ -220,7 +221,7 @@ with the Authorize button.
 | Packages by feature, and a module reaches another only through its service | Each module can be read, tested and owned on its own | — |
 | `customer` asks `account` about open accounts through its own `CustomerAccounts` interface | `account` already depends on `customer`; the interface avoids a cycle | — |
 | Flyway migrations and `ddl-auto=validate` | The schema is versioned and reviewed like code; Hibernate only checks it | — |
-| Money as `BigDecimal` and `NUMERIC(19,2)`, times as `OffsetDateTime` in UTC | No rounding errors, no time zone guesses | — |
+| Money as `BigDecimal` and `NUMERIC(19,2)`, times as `OffsetDateTime` and `TIMESTAMPTZ` | No rounding errors, and every time keeps its offset | — |
 | JSON Patch with `test` operations for contact changes | Only the fields named change, and a `test` refuses a change made on stale data | 15 |
 | Errors as `ProblemDetail` from one `@RestControllerAdvice` | One error format for every endpoint, the one the RFC defines | 17 |
 | `201` + `Location`, `204` without body, `[]` for an empty list | The status code says what happened, as the REST rules ask | 14, 18, 33 |
