@@ -198,6 +198,27 @@ describe('Profile', () => {
       expect(TestBed.inject(Session).email()).toBe('ana@example.com');
     });
 
+    it('keeps Save disabled, and sends nothing, until the record is read again after a 204', async () => {
+      await (await field('phone')).setValue('+34 611 111 111');
+
+      await save();
+      backend.expectOne('/api/customers/42').flush(null, NO_CONTENT);
+      await settle();
+
+      // The record is being read again: the typed phone still differs from the old baseline, and a
+      // second submit now would test against the old value and get a false conflict
+      const button = page().querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      expect(button.disabled).toBe(true);
+      page().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await settle();
+      const reading = backend.expectOne('/api/customers/42');
+      expect(reading.request.method).toBe('GET');
+      reading.flush({ ...DETAIL, phone: '+34 611 111 111' });
+      await settle();
+      await harness.fixture.whenStable();
+      expect(button.disabled).toBe(true);
+    });
+
     it('disables the button while the request runs', async () => {
       await (await field('phone')).setValue('+34 611 111 111');
 

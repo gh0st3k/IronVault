@@ -70,7 +70,7 @@
     </mat-form-field>
 
     <div class="actions">
-      <button matButton="filled" type="submit" [disabled]="!changed() || saving()">
+      <button matButton="filled" type="submit" [disabled]="!changed() || saving() || customer.isLoading()">
         Save changes
       </button>
     </div>

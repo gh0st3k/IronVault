@@ -108,7 +108,9 @@ export class Profile {
   private async save(): Promise<TreeValidationResult> {
     const detail = this.detail();
     const id = this.id();
-    if (detail === undefined || id === undefined || this.saving()) {
+    // While the record is read again the form still has the old baseline: a save now would test against
+    // the old values and get a false conflict
+    if (detail === undefined || id === undefined || this.saving() || this.customer.isLoading()) {
       return undefined;
     }
     const operations = contactPatch(detail, this.contact());
