@@ -44,7 +44,7 @@
                   <button
                     matButton="outlined"
                     type="button"
-                    [disabled]="busyId() === card.id"
+                    [disabled]="busyId() !== undefined"
                     (click)="change(card, 'BLOCKED')"
                   >
                     Block
@@ -53,7 +53,7 @@
                   <button
                     matButton="outlined"
                     type="button"
-                    [disabled]="busyId() === card.id"
+                    [disabled]="busyId() !== undefined"
                     (click)="change(card, 'ACTIVE')"
                   >
                     Unblock
@@ -62,7 +62,7 @@
                 <button
                   matButton
                   type="button"
-                  [disabled]="busyId() === card.id"
+                  [disabled]="busyId() !== undefined"
                   (click)="askToCancel(card)"
                 >
                   Cancel card

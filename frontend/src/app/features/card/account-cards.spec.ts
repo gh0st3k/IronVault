@@ -241,6 +241,18 @@ describe('AccountCards', () => {
       await answerReload([card({ status: 'BLOCKED' })]);
     });
 
+    it('disables the buttons of every card while one request runs', async () => {
+      await show([card(), card({ id: 6, maskedNumber: '**** **** **** 9999' })]);
+
+      await (await button('Block')).click();
+
+      const buttons = Array.from(page().querySelectorAll<HTMLButtonElement>('.actions button'));
+      expect(buttons.length).toBe(4);
+      expect(buttons.every((each) => each.disabled)).toBe(true);
+      backend.expectOne('/api/cards/5/status').flush(card({ status: 'BLOCKED' }));
+      await answerReload([card({ status: 'BLOCKED' }), card({ id: 6 })]);
+    });
+
     it('shows the detail of a refusal and reads the cards again', async () => {
       await show([card()]);
 
