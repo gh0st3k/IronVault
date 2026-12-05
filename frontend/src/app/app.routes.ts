@@ -24,6 +24,7 @@ export const routes: Routes = [
         path: 'transactions',
         loadChildren: () => import('./features/transaction/transaction.routes'),
       },
+      { path: 'transfers', loadChildren: () => import('./features/transaction/transfer.routes') },
       { path: 'exchange', loadChildren: () => import('./features/exchange/exchange.routes') },
       {
         path: 'notifications',

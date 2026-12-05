@@ -54,6 +54,22 @@
       <mat-icon aria-hidden="true">north_east</mat-icon>
       Withdraw
     </button>
+    @if (current.status === 'ACTIVE') {
+      <a
+        matButton="outlined"
+        class="transfer"
+        routerLink="/transfers/new"
+        [queryParams]="{ from: current.iban }"
+      >
+        <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+        Transfer
+      </a>
+    } @else {
+      <button matButton="outlined" type="button" disabled>
+        <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+        Transfer
+      </button>
+    }
     <button
       matButton="outlined"
       type="button"

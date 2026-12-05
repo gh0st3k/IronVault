@@ -120,10 +120,18 @@ describe('AccountDetail', () => {
       expect(await snackBar.getMessage()).toBe('Deposit done. New balance: $2,600.00.');
     });
 
+    it('leads to a transfer from this account', async () => {
+      await answer(account());
+
+      const transfer = page().querySelector<HTMLAnchorElement>('a.transfer');
+      expect(transfer?.getAttribute('href')).toBe(`/transfers/new?from=${IBAN}`);
+    });
+
     it('offers no money movements on an account that is not active', async () => {
       await answer(account({ status: 'FROZEN' }));
       const loader = TestbedHarnessEnvironment.loader(harness.fixture);
 
+      expect(page().querySelector('a.transfer')).toBeNull();
       for (const text of [/Deposit/, /Withdraw/]) {
         expect(await (await loader.getHarness(MatButtonHarness.with({ text }))).isDisabled()).toBe(
           true,
