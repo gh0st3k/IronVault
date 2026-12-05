@@ -7,6 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
+import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -88,6 +89,47 @@ describe('AccountDetail', () => {
     expect(page().querySelector('[role="alert"]')?.textContent).toContain(
       'You may not access this resource',
     );
+  });
+
+  describe('moving money', () => {
+    it('deposits from the account page, then shows the new balance from the API', async () => {
+      await answer(account());
+      const screen = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
+
+      await (await screen.getHarness(MatButtonHarness.with({ text: /Deposit/ }))).click();
+      const dialog = await screen.getHarness(MatDialogHarness);
+      await (await dialog.getHarness(MatInputHarness.with({ selector: '.amount' }))).setValue('100');
+      await (await dialog.getHarness(MatButtonHarness.with({ text: 'Deposit' }))).click();
+      backend.expectOne(`/api/accounts/${IBAN}/deposits`).flush(
+        {
+          id: 7,
+          type: 'DEPOSIT',
+          amount: 100,
+          balanceAfter: 2600,
+          currency: 'USD',
+          counterpartyIban: null,
+          description: null,
+          createdAt: '2026-12-05T10:00:00Z',
+        },
+        { status: 201, statusText: 'Created' },
+      );
+      await answer(account({ balance: 2600 }));
+
+      expect(page().querySelector('.summary .iv-amount')?.textContent?.trim()).toBe('$2,600.00');
+      const snackBar = await screen.getHarness(MatSnackBarHarness);
+      expect(await snackBar.getMessage()).toBe('Deposit done. New balance: $2,600.00.');
+    });
+
+    it('offers no money movements on an account that is not active', async () => {
+      await answer(account({ status: 'FROZEN' }));
+      const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+
+      for (const text of [/Deposit/, /Withdraw/]) {
+        expect(await (await loader.getHarness(MatButtonHarness.with({ text }))).isDisabled()).toBe(
+          true,
+        );
+      }
+    });
   });
 
   describe('closing the account', () => {

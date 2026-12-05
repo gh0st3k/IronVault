@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, inject, linkedSignal } from '@angular/core';
+import { Component, inject, linkedSignal, LOCALE_ID } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -12,6 +12,9 @@ import { problemMessage } from '../../core/problem-detail';
 import { ConfirmData, ConfirmDialog } from '../../shared/confirm-dialog';
 import { formatIban, IbanPipe } from '../../shared/iban-pipe';
 import { LoadError } from '../../shared/load-error';
+import { formatMoney } from '../../shared/money';
+import { TransactionResponse } from '../transaction/models';
+import { MovementData, MovementDialog } from '../transaction/movement-dialog';
 import { AccountApi } from './account-api';
 import { ACCOUNT_STATUS_LABELS, ACCOUNT_TYPE_LABELS, AccountResponse } from './models';
 
@@ -36,6 +39,7 @@ export class AccountDetail {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
+  private readonly locale = inject(LOCALE_ID);
 
   protected readonly iban = toSignal(
     inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('iban') ?? undefined)),
@@ -48,6 +52,24 @@ export class AccountDetail {
   // The router reuses this page from one IBAN to the next, so both start again with each account
   protected readonly problem = linkedSignal({ source: this.iban, computation: () => '' });
   protected readonly closing = linkedSignal({ source: this.iban, computation: () => false });
+
+  protected move(account: AccountResponse, kind: MovementData['kind']): void {
+    this.dialog
+      .open<MovementDialog, MovementData, TransactionResponse>(MovementDialog, {
+        data: { iban: account.iban, currency: account.currency, kind },
+        width: '28rem',
+      })
+      .afterClosed()
+      .subscribe((movement) => {
+        if (movement) {
+          // The page reads the account again; the snack bar quotes the balance the API computed
+          this.account.reload();
+          const balance = formatMoney(movement.balanceAfter, movement.currency, this.locale);
+          const done = kind === 'deposit' ? 'Deposit done' : 'Withdrawal done';
+          this.snackBar.open(`${done}. New balance: ${balance}.`, 'Dismiss', { duration: 8000 });
+        }
+      });
+  }
 
   protected askToClose(account: AccountResponse): void {
     this.dialog

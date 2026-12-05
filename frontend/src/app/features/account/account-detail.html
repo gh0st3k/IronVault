@@ -37,6 +37,24 @@
 
   <div class="actions">
     <button
+      matButton="filled"
+      type="button"
+      [disabled]="current.status !== 'ACTIVE'"
+      (click)="move(current, 'deposit')"
+    >
+      <mat-icon aria-hidden="true">south_west</mat-icon>
+      Deposit
+    </button>
+    <button
+      matButton="outlined"
+      type="button"
+      [disabled]="current.status !== 'ACTIVE'"
+      (click)="move(current, 'withdrawal')"
+    >
+      <mat-icon aria-hidden="true">north_east</mat-icon>
+      Withdraw
+    </button>
+    <button
       matButton="outlined"
       type="button"
       class="close"
