@@ -48,6 +48,16 @@ class OpenApiDocsTest {
     }
 
     @Test
+    void notifications_haveATagAndDocumentTheStream() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tags[*].name").value(hasItem("Notifications")))
+                .andExpect(jsonPath("$.paths['/api/notifications/stream'].get.responses['200']"
+                        + ".content['text/event-stream']").exists())
+                .andExpect(jsonPath("$.paths['/api/notifications/stream'].get.responses['403']").exists());
+    }
+
+    @Test
     void transfer_documentsTheIdempotencyKeyHeader() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
