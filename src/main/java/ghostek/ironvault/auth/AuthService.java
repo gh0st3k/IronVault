@@ -12,7 +12,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -52,14 +51,23 @@ public class AuthService {
 
     // A new access token for the refresh token's subject, and the next refresh token. The roles are worked
     // out again rather than stored, so a customer closed since the login cannot come back.
-    // noRollbackFor: the rotation and any revocation stay saved when the answer is 401
-    @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
+    // Deliberately not one transaction: the rotation commits on its own, and a refusal then ends the session in
+    // another one. Inside a single transaction, getById failing would mark it rollback-only and turn the 401
+    // into a 500
     public LoginResult refresh(String refreshToken) {
         if (refreshToken == null || refreshToken.isBlank()) {
             throw new InvalidRefreshTokenException("No refresh token");
         }
         RefreshTokenService.Rotation rotation = refreshTokenService.rotate(refreshToken);
-        return session(rotation.subject(), rolesOf(rotation.subject()), rotation.refreshToken());
+        List<String> roles;
+        try {
+            roles = rolesOf(rotation.subject());
+        } catch (InvalidRefreshTokenException e) {
+            // Closed or unknown customer: end the session rather than leave the new token alive
+            refreshTokenService.revoke(rotation.refreshToken());
+            throw e;
+        }
+        return session(rotation.subject(), roles, rotation.refreshToken());
     }
 
     // Without a cookie there is no session on the server to end

@@ -138,6 +138,19 @@ class AuthRefreshTest {
         customerRepository.save(ana);
 
         mockMvc.perform(post("/api/auth/refresh").cookie(cookie)).andExpect(status().isUnauthorized());
+        assertThat(liveTokens()).isZero();
+    }
+
+    // Customers are never deleted, but a token must not outlive its subject anyway: 401, not a 500
+    @Test
+    void refresh_forASubjectThatNoLongerExists_returns401AndEndsTheSession() throws Exception {
+        Cookie cookie = refreshCookie(login("ana@example.com", PASSWORD));
+        jdbc.update("update refresh_tokens set subject = '999999'");
+
+        mockMvc.perform(post("/api/auth/refresh").cookie(cookie))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.title").value("Session ended"));
+        assertThat(liveTokens()).isZero();
     }
 
     @Test
@@ -166,6 +179,10 @@ class AuthRefreshTest {
                         .content("{\"email\": \"%s\", \"password\": \"%s\"}".formatted(email, password)))
                 .andExpect(status().isOk())
                 .andReturn();
+    }
+
+    private long liveTokens() {
+        return jdbc.queryForObject("select count(*) from refresh_tokens where revoked_at is null", Long.class);
     }
 
     private static Cookie refreshCookie(MvcResult result) {
