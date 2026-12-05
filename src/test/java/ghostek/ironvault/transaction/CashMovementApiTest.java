@@ -27,6 +27,7 @@ import java.util.UUID;
 import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -191,6 +192,43 @@ class CashMovementApiTest {
         withdraw(asAdmin(), iban, "5.00", null).andExpect(status().isForbidden());
 
         assertThat(balanceOf(iban)).isEqualByComparingTo("20.00");
+    }
+
+    // Reading a movement is like reading its account: the owner or an admin
+    @Test
+    void getMovement_ownerOrAdmin_returns200() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        long id = idOf(deposit(asCustomer(ana), iban, "12.00", "Gift").andExpect(status().isCreated()).andReturn());
+
+        mockMvc.perform(get("/api/transactions/{id}", id).with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.type").value("DEPOSIT"))
+                .andExpect(jsonPath("$.description").value("Gift"));
+        mockMvc.perform(get("/api/transactions/{id}", id).with(asAdmin()))
+                .andExpect(status().isOk());
+    }
+
+    // Another customer gets 403 even for an id that does not exist, so ids cannot be probed; only an admin
+    // can see the 404
+    @Test
+    void getMovement_anotherCustomer_returns403_unknownAsAdmin_returns404() throws Exception {
+        long ana = registerCustomer();
+        long bea = registerCustomer();
+        String iban = openAccount(ana);
+        long id = idOf(deposit(asCustomer(ana), iban, "12.00", null).andExpect(status().isCreated()).andReturn());
+
+        mockMvc.perform(get("/api/transactions/{id}", id).with(asCustomer(bea)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/transactions/{id}", Long.MAX_VALUE).with(asCustomer(bea)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/transactions/{id}", Long.MAX_VALUE).with(asAdmin()))
+                .andExpect(status().isNotFound());
+    }
+
+    private static long idOf(MvcResult result) throws Exception {
+        return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
     }
 
     private ResultActions withdraw(RequestPostProcessor who, String iban, String amount, String description)

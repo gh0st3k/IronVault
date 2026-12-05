@@ -5,6 +5,7 @@ import ghostek.ironvault.transaction.dto.TransactionResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,6 +33,11 @@ public class TransactionController {
     public ResponseEntity<TransactionResponse> withdraw(@PathVariable String iban,
                                                         @Valid @RequestBody MovementRequest request) {
         return created(transactionService.withdraw(iban, request));
+    }
+
+    @GetMapping("/transactions/{id}")
+    public TransactionResponse getById(@PathVariable Long id) {
+        return transactionService.getById(id);
     }
 
     // The movement lives at /api/transactions/{id}, not under the request URL: start from the context path

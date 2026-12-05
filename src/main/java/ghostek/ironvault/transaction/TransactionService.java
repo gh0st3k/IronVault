@@ -4,6 +4,7 @@ import ghostek.ironvault.account.Account;
 import ghostek.ironvault.account.AccountService;
 import ghostek.ironvault.account.AccountStatus;
 import ghostek.ironvault.common.exception.BusinessRuleException;
+import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.transaction.dto.MovementRequest;
 import ghostek.ironvault.transaction.dto.TransactionResponse;
 import lombok.RequiredArgsConstructor;
@@ -48,6 +49,16 @@ public class TransactionService {
 
         account.setBalance(account.getBalance().subtract(request.amount()));
         return TransactionResponse.from(record(account, TransactionType.WITHDRAWAL, request));
+    }
+
+    // Same rule as reading the account: the owner or an admin. Anyone else gets 403 before the lookup, even for
+    // an id that does not exist
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or @transactionAccess.isOwner(#id, authentication)")
+    public TransactionResponse getById(Long id) {
+        return transactionRepository.findById(id)
+                .map(TransactionResponse::from)
+                .orElseThrow(() -> new ResourceNotFoundException("Transaction " + id + " not found"));
     }
 
     // A frozen or closed account keeps its money where it is: the request is understood but breaks a rule (409)
