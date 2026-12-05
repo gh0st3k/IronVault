@@ -1,17 +1,56 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, httpResource } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { MovementRequest, TransactionResponse, TransferRequest, TransferResponse } from './models';
+import { Paged } from '../../shared/paged';
+import {
+  FeedQuery,
+  HistoryQuery,
+  MovementRequest,
+  TransactionFeed,
+  TransactionResponse,
+  TransferRequest,
+  TransferResponse,
+} from './models';
 
 // A transfer that gets no answer in this time fails like a lost connection, so the user can send it
 // again with the same Idempotency-Key instead of waiting for ever
 const TRANSFER_TIMEOUT_MS = 20_000;
 
-// The only place of the web app that knows the URLs of the money movements. Writes are promises that
-// reject with the HttpErrorResponse, so the forms can show the problem detail of the API
+// The only place of the web app that knows the URLs of the money movements. Reads are resources that
+// follow the signals they are given; writes are promises that reject with the HttpErrorResponse, so
+// the forms can show the problem detail of the API
 @Service()
 export class TransactionApi {
   private readonly http = inject(HttpClient);
+
+  // Numbered pages of the history, newest first. Empty filters stay out of the address
+  history(query: () => HistoryQuery | undefined) {
+    return httpResource<Paged<TransactionResponse>>(() => {
+      const current = query();
+      if (current === undefined) {
+        return undefined;
+      }
+      const { iban, page, size, type, description } = current;
+      return {
+        url: `/api/accounts/${encodeURIComponent(iban)}/transactions`,
+        params: { page, size, ...(type ? { type } : {}), ...(description ? { description } : {}) },
+      };
+    });
+  }
+
+  feed(query: () => FeedQuery | undefined) {
+    return httpResource<TransactionFeed>(() => {
+      const current = query();
+      if (current === undefined) {
+        return undefined;
+      }
+      const { iban, limit, cursor } = current;
+      return {
+        url: `/api/accounts/${encodeURIComponent(iban)}/transactions/feed`,
+        params: { limit, ...(cursor === undefined ? {} : { cursor }) },
+      };
+    });
+  }
 
   deposit(iban: string, movement: MovementRequest): Promise<TransactionResponse> {
     return this.move(iban, 'deposits', movement);
