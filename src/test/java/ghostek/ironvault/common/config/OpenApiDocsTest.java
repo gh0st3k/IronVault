@@ -37,6 +37,17 @@ class OpenApiDocsTest {
     }
 
     @Test
+    void auth_hasATagAndDocumentsTheRefreshCookie() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tags[*].name").value(hasItem("Authentication")))
+                .andExpect(jsonPath("$.paths['/api/auth/login'].post.responses['200'].headers['Set-Cookie']").exists())
+                .andExpect(jsonPath("$.paths['/api/auth/refresh'].post.responses['401']"
+                        + ".content['application/problem+json']").exists())
+                .andExpect(jsonPath("$.paths['/api/auth/logout'].post.responses['204']").exists());
+    }
+
+    @Test
     void transfer_documentsTheIdempotencyKeyHeader() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
