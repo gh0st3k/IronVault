@@ -38,7 +38,7 @@ public class AccountService {
         // Locked until the account is saved: a close of this customer at the same moment cannot pass its check
         // for open accounts in between
         Customer customer = customerService.getByIdForShare(customerId);
-        // A closed customer keeps its row, so getById still finds it: the request is understood but breaks a rule
+        // A closed customer keeps its row, so the lookup still finds it: the request is understood but breaks a rule
         if (customer.isClosed()) {
             throw new BusinessRuleException("Customer " + customerId + " is closed and cannot open accounts");
         }

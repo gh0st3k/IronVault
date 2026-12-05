@@ -20,6 +20,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -106,8 +107,8 @@ public class CustomerService {
     // For opening an account: the row stays locked FOR SHARE until the caller's transaction ends, so a close
     // of the same customer waits for the new account to be saved, or the opening waits for the close and
     // then sees the customer closed. Without it both could pass their checks at once. The caller must be
-    // @Transactional, or the lock is gone when this method returns
-    @Transactional
+    // @Transactional: MANDATORY refuses a call without one, since the lock would be gone when this returns
+    @Transactional(propagation = Propagation.MANDATORY)
     public Customer getByIdForShare(Long id) {
         return customerRepository.findByIdForShare(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer " + id + " not found"));
