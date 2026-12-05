@@ -93,7 +93,7 @@ git log --oneline -1
 
 Then add one entry to the branch study note `../curso-notas/study/<branch-name>.md` (outside the repo):
 the commit subject, two plain lines on why, and one question the teacher could ask about it with the answer.
-The developer reads this note at the PR gate and uses it to defend the work on 16 Dec.
+The developer reads this note at the PR gate and uses it to defend the work on 9 Dec.
 
 The commit uses the repo's configured identity. Never pass `--author` or `--date`, never set
 `GIT_AUTHOR_*`/`GIT_COMMITTER_*`, never commit for the other teammate, never wait on purpose to space

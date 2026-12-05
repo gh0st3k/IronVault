@@ -6,14 +6,14 @@ teacher's material).
 
 ## Goal and grading
 
-- Presentation: **Wed 16 Dec, 09:00-11:30, Aula de Proxectos ETSE**. 15 min talk + 5 min questions.
-  **Book the slot before Fri 4 Dec** (Microsoft Bookings link on Moodle, one of us is enough).
-- Attend 9 and 10 Dec too: it counts as attendance and we grade the other groups there.
+- Presentation: **Wed 9 Dec, 09:00-11:30, Aula de Proxectos ETSE** (it was planned for 16 Dec until 5 Dec).
+  15 min talk + 5 min questions. The slot is booked.
+- Attend the other days (10 and 16 Dec) too: it counts as attendance and we grade the other groups there.
 - Grade: 70% teacher, 30% average of classmates. Everyone scores 0-10 on:
   - **complexity**: how complex the system is, how good the architecture decisions are
   - **completeness**: does it look like a complete v1?
   - **correctness**: does the design follow service oriented principles?
-- The teacher also reviews the repo: everything pushed to GitHub by 16 Dec.
+- The teacher also reviews the repo: everything pushed to GitHub by Tue 8 Dec at night.
 - The talk must be balanced: each of us presents our own modules.
 
 ## Decisions

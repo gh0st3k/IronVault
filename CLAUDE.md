@@ -6,7 +6,7 @@ notes go in `CLAUDE.local.md`, which git ignores.
 ## The project
 
 IronVault is a simulated online banking REST API that Hugo (`gh0st3k`) and Nico (`Nicofs04`) build for the USC
-course Enxeñaría de Servizos. It is presented on **Wed 16 Dec, 09:00** and graded on complexity, completeness
+course Enxeñaría de Servizos. It is presented on **Wed 9 Dec, 09:00** and graded on complexity, completeness
 and correctness (70% teacher, 30% classmates). The teacher also reads this repo, and the repo is public.
 
 ## Who you work for
@@ -97,6 +97,6 @@ The hooks block personal tool files and attribution lines, and check the commit 
 
 ## Each developer must be able to defend every line
 
-On 16 Dec each of us presents our own modules and answers the teacher's questions. Every commit gets an entry
+On 9 Dec each of us presents our own modules and answers the teacher's questions. Every commit gets an entry
 in the study note (what, why, one likely question with its answer). At the PR gate, walk the developer through
 the note before asking for a yes. Keep the code simple enough that the developer can explain it.
