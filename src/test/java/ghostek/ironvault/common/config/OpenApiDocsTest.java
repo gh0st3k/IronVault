@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -75,6 +76,20 @@ class OpenApiDocsTest {
                         .value(hasItems("page", "size", "sort", "type", "description")))
                 .andExpect(jsonPath("$.paths['/api/accounts/{iban}/transactions/feed'].get.parameters[?(@.in == 'query')].name")
                         .value(hasItems("cursor", "limit")));
+    }
+
+    // A Pageable must show as its page, size and sort parameters, never as one opaque "pageable" object that
+    // Swagger UI would ask for as JSON
+    @Test
+    void pagedLists_documentPageSizeAndSortInsteadOfAPageableObject() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/accounts/{iban}/transactions'].get.parameters[*].name")
+                        .value(not(hasItem("pageable"))))
+                .andExpect(jsonPath("$.paths['/api/customers'].get.parameters[*].name")
+                        .value(hasItems("page", "size", "sort")))
+                .andExpect(jsonPath("$.paths['/api/customers'].get.parameters[*].name")
+                        .value(not(hasItem("pageable"))));
     }
 
     @Test

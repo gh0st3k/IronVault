@@ -5,8 +5,6 @@ import ghostek.ironvault.transaction.dto.TransactionFeed;
 import ghostek.ironvault.transaction.dto.TransactionResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.Parameters;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -17,6 +15,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -110,11 +109,6 @@ public class TransactionController {
             @ApiResponse(responseCode = "404", description = "No account with that IBAN (admin only sees this)",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
-    @Parameters({
-            @Parameter(name = "page", in = ParameterIn.QUERY, description = "Page number, starting at 0", example = "0"),
-            @Parameter(name = "size", in = ParameterIn.QUERY, description = "Movements per page, at most 100", example = "20"),
-            @Parameter(name = "sort", in = ParameterIn.QUERY, description = "Field and direction, repeatable", example = "createdAt,desc")
-    })
     @GetMapping("/accounts/{iban}/transactions")
     public PagedModel<TransactionResponse> history(
             @Parameter(description = "IBAN of the account", example = "ES9121000418450200051332") @PathVariable String iban,
@@ -122,7 +116,8 @@ public class TransactionController {
             @RequestParam(required = false) TransactionType type,
             @Parameter(description = "Only movements whose description contains this text, any case", example = "rent")
             @RequestParam(required = false) String description,
-            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+            // @ParameterObject (springdoc): the Pageable is documented as its page, size and sort parameters
+            @ParameterObject @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         return new PagedModel<>(transactionService.history(iban, type, description, pageable));
     }
 

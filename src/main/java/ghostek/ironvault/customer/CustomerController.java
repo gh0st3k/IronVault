@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
@@ -88,7 +89,7 @@ public class CustomerController {
     // PagedModel writes the items under "content" and the totals under "page"; Spring Data warns that
     // writing a Page directly is not a stable JSON format
     @Operation(summary = "List customers",
-            description = "One page of customers ordered by id, at most 100 per page. Admin only.")
+            description = "One page of customers ordered by id, at most 100 per page; sort is ignored. Admin only.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "One page: content and page totals",
                     content = @Content(mediaType = "application/json")),
@@ -98,7 +99,7 @@ public class CustomerController {
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
     @GetMapping
-    public PagedModel<CustomerResponse> listCustomers(@PageableDefault(size = 20) Pageable pageable) {
+    public PagedModel<CustomerResponse> listCustomers(@ParameterObject @PageableDefault(size = 20) Pageable pageable) {
         return new PagedModel<>(customerService.listCustomers(pageable));
     }
 
