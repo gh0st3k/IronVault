@@ -17,7 +17,10 @@ import { Session } from '../auth/session';
     <mat-menu #menu="matMenu" xPosition="before">
       @if (session.loggedIn()) {
         <div class="who">
-          <span class="who__email">{{ session.email() }}</span>
+          <!-- A session restored after a reload does not know the email: the token does not carry it -->
+          @if (session.email(); as email) {
+            <span class="who__email">{{ email }}</span>
+          }
           <span class="who__role">{{ role() }}</span>
         </div>
         <mat-divider />

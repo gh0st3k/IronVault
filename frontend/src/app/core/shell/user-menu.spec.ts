@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { fakeJwt } from '../../../testing/fake-jwt';
 import { logInAs } from '../../../testing/log-in';
 import { Session } from '../auth/session';
 import { UserMenu } from './user-menu';
@@ -83,6 +84,23 @@ describe('UserMenu', () => {
 
     expect(menuPanelText()).toContain('admin@ironvault.example');
     expect(menuPanelText()).toContain('Administrator');
+  });
+
+  it('shows only the role after a reload, when the session does not know the email', async () => {
+    const restored = TestBed.inject(Session).refresh();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/auth/refresh')
+      .flush({
+        accessToken: fakeJwt({ sub: '42', roles: ['CUSTOMER'], exp: 1_900_000_000 }),
+        tokenType: 'Bearer',
+        expiresIn: 900,
+      });
+    await restored;
+
+    await openMenu();
+
+    expect(document.querySelector('.who__email')).toBeNull();
+    expect(document.querySelector('.who__role')?.textContent).toBe('Customer');
   });
 
   it('logs out on the API and goes to the login page', async () => {
