@@ -11,6 +11,8 @@ import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { NOTIFICATION_FETCH, NOTIFICATION_WAIT } from '../../core/notifications/notifications';
+import { eventually, FakeStreams, transferEvent } from '../../../testing/fake-stream';
 import { logInAs } from '../../../testing/log-in';
 import { AccountList } from './account-list';
 import { AccountResponse } from './models';
@@ -33,8 +35,10 @@ function account(overrides: Partial<AccountResponse>): AccountResponse {
 describe('AccountList', () => {
   let harness: RouterTestingHarness;
   let backend: HttpTestingController;
+  let streams: FakeStreams;
 
   beforeEach(async () => {
+    streams = new FakeStreams();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -45,6 +49,8 @@ describe('AccountList', () => {
         provideHttpClientTesting(),
         // Dialogs and snack bars close at once instead of after their animation
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: NOTIFICATION_FETCH, useValue: streams.fetch },
+        { provide: NOTIFICATION_WAIT, useValue: () => new Promise<void>(() => undefined) },
       ],
     });
     backend = TestBed.inject(HttpTestingController);
@@ -104,6 +110,34 @@ describe('AccountList', () => {
     TestBed.tick();
     await answer([account({})]);
     expect(rows().length).toBe(1);
+  });
+
+  describe('when a transfer is announced', () => {
+    const FRIEND = 'ES5399990001450000000002';
+
+    it('reads the accounts again if it reaches one of them', async () => {
+      await answer([account({})]);
+      await eventually(() => expect(streams.connections.length).toBe(1));
+
+      streams.last.push(transferEvent('received', FRIEND, 'ES8099990001450000000001'));
+
+      await eventually(() =>
+        backend.expectOne('/api/customers/42/accounts').flush([account({ balance: 25 })]),
+      );
+      await harness.fixture.whenStable();
+      expect(rows()[0].querySelector('.iv-amount')?.textContent?.trim()).toBe('€25.00');
+    });
+
+    it('leaves the accounts alone if it is between other accounts', async () => {
+      await answer([account({})]);
+      await eventually(() => expect(streams.connections.length).toBe(1));
+
+      streams.last.push(transferEvent('sent', FRIEND, 'ES2799990001450000000003'));
+      streams.last.push(transferEvent('sent', 'ES8099990001450000000001', FRIEND));
+
+      // Only the second one reloads: a request for the first one would make expectOne fail
+      await eventually(() => backend.expectOne('/api/customers/42/accounts').flush([account({})]));
+    });
   });
 
   describe('opening an account', () => {

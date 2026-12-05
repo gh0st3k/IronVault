@@ -110,3 +110,14 @@ export async function eventually(check: () => void): Promise<void> {
     }
   }
 }
+
+// The text of a transfer-received or transfer-sent event, as the API sends it
+export function transferEvent(
+  kind: 'received' | 'sent',
+  fromIban: string,
+  toIban: string,
+  amount = 25,
+): string {
+  const data = { transferId: 31, fromIban, toIban, amount, currency: 'EUR', completedAt: '2026-12-05T10:00:00Z' };
+  return `event: transfer-${kind}\ndata: ${JSON.stringify(data)}\n\n`;
+}

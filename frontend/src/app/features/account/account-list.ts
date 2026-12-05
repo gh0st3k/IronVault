@@ -5,6 +5,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Session } from '../../core/auth/session';
+import { reloadOnTransfer } from '../../core/notifications/reload-on-transfer';
 import { formatIban } from '../../shared/iban-pipe';
 import { LoadError } from '../../shared/load-error';
 import { AccountApi } from './account-api';
@@ -26,6 +27,14 @@ export class AccountList {
 
   private readonly customerId = computed(() => this.session.claims()?.sub);
   protected readonly accounts = inject(AccountApi).accountsOf(this.customerId);
+
+  constructor() {
+    // A transfer that reaches one of the accounts changes its balance: read the list again
+    reloadOnTransfer(
+      () => (this.accounts.hasValue() ? this.accounts.value().map((account) => account.iban) : []),
+      () => this.accounts.reload(),
+    );
+  }
 
   protected openAccount(): void {
     const customerId = this.customerId();
