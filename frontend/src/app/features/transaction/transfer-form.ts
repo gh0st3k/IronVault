@@ -11,6 +11,7 @@ import { MatOption, MatSelect } from '@angular/material/select';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { Session } from '../../core/auth/session';
+import { reloadOnTransfer } from '../../core/notifications/reload-on-transfer';
 import { compactIban, IbanPipe, looksLikeIban } from '../../shared/iban-pipe';
 import { LoadError } from '../../shared/load-error';
 import { AccountApi } from '../account/account-api';
@@ -136,6 +137,14 @@ export class TransferForm {
       ...(description.trim() ? { description: description.trim() } : {}),
     };
   });
+
+  constructor() {
+    // The balances in the From list change when a transfer reaches any of the accounts
+    reloadOnTransfer(
+      () => (this.accounts.hasValue() ? this.accounts.value().map((account) => account.iban) : []),
+      () => this.accounts.reload(),
+    );
+  }
 
   protected changeDetails(): void {
     this.problem.set('');
