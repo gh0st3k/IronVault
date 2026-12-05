@@ -4,6 +4,7 @@ import { Shell } from './core/shell/shell';
 // Each feature brings its own routes file, loaded only when the user first opens that section, so
 // work on a feature never needs to touch this file
 export const routes: Routes = [
+  { path: 'login', loadChildren: () => import('./features/auth/auth.routes') },
   {
     path: '',
     component: Shell,
