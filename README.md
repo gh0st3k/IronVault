@@ -55,7 +55,9 @@ is checked first and that customer could no longer log in.
 
 With the `demo` profile the application starts from a bank that looks used: three customers, five accounts,
 two cards and a month of deposits, withdrawals and transfers, made through the same services as the API.
-It is loaded once; later starts keep it.
+It is loaded once; later starts keep it. It goes only into an empty database: if the database already has
+other customers, the API starts without the demo data and logs a warning, and
+`docker compose --profile app down -v` starts again from an empty one.
 
 ```
 ./gradlew bootRun --args='--spring.profiles.active=demo'

@@ -2,8 +2,11 @@ package ghostek.ironvault.demo;
 
 import ghostek.ironvault.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -98,6 +101,24 @@ class DemoDataTest {
 
         assertThat(jdbc.queryForObject("select count(*) from transactions", Long.class)).isEqualTo(before);
         assertThat(count("select count(*) from customers where email like ?")).isEqualTo(3);
+    }
+
+    // A database someone used before: Ana is not found by her email, but her document is taken. The loader must
+    // leave that database alone instead of stopping the application on the duplicate document
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void demo_onADatabaseWithOtherCustomers_loadsNothingAndDoesNotFail(CapturedOutput output) throws Exception {
+        long before = jdbc.queryForObject("select count(*) from transactions", Long.class);
+        jdbc.update("update customers set email = 'ana.dev@example.com' where email = ?", DemoData.ANA_EMAIL);
+        try {
+            demoData.run(null);
+
+            assertThat(jdbc.queryForObject("select count(*) from transactions", Long.class)).isEqualTo(before);
+            assertThat(count("select count(*) from customers where email like ?")).isEqualTo(2);
+            assertThat(output).contains("Demo data not loaded", "docker compose --profile app down -v");
+        } finally {
+            jdbc.update("update customers set email = ? where email = 'ana.dev@example.com'", DemoData.ANA_EMAIL);
+        }
     }
 
     private long count(String sql) {
