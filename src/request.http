@@ -139,10 +139,12 @@ Content-Type: application/json
 
 ### Read an account by IBAN (the first one opened is ES80 9999 0001 4500 0000 0001): 200 for its owner or an admin.
 # Another customer gets 403, also for an IBAN that does not exist; only an admin gets 404
+# Detail view: the summary fields plus createdAt and customerId (the 201 above gets it too)
 GET http://localhost:8080/api/accounts/ES8099990001450000000001
 Authorization: Bearer {{token}}
 
 ### List the accounts of customer 1: 200, [] if it has none. Another customer gets 403; an admin gets 404 for an unknown one
+# Summary view: iban, type, currency, balance and status only
 GET http://localhost:8080/api/customers/1/accounts
 Authorization: Bearer {{token}}
 
