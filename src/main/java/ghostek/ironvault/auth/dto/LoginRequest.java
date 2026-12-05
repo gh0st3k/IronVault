@@ -11,12 +11,12 @@ public record LoginRequest(
         // the server hash a huge password
         @NotBlank(message = "Email is required")
         @Size(max = 320, message = "Email must be at most 320 characters")
-        @Schema(description = "Email used at registration", example = "ana@ironvault.example")
+        @Schema(description = "Email used at registration", example = "ana@example.com")
         String email,
 
         @NotBlank(message = "Password is required")
         @Size(max = 128, message = "Password must be at most 128 characters")
-        @Schema(description = "Password", example = "IronVault-Demo-26")
+        @Schema(description = "Password", example = "CorrectHorse42!")
         String password
 ) {
 
