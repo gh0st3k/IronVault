@@ -94,6 +94,17 @@ public class TransferService {
         return TransferResponse.from(transfer);
     }
 
+    // For the loser of a race between two requests with the same key: its insert hit the UNIQUE key once the
+    // winner committed, so the winner's transfer is there now. Its own transaction, since the loser's one is
+    // already rolled back. Empty when no transfer has the key, so the caller keeps the original error
+    @Transactional(readOnly = true)
+    @PreAuthorize("@accountAccess.isOwner(#request.fromIban(), authentication)")
+    public Optional<TransferResponse> replayAfterRace(UUID idempotencyKey, TransferRequest request) {
+        return transferRepository.findByIdempotencyKey(idempotencyKey)
+                .map(previous -> replay(previous, idempotencyKey, Iban.normalize(request.fromIban()),
+                        Iban.normalize(request.toIban()), request.amount().setScale(2)));
+    }
+
     // Either side of the transfer or an admin; the accounts are read inside the transaction for the IBANs
     @Transactional(readOnly = true)
     @PreAuthorize("hasRole('ADMIN') or @transferAccess.isParty(#id, authentication)")

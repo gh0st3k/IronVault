@@ -166,6 +166,38 @@ class TransferApiTest {
         assertThat(events.stream(TransferCompleted.class)).hasSize(1);
     }
 
+    // A retry that arrives while the first request is still running: whichever loses the race on the UNIQUE
+    // key gets the transfer the other one made, so both answers are the same 201 and the money moves once
+    @Test
+    void transfer_sameKeyTwiceAtTheSameTime_bothGetTheSameTransfer() throws Exception {
+        long ana = registerCustomer();
+        long bea = registerCustomer();
+        String from = openAccount(ana, "EUR");
+        String to = openAccount(bea, "EUR");
+        deposit(ana, from, "100.00");
+        UUID key = UUID.randomUUID();
+
+        CountDownLatch start = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            List<Future<MvcResult>> answers = new ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                answers.add(pool.submit(() -> {
+                    start.await();
+                    return transfer(asCustomer(ana), key, from, to, "30.00", null).andReturn();
+                }));
+            }
+            start.countDown();
+            MvcResult first = answers.get(0).get();
+            MvcResult second = answers.get(1).get();
+
+            assertThat(first.getResponse().getStatus()).isEqualTo(201);
+            assertThat(second.getResponse().getStatus()).isEqualTo(201);
+            assertThat(idOf(first)).isEqualTo(idOf(second));
+        }
+        assertThat(transferRepository.count()).isEqualTo(1);
+        assertThat(balanceOf(from)).isEqualByComparingTo("70.00");
+    }
+
     // The same key for a different transfer is a client bug: refuse it instead of guessing which one was meant
     @Test
     void transfer_sameKeyWithAnotherAmount_returns422AndMovesNothingMore() throws Exception {

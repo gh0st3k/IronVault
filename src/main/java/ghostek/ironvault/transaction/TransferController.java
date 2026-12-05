@@ -4,6 +4,7 @@ import ghostek.ironvault.transaction.dto.TransferRequest;
 import ghostek.ironvault.transaction.dto.TransferResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,7 +35,14 @@ public class TransferController {
     @PostMapping
     public ResponseEntity<TransferResponse> transfer(@RequestHeader("Idempotency-Key") UUID idempotencyKey,
                                                      @Valid @RequestBody TransferRequest request) {
-        TransferResponse transfer = transferService.transfer(idempotencyKey, request);
+        TransferResponse transfer;
+        try {
+            transfer = transferService.transfer(idempotencyKey, request);
+        } catch (DataIntegrityViolationException e) {
+            // Two requests with the same key at once: the second waits on the UNIQUE key and fails when the
+            // first commits. It is a retry of the same transfer, so it gets that transfer back, not an error
+            transfer = transferService.replayAfterRace(idempotencyKey, request).orElseThrow(() -> e);
+        }
         // 201 Created + Location under the request URL: /api/transfers/{id}
         URI location = ServletUriComponentsBuilder
                 .fromCurrentRequest()
