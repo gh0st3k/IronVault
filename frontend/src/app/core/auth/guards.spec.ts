@@ -1,67 +1,62 @@
-import { Component, signal } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { logInAs } from '../../../testing/log-in';
 import { adminGuard, loggedInGuard } from './guards';
-import { Session } from './session';
 
 @Component({ template: '' })
 class Blank {}
 
-// The guards only read the session, so a stand-in with the two signals they use is enough
-function withSession(loggedIn: boolean, isAdmin = false) {
-  TestBed.configureTestingModule({
-    providers: [
-      provideRouter([
-        { path: 'login', component: Blank },
-        { path: 'admin', canMatch: [adminGuard], component: Blank },
-        { path: '', canMatch: [loggedInGuard], children: [{ path: '**', component: Blank }] },
-      ]),
-      { provide: Session, useValue: { loggedIn: signal(loggedIn), isAdmin: signal(isAdmin) } },
-    ],
-  });
-}
-
-describe('loggedInGuard', () => {
-  it('sends an anonymous user to the login page', async () => {
-    withSession(false);
-
-    await RouterTestingHarness.create('/accounts');
-
-    expect(TestBed.inject(Router).url).toBe('/login');
+describe('guards', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'login', component: Blank },
+          { path: 'admin', canMatch: [adminGuard], component: Blank },
+          { path: '', canMatch: [loggedInGuard], children: [{ path: '**', component: Blank }] },
+        ]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
   });
 
-  it('lets a logged-in user in', async () => {
-    withSession(true);
+  async function landingOf(url: string): Promise<string> {
+    await RouterTestingHarness.create(url);
+    return TestBed.inject(Router).url;
+  }
 
-    await RouterTestingHarness.create('/accounts');
+  describe('loggedInGuard', () => {
+    it('sends an anonymous user to the login page', async () => {
+      expect(await landingOf('/accounts')).toBe('/login');
+    });
 
-    expect(TestBed.inject(Router).url).toBe('/accounts');
-  });
-});
+    it('lets a logged-in user in', async () => {
+      await logInAs(['CUSTOMER']);
 
-describe('adminGuard', () => {
-  it('lets the administrator in', async () => {
-    withSession(true, true);
-
-    await RouterTestingHarness.create('/admin');
-
-    expect(TestBed.inject(Router).url).toBe('/admin');
-  });
-
-  it('sends a customer back to the home page', async () => {
-    withSession(true, false);
-
-    await RouterTestingHarness.create('/admin');
-
-    expect(TestBed.inject(Router).url).toBe('/');
+      expect(await landingOf('/accounts')).toBe('/accounts');
+    });
   });
 
-  it('sends an anonymous user to the login page', async () => {
-    withSession(false);
+  describe('adminGuard', () => {
+    it('lets the administrator in', async () => {
+      await logInAs(['ADMIN']);
 
-    await RouterTestingHarness.create('/admin');
+      expect(await landingOf('/admin')).toBe('/admin');
+    });
 
-    expect(TestBed.inject(Router).url).toBe('/login');
+    it('sends a customer back to the home page', async () => {
+      await logInAs(['CUSTOMER']);
+
+      expect(await landingOf('/admin')).toBe('/');
+    });
+
+    it('sends an anonymous user to the login page', async () => {
+      expect(await landingOf('/admin')).toBe('/login');
+    });
   });
 });
