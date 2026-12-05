@@ -12,6 +12,7 @@ import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { logInAs } from '../../../testing/log-in';
+import { Session } from '../../core/auth/session';
 import { AccountDetail } from './account-detail';
 import { AccountResponse } from './models';
 
@@ -125,6 +126,17 @@ describe('AccountDetail', () => {
 
       const transfer = page().querySelector<HTMLAnchorElement>('a.transfer');
       expect(transfer?.getAttribute('href')).toBe(`/transfers/new?from=${IBAN}`);
+    });
+
+    it('offers the administrator no money movements, which only the owner may make', async () => {
+      TestBed.inject(Session).logout();
+      await logInAs(['ADMIN']);
+      await answer(account());
+
+      const buttons = Array.from(page().querySelectorAll('.actions button, .actions a')).map(
+        (action) => action.textContent?.trim(),
+      );
+      expect(buttons).toEqual(['Close account']);
     });
 
     it('offers no money movements on an account that is not active', async () => {

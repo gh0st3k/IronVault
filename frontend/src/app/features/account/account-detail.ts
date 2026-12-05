@@ -8,6 +8,7 @@ import { MatProgressBar } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
+import { Session } from '../../core/auth/session';
 import { problemMessage } from '../../core/problem-detail';
 import { ConfirmData, ConfirmDialog } from '../../shared/confirm-dialog';
 import { formatIban, IbanPipe } from '../../shared/iban-pipe';
@@ -45,6 +46,7 @@ export class AccountDetail {
     inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('iban') ?? undefined)),
   );
   protected readonly account = this.api.account(this.iban);
+  protected readonly isAdmin = inject(Session).isAdmin;
 
   protected readonly typeLabels = ACCOUNT_TYPE_LABELS;
   protected readonly statusLabels = ACCOUNT_STATUS_LABELS;
