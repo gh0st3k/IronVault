@@ -51,7 +51,11 @@ class CustomerServiceTest {
     @Mock
     private AdminAccount adminAccount;
 
-    // Builds the real service through its constructor, passing the two mocks
+    // Answers false to hasOpenAccounts unless a test says otherwise
+    @Mock
+    private CustomerAccounts customerAccounts;
+
+    // Builds the real service through its constructor, passing the mocks
     @InjectMocks
     private CustomerService customerService;
 

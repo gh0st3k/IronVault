@@ -47,6 +47,7 @@ public class CustomerService {
     private final Validator validator;
     private final JsonMapper jsonMapper;
     private final AdminAccount adminAccount;
+    private final CustomerAccounts customerAccounts;
 
     // Both checks and the insert run in one database transaction: all or nothing
     @Transactional
@@ -158,15 +159,20 @@ public class CustomerService {
     }
 
     // DELETE: closing keeps the row and records when. Idempotent: a closed customer stays closed with its
-    // first date. Same row lock as patchContact, so a close and a patch of one customer never overlap.
-    // Only the customer themselves or an admin
+    // first date. Refused (409) while any account is not closed. Same row lock as patchContact, so a close
+    // and a patch of one customer never overlap. Only the customer themselves or an admin
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or #id.toString() == authentication.name")
     public void closeCustomer(Long id) {
         Customer customer = findForUpdate(id);
-        if (!customer.isClosed()) {
-            customer.setClosedAt(OffsetDateTime.now());
+        if (customer.isClosed()) {
+            return;
         }
+        // Accounts left open would hold money nobody can reach any more
+        if (customerAccounts.hasOpenAccounts(id)) {
+            throw new BusinessRuleException("Customer " + id + " still has open accounts");
+        }
+        customer.setClosedAt(OffsetDateTime.now());
     }
 
     private Customer findForUpdate(Long id) {
