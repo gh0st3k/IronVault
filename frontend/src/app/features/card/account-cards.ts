@@ -66,6 +66,7 @@ export class AccountCards {
           title: 'Cancel this card?',
           message: `The card ending ${lastFour(card.maskedNumber)} will be cancelled. This is final and cannot be undone: a cancelled card can never be used or unblocked again.`,
           confirm: 'Cancel card',
+          dismiss: 'Keep card',
         },
         width: '28rem',
       })

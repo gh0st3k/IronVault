@@ -285,11 +285,21 @@ describe('AccountCards', () => {
       backend.expectNone('/api/cards/5/status');
     });
 
+    it('names the way out Keep card, so it is not confused with Cancel card', async () => {
+      await show([card()]);
+      const dialog = await pressCancel();
+
+      const labels = await Promise.all(
+        (await dialog.getAllHarnesses(MatButtonHarness)).map((each) => each.getText()),
+      );
+      expect(labels).toEqual(['Keep card', 'Cancel card']);
+    });
+
     it('sends nothing when the customer keeps the card', async () => {
       await show([card()]);
       const dialog = await pressCancel();
 
-      await (await dialog.getHarness(MatButtonHarness.with({ text: 'Cancel' }))).click();
+      await (await dialog.getHarness(MatButtonHarness.with({ text: 'Keep card' }))).click();
 
       backend.expectNone('/api/cards/5/status');
       expect(tiles().length).toBe(1);
