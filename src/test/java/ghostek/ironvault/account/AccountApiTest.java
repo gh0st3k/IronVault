@@ -228,6 +228,55 @@ class AccountApiTest {
                 .andExpect(jsonPath("$[1].currency").value("GBP"));
     }
 
+    // Summary view: the five fields a list needs, without createdAt nor customerId
+    @Test
+    void list_returnsTheSummaryViewOfEachAccount() throws Exception {
+        long customerId = registerCustomer();
+        String iban = openAccount(customerId);
+
+        mockMvc.perform(get("/api/customers/{customerId}/accounts", customerId).with(asCustomer(customerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].iban").value(iban))
+                .andExpect(jsonPath("$[0].type").value("CHECKING"))
+                .andExpect(jsonPath("$[0].currency").value("EUR"))
+                .andExpect(jsonPath("$[0].balance").value(0))
+                .andExpect(jsonPath("$[0].status").value("ACTIVE"))
+                .andExpect(jsonPath("$[0].createdAt").doesNotExist())
+                .andExpect(jsonPath("$[0].customerId").doesNotExist());
+    }
+
+    // Detail view: the summary fields plus createdAt and customerId
+    @Test
+    void getByIban_returnsTheDetailView() throws Exception {
+        long customerId = registerCustomer();
+        String iban = openAccount(customerId);
+
+        mockMvc.perform(get("/api/accounts/{iban}", iban).with(asCustomer(customerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.iban").value(iban))
+                .andExpect(jsonPath("$.type").value("CHECKING"))
+                .andExpect(jsonPath("$.currency").value("EUR"))
+                .andExpect(jsonPath("$.balance").value(0))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.customerId").value(customerId));
+    }
+
+    @Test
+    void open_returnsTheDetailView() throws Exception {
+        long customerId = registerCustomer();
+
+        open(customerId, "SAVINGS", "USD")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.iban").isNotEmpty())
+                .andExpect(jsonPath("$.type").value("SAVINGS"))
+                .andExpect(jsonPath("$.currency").value("USD"))
+                .andExpect(jsonPath("$.balance").value(0))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.customerId").value(customerId));
+    }
+
     @Test
     void list_customerWithoutAccounts_returnsEmptyList() throws Exception {
         long customerId = registerCustomer();
