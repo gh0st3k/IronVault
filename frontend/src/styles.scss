@@ -119,6 +119,14 @@ html {
     )
   );
 
+  // Menus are white panels like the rest of the paper, not the tinted container of the palette
+  @include mat.menu-overrides(
+    (
+      container-color: var(--iv-color-surface),
+      container-shape: var(--iv-radius-control),
+    )
+  );
+
   // Square-ish buttons read as serious; the Material default is a pill
   @include mat.button-overrides(
     (
