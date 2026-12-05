@@ -18,3 +18,8 @@ export const adminGuard: CanMatchFn = () => {
   }
   return inject(Router).parseUrl(session.loggedIn() ? '/' : '/login');
 };
+
+// For the login page. Someone already logged in has nothing to do there and goes to the home page,
+// so a second login can never run on top of a live session
+export const guestGuard: CanMatchFn = () =>
+  !inject(Session).loggedIn() || inject(Router).parseUrl('/');

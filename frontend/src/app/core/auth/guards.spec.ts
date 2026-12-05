@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { logInAs } from '../../../testing/log-in';
-import { adminGuard, loggedInGuard } from './guards';
+import { adminGuard, guestGuard, loggedInGuard } from './guards';
 
 @Component({ template: '' })
 class Blank {}
@@ -15,7 +15,7 @@ describe('guards', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
-          { path: 'login', component: Blank },
+          { path: 'login', canMatch: [guestGuard], component: Blank },
           { path: 'admin', canMatch: [adminGuard], component: Blank },
           { path: '', canMatch: [loggedInGuard], children: [{ path: '**', component: Blank }] },
         ]),
@@ -57,6 +57,18 @@ describe('guards', () => {
 
     it('sends an anonymous user to the login page', async () => {
       expect(await landingOf('/admin')).toBe('/login');
+    });
+  });
+
+  describe('guestGuard', () => {
+    it('shows the login page to someone who is not logged in', async () => {
+      expect(await landingOf('/login')).toBe('/login');
+    });
+
+    it('sends a logged-in user from the login page to the home page', async () => {
+      await logInAs(['CUSTOMER']);
+
+      expect(await landingOf('/login')).toBe('/');
     });
   });
 });

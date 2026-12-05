@@ -53,6 +53,13 @@ describe('app routes', () => {
 
       expect(TestBed.inject(Router).url).toBe('/accounts');
     });
+
+    it('keeps the login page away while the session is open', async () => {
+      await harness.navigateByUrl('/login');
+
+      expect(TestBed.inject(Router).url).toBe('/accounts');
+      expect(heading(harness)).toBe('Accounts');
+    });
   });
 
   describe('for a visitor who is not logged in', () => {
