@@ -24,7 +24,7 @@
   }
 
   <!-- Always on the page, so a screen reader hears the statement change from pending to ready -->
-  <div class="result" aria-live="polite">
+  <div #result class="result" aria-live="polite">
     @if (statement(); as current) {
       @switch (current.status) {
         @case ('PENDING') {

@@ -1,14 +1,17 @@
 import { CurrencyPipe, DatePipe, formatDate } from '@angular/common';
 import {
+  afterRenderEffect,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
   InjectionToken,
   input,
   linkedSignal,
   LOCALE_ID,
   signal,
+  viewChild,
 } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatOption } from '@angular/material/core';
@@ -89,8 +92,22 @@ export class AccountStatement {
   });
   protected readonly busy = computed(() => this.waitingFor() !== undefined);
 
+  private readonly result = viewChild.required<ElementRef<HTMLElement>>('result');
+  private readonly status = computed(() => this.statement()?.status);
+
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+    // The section is the last of the page, so what it shows would appear below the screen. When the
+    // statement appears, and again when it is ready, the page scrolls just enough to show all of it.
+    // After the render, because only then is the statement on the page; "read" is the phase that
+    // runs once every change to the page is done
+    afterRenderEffect({
+      read: () => {
+        if (this.status()) {
+          this.result().nativeElement.scrollIntoView({ block: 'nearest' });
+        }
+      },
+    });
   }
 
   protected monthLabel(value: string): string {
