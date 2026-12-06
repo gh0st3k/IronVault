@@ -106,6 +106,7 @@ export class AccountStatement {
 
   protected async checkAgain(statement: StatementResponse): Promise<void> {
     const iban = this.iban();
+    this.problem.set('');
     await this.whileBusy(iban, () => this.follow(statement, iban));
   }
 

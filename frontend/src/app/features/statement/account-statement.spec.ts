@@ -225,6 +225,30 @@ describe('AccountStatement', () => {
     expect(button('Get statement').disabled).toBe(false);
   });
 
+  it('shows the problem when reading again fails, and lets the customer check again', async () => {
+    await ask();
+    backend.expectOne(ASK(lastMonth.value)).flush(pending(lastMonth.value));
+    await settle();
+    backend
+      .expectOne('/api/statements/7')
+      .flush(
+        { title: 'Service Unavailable', status: 503, detail: 'Try again in a moment' },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+    await settle();
+
+    expect(page().querySelector('[role="alert"]')?.textContent).toContain('Try again in a moment');
+    expect(page().textContent).not.toContain('It is taking longer than usual');
+
+    button('Check again').click();
+    await settle();
+    backend.expectOne('/api/statements/7').flush(ready(lastMonth.value));
+    await settle();
+
+    expect(page().querySelector('[role="alert"]')).toBeNull();
+    expect(figures()).toHaveLength(5);
+  });
+
   it('says so when the statement could not be built', async () => {
     await ask();
     backend.expectOne(ASK(lastMonth.value)).flush(pending(lastMonth.value));
