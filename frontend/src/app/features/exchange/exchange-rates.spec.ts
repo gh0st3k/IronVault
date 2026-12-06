@@ -84,6 +84,7 @@ describe('ExchangeRates', () => {
   it('shows what one euro buys by default, with four decimals and the time of the provider', async () => {
     await answer('EUR', EUR_RATES);
 
+    expect(page().querySelector('h2')?.textContent?.trim()).toBe('1 EUR buys');
     expect(rows()).toEqual(['USD, US dollar 1.0842 USD', 'GBP, pound sterling 0.8571 GBP']);
     expect(page().textContent).toContain(formatDate(EUR_RATES.fetchedAt, 'HH:mm:ss', 'en-US'));
     expect(page().querySelector('mat-progress-bar')).toBeNull();
@@ -104,6 +105,16 @@ describe('ExchangeRates', () => {
     });
 
     expect(rows()).toEqual(['EUR, euro 0.9223 EUR', 'GBP, pound sterling 0.7905 GBP']);
+    expect(
+      await (await loader.getHarness(MatButtonToggleHarness.with({ text: 'USD' }))).isChecked(),
+    ).toBe(true);
+  });
+
+  it('says so when the provider gives no rates', async () => {
+    await answer('EUR', { ...EUR_RATES, rates: {} });
+
+    expect(rows()).toEqual([]);
+    expect(page().textContent).toContain('The provider gave no rates for this currency.');
   });
 
   it('asks the bank again on refresh', async () => {

@@ -21,26 +21,31 @@
 
 @if (rates.error(); as error) {
   <iv-load-error [error]="error" (retry)="rates.reload()" />
-} @else if (rates.hasValue()) {
-  <section class="iv-panel rates" aria-labelledby="rates-heading" aria-live="polite">
-    <h2 id="rates-heading">One {{ labels[rates.value().base] }} buys</h2>
-    @if (rows().length === 0) {
-      <p>The provider gave no rates for this currency.</p>
-    } @else {
-      <dl>
-        @for (row of rows(); track row.currency) {
-          <div class="rate">
-            <dt>{{ labels[row.currency] }}</dt>
-            <dd class="iv-amount">{{ row.rate | number: '1.4-4' }} {{ row.currency }}</dd>
-          </div>
-        }
-      </dl>
-    }
-    <footer class="rates__footer">
-      <span class="fetched"
-        >From the provider at {{ rates.value().fetchedAt | date: 'HH:mm:ss' }}</span
-      >
-      <button matButton="outlined" type="button" (click)="rates.reload()">Refresh</button>
-    </footer>
-  </section>
 }
+
+<!-- Always on the page, so a screen reader announces the new rates when the base changes -->
+<div class="result" aria-live="polite">
+  @if (!rates.error() && rates.hasValue()) {
+    <section class="iv-panel rates" aria-labelledby="rates-heading">
+      <h2 id="rates-heading">1 {{ rates.value().base }} buys</h2>
+      @if (rows().length === 0) {
+        <p>The provider gave no rates for this currency.</p>
+      } @else {
+        <dl>
+          @for (row of rows(); track row.currency) {
+            <div class="rate">
+              <dt>{{ labels[row.currency] }}</dt>
+              <dd class="iv-amount">{{ row.rate | number: '1.4-4' }} {{ row.currency }}</dd>
+            </div>
+          }
+        </dl>
+      }
+      <footer class="rates__footer">
+        <span class="fetched"
+          >From the provider at {{ rates.value().fetchedAt | date: 'HH:mm:ss' }}</span
+        >
+        <button matButton="outlined" type="button" (click)="rates.reload()">Refresh</button>
+      </footer>
+    </section>
+  }
+</div>
