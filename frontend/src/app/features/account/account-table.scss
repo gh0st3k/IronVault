@@ -1,6 +1,7 @@
+// The list is also the panel (iv-panel), so it keeps the panel's padding: only the margin and the
+// bullets of a list go
 .accounts {
   margin: 0;
-  padding: 0;
   list-style: none;
 }
 
