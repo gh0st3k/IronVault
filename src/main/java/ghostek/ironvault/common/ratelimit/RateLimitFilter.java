@@ -11,6 +11,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.json.JsonMapper;
@@ -22,9 +24,10 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
-// Slows down password guessing (course page 30, implementation A). A filter runs before the request reaches
-// Spring MVC, so a refused request never gets its JSON read or a controller called. As a @Component, Spring Boot
-// adds it to the servlet filters after Spring Security's chain
+// Slows down password guessing and runaway clients (course page 30, implementation A). A filter runs before the
+// request reaches Spring MVC, so a refused request never gets its JSON read or a controller called. As a
+// @Component, Spring Boot adds it to the servlet filters after Spring Security's chain, so the caller of a
+// transfer is already known here
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
 
@@ -32,26 +35,33 @@ public class RateLimitFilter extends OncePerRequestFilter {
     // instances of the API each would count on its own, and a shared store (Redis, for example) would be needed
     private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
     private final long loginPerMinute;
+    private final long transfersPerMinute;
     private final JsonMapper jsonMapper;
 
-    // @Value reads the limit from application.properties, so tests and the demo can change it
-    public RateLimitFilter(@Value("${app.rate-limit.login-per-minute}") long loginPerMinute, JsonMapper jsonMapper) {
+    // @Value reads the limits from application.properties, so tests and the demo can change them
+    public RateLimitFilter(@Value("${app.rate-limit.login-per-minute}") long loginPerMinute,
+                           @Value("${app.rate-limit.transfers-per-minute}") long transfersPerMinute,
+                           JsonMapper jsonMapper) {
         this.loginPerMinute = loginPerMinute;
+        this.transfersPerMinute = transfersPerMinute;
         this.jsonMapper = jsonMapper;
     }
 
-    // Only the login is limited; every other request skips the filter
+    // Only the login and new transfers are limited; every other request skips the filter
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !isLogin(request);
+        return !isLogin(request) && !isTransfer(request);
     }
 
     // The login is keyed by the client's IP: nobody is logged in yet. getRemoteAddr and not X-Forwarded-For,
-    // which any client can write to get a fresh bucket
+    // which any client can write to get a fresh bucket. A transfer is keyed by the token's subject, so one
+    // customer cannot use up the limit of others behind the same address
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        Bucket bucket = bucket("login:" + request.getRemoteAddr(), loginPerMinute);
+        Bucket bucket = isLogin(request)
+                ? bucket("login:" + request.getRemoteAddr(), loginPerMinute)
+                : bucket("transfer:" + caller(request), transfersPerMinute);
         ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
         if (probe.isConsumed()) {
             chain.doFilter(request, response);
@@ -86,7 +96,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
         jsonMapper.writeValue(response.getOutputStream(), problem);
     }
 
+    // Spring Security already refused a transfer without a valid token, so there is always a caller here; the IP
+    // is only a fallback
+    private static String caller(HttpServletRequest request) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null ? "sub:" + authentication.getName() : "ip:" + request.getRemoteAddr();
+    }
+
     private static boolean isLogin(HttpServletRequest request) {
         return "POST".equals(request.getMethod()) && "/api/auth/login".equals(request.getRequestURI());
+    }
+
+    private static boolean isTransfer(HttpServletRequest request) {
+        return "POST".equals(request.getMethod()) && "/api/transfers".equals(request.getRequestURI());
     }
 }
