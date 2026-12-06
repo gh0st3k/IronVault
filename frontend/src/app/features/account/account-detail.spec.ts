@@ -140,6 +140,16 @@ describe('AccountDetail', () => {
     });
   });
 
+  describe('statement', () => {
+    it('offers a monthly statement of the account below its activity', async () => {
+      await answer(account());
+
+      const statement = page().querySelector('iv-account-statement');
+      expect(statement?.querySelector('h2')?.textContent).toContain('Monthly statement');
+      expect(page().querySelector('iv-recent-activity ~ iv-account-statement')).toBe(statement);
+    });
+  });
+
   describe('when a transfer is announced', () => {
     const FRIEND = 'ES5399990001450000000002';
 
