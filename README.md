@@ -52,6 +52,7 @@ flowchart LR
     standingorder -->|TransferService| transaction
     standingorder -->|AccountService| account
     exchange -->|retries, at most 5 at once| provider
+    exchange -->|AccountService| account
     api --> db
 ```
 
@@ -84,7 +85,8 @@ are looser links:
 - `exchange` reads rates from a provider that is slow and fails now and then (a mock in this version).
   `@Retryable` tries again with growing delays, `@ConcurrencyLimit` keeps at most five calls at once, and
   `@Cacheable` keeps each answer for a minute in Caffeine. If the provider still fails, the client gets a
-  `503` with `Retry-After` instead of a `500` (pages 22 and 29).
+  `503` with `Retry-After` instead of a `500` (pages 22 and 29). The same module adds up a customer's
+  accounts in one currency: it reads them through `AccountService` and converts with those cached rates.
 
 `common` holds what every module shares: error handling, the security configuration, the OpenAPI setup, the
 JSON Patch utility and the rate limiting filter. `demo` fills a demo database through the same services the API uses.
@@ -231,6 +233,7 @@ its body, and `src/request.http` has a request for each.
 | `POST` | `/api/accounts/{iban}/statements?month=2026-11` | The owner or an admin. `202 Accepted` + `Location` `/api/statements/{id}`, with the statement `PENDING`: it is built in the background. `400` missing, malformed or future month |
 | `GET` | `/api/statements/{id}` | The owner of its account or an admin. `200`: `PENDING`, then `READY` with the opening and closing balance, total in, total out and number of movements, or `FAILED` |
 | `GET` | `/api/exchange-rates?base=EUR` | Any logged-in user. `200` with `{base, rates, fetchedAt}`: what one unit of `base` buys of the other two currencies, with four decimals; the same answer for a minute. `400` missing or unknown base; `503` with `Retry-After: 30` when the provider keeps failing |
+| `GET` | `/api/customers/{id}/total-balance?currency=EUR` | The customer themselves or an admin. `200` with `{currency, total, accounts, fetchedAt}`: the open and frozen accounts added up in one currency. Those in another currency are converted with the cached rates, and the total is rounded once at the end, half to even. `fetchedAt` is the oldest rate used, null when nothing was converted. `400` missing or unknown currency; `503` with `Retry-After` when the provider keeps failing |
 | `GET` | `/api/notifications/stream` | Customers only (an admin gets `403`). `text/event-stream`: `connected`, then `transfer-received` and `transfer-sent` for the customer's own transfers, and a heartbeat comment every 20 seconds. The stream ends when the access token expires |
 
 The access token lasts 15 minutes. The refresh token lasts 7 days and travels only in a cookie that is
@@ -319,7 +322,7 @@ src/main/java/ghostek/ironvault/
 ├── transaction/    ledger, deposits, withdrawals, transfers, history
 ├── notification/   live notifications over Server-Sent Events
 ├── statement/      monthly statements, built in the background
-├── exchange/       exchange rates: provider, retries, cache
+├── exchange/       exchange rates (provider, retries, cache) and the total balance in one currency
 ├── audit/          audit log of completed transfers, written after commit
 ├── standingorder/  monthly payments, made by a scheduled job
 ├── common/         errors, security, OpenAPI setup, JSON Patch, rate limiting
