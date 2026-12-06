@@ -57,16 +57,17 @@ balance and the recent activity, newest first. *REST resources and JPA relations
 **H2. Finding a movement** (window A). Transactions: type `Withdrawal`, then "Description contains"
 `super`. The filters are a Query by Example and the list comes in pages. *Pages 12 and 13.*
 
-**H3. A transfer arrives live.** In window A, Transfers, new transfer: from the checking account to
-`ES88 9999 0001 4400 0000 0003`, 25.00, "Coffee". Review it, send it: the reference and the new balance
-(861.45). In window B, Bruno's bell shows one unread within a second; open it. Both balances, the transfer
-and its two ledger rows change in one `@Transactional` method; `TransferCompleted` is published, and the
-notification goes out only after the commit (`@TransactionalEventListener(AFTER_COMMIT)`) through an
-`SseEmitter`. *Pages 23, 24 and 28.*
+**H3. A transfer arrives live.** In window A, on the checking account, Transfer: to `ES88 9999 0001 4400 0000
+0003`, 25.00, "Coffee". Review it, send it: the reference and the new balance (€861.45). In window B, a notice
+appears at the bottom and Bruno's bell shows one unread within about a second, without reloading; open it.
+Both balances, the transfer and its two ledger rows change in one `@Transactional` method; `TransferCompleted`
+is published, and the notification goes out only after the commit
+(`@TransactionalEventListener(AFTER_COMMIT)`) through an `SseEmitter`. *Pages 23, 24 and 28.*
 
-**H4. When the bank says no** (window A). A transfer of 5,000.00 to Bruno: "Insufficient funds", 422. One to
-Bruno's dollar account `ES42 9999 0001 4900 0000 0004`: 409, the currencies differ. Every error is a Problem
-Details body, the web app shows its `detail`. *Pages 17 and 18, Tema 3 status codes.*
+**H4. When the bank says no** (window A). A transfer of 5,000.00 to Bruno: 422, the account "does not have
+enough money", with its balance; the form keeps what was typed. One to Bruno's dollar account `ES42 9999 0001
+4900 0000 0004`: 409, the currencies differ. Every error is a Problem Details body, the web app shows its
+`detail`. *Pages 17 and 18, Tema 3 status codes.*
 
 **H5. Who may see what** (`demo.http`, step H5). Ana reads Bruno's account: 403. No token: 401. Ana lists
 all customers: 403; the administrator: 200. The JWT carries the customer id and the roles, and
@@ -79,10 +80,11 @@ time and checks that no money appears or disappears.
 
 ## Nico
 
-**N1. A new account** (window A). Accounts, open an account: savings in USD. It appears with a Spanish IBAN
-whose check digits are computed with mod-97; the API answered 201 with its `Location`. *Pages 11 and 18.*
+**N1. A new account** (window A). Accounts, open an account: savings in USD. It appears in the list with a
+Spanish IBAN whose check digits are computed with mod-97; the API answered 201 with its `Location`. *Pages 11
+and 18.*
 
-**N2. A card** (window A). On the new account, issue a card: only the last four digits and the expiry
+**N2. A card** (window A). Open the new account and issue a card: only the last four digits and the expiry
 ever leave the server. Block it, unblock it. *Tema 3: no internal data in responses.*
 
 **N3. Two views of one account** (`demo.http`, step N3). The list of Ana's accounts has five fields per
