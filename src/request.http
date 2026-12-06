@@ -143,6 +143,18 @@ Content-Type: application/json
 GET http://localhost:8080/api/accounts/ES8099990001450000000001
 Authorization: Bearer {{token}}
 
+### The same account in API version 1.0 (also the default without the header): the same body, plus the
+### Deprecation, Sunset and Link headers that announce its end
+GET http://localhost:8080/api/accounts/ES8099990001450000000001
+Authorization: Bearer {{token}}
+API-Version: 1.0
+
+### The same account in API version 2.0: "balance": {"amount": ..., "currency": ...} and no Deprecation header.
+### A version no endpoint serves (API-Version: 3.0 or abc) is 400 as a problem
+GET http://localhost:8080/api/accounts/ES8099990001450000000001
+Authorization: Bearer {{token}}
+API-Version: 2.0
+
 ### List the accounts of customer 1: 200, [] if it has none. Another customer gets 403; an admin gets 404 for an unknown one
 # Summary view: iban, type, currency, balance and status only
 GET http://localhost:8080/api/customers/1/accounts
