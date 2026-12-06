@@ -96,8 +96,10 @@ account still has money: 409. Ana herself still has open accounts, so closing he
 - exchange rates (#63, in window A): Exchange, EUR. The first read can take a second or two: the provider
   is a mock that fails 30 % of the time, and `@Retryable` tries again. Refresh: the rates come back at
   once with the same provider time, from the Caffeine cache. *Pages 22 and 29.*
-- monthly statements (#52): 202 with a `Location`, then the statement goes from PENDING to READY, built
-  with `@Async`. *Pages 18 and 20.*
+- monthly statements (#52, in window A): Ana's checking account, Monthly statement, November, Get
+  statement. "Building the statement in the background" shows for a second or two, then the figures. The
+  API answered 202 with a `Location`, and the page reads that address until the job, run with `@Async`,
+  is READY; `demo.http` shows the raw 202. *Pages 18 and 20.*
 - audit log (#50): the administrator sees the transfer of H3, written after its commit. *Page 24.*
 - API versions (#64): the same account with `API-Version: 1.0` and `2.0`, and the deprecation headers of
   1.0. *Page 21.*
