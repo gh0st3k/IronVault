@@ -33,10 +33,6 @@ export const routes: Routes = [
       { path: 'transfers', loadChildren: () => import('./features/transaction/transfer.routes') },
       { path: 'exchange', loadChildren: () => import('./features/exchange/exchange.routes') },
       {
-        path: 'notifications',
-        loadChildren: () => import('./features/notification/notification.routes'),
-      },
-      {
         // The customer's own record: the administrator has none, and is sent to the home page
         path: 'profile',
         canMatch: [customerGuard],

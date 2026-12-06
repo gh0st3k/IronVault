@@ -39,7 +39,6 @@ describe('app routes', () => {
       ['/cards', 'Cards'],
       ['/transactions', 'Transactions'],
       ['/exchange', 'Exchange'],
-      ['/notifications', 'Notifications'],
       ['/profile', 'Profile'],
     ])('loads the page of %s inside the shell', async (url, title) => {
       await harness.navigateByUrl(url);
@@ -65,6 +64,12 @@ describe('app routes', () => {
 
     it('sends an unknown address back to the accounts', async () => {
       await harness.navigateByUrl('/no-such-page');
+
+      expect(TestBed.inject(Router).url).toBe('/accounts');
+    });
+
+    it('has no notifications page: the bell in the top bar lists them', async () => {
+      await harness.navigateByUrl('/notifications');
 
       expect(TestBed.inject(Router).url).toBe('/accounts');
     });
