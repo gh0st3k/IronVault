@@ -5,7 +5,7 @@ Enxeñaría de Servizos (Universidade de Santiago de Compostela, 2026/27).
 
 Customers register, log in, open accounts, get debit cards, deposit, withdraw and transfer money, read their
 history page by page and see a transfer arrive the moment it happens. An administrator can see every
-customer.
+customer and the audit log of completed transfers.
 
 ## Stack
 
@@ -32,6 +32,7 @@ flowchart LR
         notification["notification"]
         statement["statement<br/>monthly, in the background"]
         exchange["exchange<br/>rates, retries, cache"]
+        audit["audit<br/>log of transfers"]
     end
     db[("PostgreSQL")]
     provider["Rate provider<br/>(a mock for now)"]
@@ -44,6 +45,7 @@ flowchart LR
     account -.->|AccountClosed| card
     transaction -->|AccountService| account
     transaction -.->|TransferCompleted, after commit| notification
+    transaction -.->|TransferCompleted, after commit| audit
     notification -.->|Server-Sent Events| web
     statement -->|ledger of the month| transaction
     exchange -->|retries, at most 5 at once| provider
@@ -63,6 +65,9 @@ are looser links:
 - A transfer publishes `TransferCompleted`. `notification` listens with
   `@TransactionalEventListener(AFTER_COMMIT)`, so a transfer that rolls back is never announced, and sends it
   down the open `SseEmitter` streams of both customers (pages 24 and 28).
+- `audit` listens to the same event, also after the commit, and writes one line per transfer to the audit
+  log. Its listener is `@Async`, so the transfer does not wait for it, and it saves in a transaction of its
+  own (`REQUIRES_NEW`), because the transfer's has already ended (pages 20 and 24).
 - `statement` builds a monthly statement on another thread: the request saves it as `PENDING` and answers
   `202 Accepted` with its `Location`, and an `@Async` method adds up the month's ledger and marks it `READY`
   (pages 18 and 20).
@@ -207,6 +212,7 @@ its body, and `src/request.http` has a request for each.
 | `GET` | `/api/transactions/{id}` | The owner of its account or an admin. `200` |
 | `POST` | `/api/transfers` | The owner of the source account; anyone may receive. `Idempotency-Key` header (a UUID) and `{fromIban, toIban, amount, description}` → `201` + `Location`. The same key again returns the same transfer and moves nothing; the same key with another transfer is `422`. `400` same account, invalid destination IBAN or no key; `403` not the owner of `fromIban`; `404` unknown destination; `409` different currencies, an account not active or a change to the same account at the same time; `422` insufficient funds |
 | `GET` | `/api/transfers/{id}` | Either side or an admin. `200` |
+| `GET` | `/api/audit-log?page=0&size=20` | Admin only (`403` for a customer). `200` with one page, newest first: one line per completed transfer with its id, both IBANs, the amount and currency, when it completed and when the line was written |
 | `GET` | `/api/accounts/{iban}/transactions?page=0&size=20&type=DEPOSIT&description=rent` | The owner or an admin. `200` with one page, newest first, 20 by default and 100 at most. `type` must match and `description` must contain the text, whatever the case (Query by Example) |
 | `GET` | `/api/accounts/{iban}/transactions/feed?cursor=&limit=20` | The same history as a cursor feed for infinite scrolling: `200` with `{data, nextCursor}`; send `nextCursor` back as `cursor` for the older ones. `limit` from 1 to 100, `400` outside |
 | `POST` | `/api/accounts/{iban}/statements?month=2026-11` | The owner or an admin. `202 Accepted` + `Location` `/api/statements/{id}`, with the statement `PENDING`: it is built in the background. `400` missing, malformed or future month |
@@ -272,6 +278,7 @@ answer says so in its headers: `Deprecation` (RFC 9745) with the date it became 
 | A transfer is one `@Transactional` method, with `@Version` on the account | All or nothing, and two changes at once give a `409` instead of a lost update | 23 (`@Version` is our addition) |
 | `Idempotency-Key` on transfers, stored with a `UNIQUE` constraint | `POST` is not idempotent; with the key, a retried request never moves the money twice | — |
 | Events for what another module must react to (`AccountClosed`, `TransferCompleted`) | The module that publishes does not know who listens | 24 |
+| An audit log written after commit by an `@Async` listener, with no foreign key to the transfer | A rolled-back transfer is never logged, the transfer does not wait for the log, and the log outlives the rows it describes | 20, 24 |
 | Notifications sent after commit through Server-Sent Events | A rolled-back transfer is never announced, and the browser needs no polling | 24, 28 |
 | JWT access tokens checked by Spring's resource server, rules in `@PreAuthorize` | No hand-written filter, which the course calls an antipattern; the rule sits on the method it protects | 26 |
 | A customer gets `403` for any record that is not theirs, even one that does not exist | A `404` would tell them which ids exist | 26 |
@@ -299,6 +306,7 @@ src/main/java/ghostek/ironvault/
 ├── notification/   live notifications over Server-Sent Events
 ├── statement/      monthly statements, built in the background
 ├── exchange/       exchange rates: provider, retries, cache
+├── audit/          audit log of completed transfers, written after commit
 ├── common/         errors, security, OpenAPI setup, JSON Patch, rate limiting
 └── demo/           demo data for the demo profile
 src/main/resources/db/migration/   Flyway migrations
@@ -316,7 +324,7 @@ compose.yaml, Dockerfile, frontend/Dockerfile   everything with one command
 | | Modules |
 |---|---|
 | Hugo ([@gh0st3k](https://github.com/gh0st3k)) | customers, authentication, notifications, money movements (deposits, withdrawals, transfers, history), the web app, shared configuration |
-| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras: account views, exchange rates, rate limiting and statements; in progress: audit log, standing orders, API versioning, MCP server |
+| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras: account views, exchange rates, rate limiting, statements, the audit log and API versions; in progress: standing orders, MCP server |
 
 Every change reaches `main` through a pull request with a green build. The plan, with its sprints, is in
 `docs/team/PLAN.md`, and each task is a GitHub issue.
