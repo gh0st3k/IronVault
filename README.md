@@ -74,7 +74,8 @@ are looser links:
   own (`REQUIRES_NEW`), because the transfer's has already ended (pages 20 and 24).
 - `statement` builds a monthly statement on another thread: the request saves it as `PENDING` and answers
   `202 Accepted` with its `Location`, and an `@Async` method adds up the month's ledger and marks it `READY`
-  (pages 18 and 20).
+  (pages 18 and 20). Until then its figures have no value, and `@JsonInclude(NON_NULL)` leaves them out of
+  the answer (page 19).
 - `standingorder` pays each order on its day without anyone calling the API. A `@Scheduled` job finds the
   orders that are due and makes a normal transfer for each through `TransferService`, so the balances, the
   ledger, the notification and the audit log work as for any other transfer. The job has no logged-in user,
@@ -84,9 +85,11 @@ are looser links:
   here, so a payment can be seen happening, where a real bank would run it once a day (pages 20 and 28).
 - `exchange` reads rates from a provider that is slow and fails now and then (a mock in this version).
   `@Retryable` tries again with growing delays, `@ConcurrencyLimit` keeps at most five calls at once, and
-  `@Cacheable` keeps each answer for a minute in Caffeine. If the provider still fails, the client gets a
-  `503` with `Retry-After` instead of a `500` (pages 22 and 29). The same module adds up a customer's
-  accounts in one currency: it reads them through `AccountService` and converts with those cached rates.
+  `@Cacheable` keeps each answer for a minute in Caffeine, and with `sync = true` the requests that find the
+  cache empty at the same moment wait for one call instead of each making its own. If the provider still
+  fails, the client gets a `503` with `Retry-After` instead of a `500` (pages 22 and 29). The same module
+  adds up a customer's accounts in one currency: it reads them through `AccountService` and converts with
+  those cached rates.
 
 `common` holds what every module shares: error handling, the security configuration, the OpenAPI setup, the
 JSON Patch utility and the rate limiting filter. `demo` fills a demo database through the same services the API uses.
@@ -231,7 +234,7 @@ its body, and `src/request.http` has a request for each.
 | `GET` | `/api/accounts/{iban}/transactions?page=0&size=20&type=DEPOSIT&description=rent` | The owner or an admin. `200` with one page, newest first, 20 by default and 100 at most. `type` must match and `description` must contain the text, whatever the case (Query by Example) |
 | `GET` | `/api/accounts/{iban}/transactions/feed?cursor=&limit=20` | The same history as a cursor feed for infinite scrolling: `200` with `{data, nextCursor}`; send `nextCursor` back as `cursor` for the older ones. `limit` from 1 to 100, `400` outside |
 | `POST` | `/api/accounts/{iban}/statements?month=2026-11` | The owner or an admin. `202 Accepted` + `Location` `/api/statements/{id}`, with the statement `PENDING`: it is built in the background. `400` missing, malformed or future month |
-| `GET` | `/api/statements/{id}` | The owner of its account or an admin. `200`: `PENDING`, then `READY` with the opening and closing balance, total in, total out and number of movements, or `FAILED` |
+| `GET` | `/api/statements/{id}` | The owner of its account or an admin. `200`: `PENDING`, then `READY` with the opening and closing balance, total in, total out and number of movements, or `FAILED`. Until it is `READY` the figures are left out of the JSON, not sent as null |
 | `GET` | `/api/exchange-rates?base=EUR` | Any logged-in user. `200` with `{base, rates, fetchedAt}`: what one unit of `base` buys of the other two currencies, with four decimals; the same answer for a minute. `400` missing or unknown base; `503` with `Retry-After: 30` when the provider keeps failing |
 | `GET` | `/api/customers/{id}/total-balance?currency=EUR` | The customer themselves or an admin. `200` with `{currency, total, accounts, fetchedAt}`: the open and frozen accounts added up in one currency. Those in another currency are converted with the cached rates, and the total is rounded once at the end, half to even. `fetchedAt` is the oldest rate used, null when nothing was converted. `400` missing or unknown currency; `503` with `Retry-After` when the provider keeps failing |
 | `GET` | `/api/notifications/stream` | Customers only (an admin gets `403`). `text/event-stream`: `connected`, then `transfer-received` and `transfer-sent` for the customer's own transfers, and a heartbeat comment every 20 seconds. The stream ends when the access token expires |
@@ -246,7 +249,8 @@ Errors follow RFC 9457 (`application/problem+json`). Validation errors list each
 
 Logging in is limited to 5 attempts a minute per address, and transfers to 10 a minute per customer. Over the
 limit the answer is `429 Too Many Requests` with a `Retry-After` header in seconds and a problem body
-(course page 30). Refreshing and logging out are not limited.
+(course page 30). Refreshing and logging out are not limited. The counters are kept in a Caffeine cache, so a
+client that sends nothing for an hour is forgotten instead of staying in memory.
 
 Every endpoint needs the access token from `POST /api/auth/login` in an `Authorization: Bearer <accessToken>`
 header, except registering (`POST /api/customers`), logging in, refreshing, logging out, the API docs and
