@@ -105,4 +105,33 @@ Authorization: Bearer {{ana}}
 DELETE http://localhost:8080/api/customers/1
 Authorization: Bearer {{ana}}
 
-### N5. The extras: their requests are added here as each one is merged (#63, #52, #50, #64, #51, #54, #65)
+### N5. Exchange rates (#63): the first call asks the provider, which is slow and fails now and then, so it
+### may take a second or two while @Retryable tries again
+GET http://localhost:8080/api/exchange-rates?base=EUR
+Authorization: Bearer {{ana}}
+
+### N5. The same within a minute: from the Caffeine cache, in milliseconds, with the same fetchedAt
+GET http://localhost:8080/api/exchange-rates?base=EUR
+Authorization: Bearer {{ana}}
+
+### N5. November's statement of Ana's checking account (#52): 202 Accepted, a Location and PENDING
+POST http://localhost:8080/api/accounts/ES8099990001450000000001/statements?month=2026-11
+Authorization: Bearer {{ana}}
+
+> {% client.global.set("statement", response.body.id); %}
+
+### N5. Two seconds later: READY, with the opening and closing balance, the totals and the movement count
+GET http://localhost:8080/api/statements/{{statement}}
+Authorization: Bearer {{ana}}
+
+### N5. The other extras get their requests here as each one is merged (#50, #64, #51, #54)
+
+### N5. Rate limiting (#65), always last: send this six times. After five attempts in a minute the answer is
+### 429 with Retry-After, and logins from this laptop wait until then (sessions already open keep working)
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "ana@ironvault.example",
+  "password": "not-her-password"
+}
