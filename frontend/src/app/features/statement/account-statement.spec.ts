@@ -92,6 +92,16 @@ describe('AccountStatement', () => {
 
   afterEach(() => backend.verify());
 
+  // jsdom has no layout, so it has no scrollIntoView either: the tests bring their own and watch it
+  let scrolled: ReturnType<typeof vi.fn<HTMLElement['scrollIntoView']>>;
+  beforeEach(() => {
+    scrolled = vi.fn<HTMLElement['scrollIntoView']>();
+    HTMLElement.prototype.scrollIntoView = scrolled;
+  });
+  afterEach(() => {
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+  });
+
   // Lets the page send its next request; whenStable would wait for the answer, so it comes only after
   // it. Two turns: the first lets an answer reach the page, which then starts its own timer to read again
   async function settle(): Promise<void> {
@@ -164,6 +174,29 @@ describe('AccountStatement', () => {
     );
     expect(page().querySelector('mat-progress-bar')).toBeNull();
     expect(button('Get statement').disabled).toBe(false);
+  });
+
+  // The section is the last of the page: without this, what it shows would appear below the screen
+  it('scrolls the statement into view when it is asked for and again when it is ready', async () => {
+    expect(scrolled).not.toHaveBeenCalled();
+
+    await ask();
+    backend.expectOne(ASK(lastMonth.value)).flush(pending(lastMonth.value));
+    await settle();
+
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(scrolled).toHaveBeenLastCalledWith({ block: 'nearest' });
+    expect(scrolled.mock.contexts[0]).toBe(page().querySelector('.result'));
+
+    backend.expectOne('/api/statements/7').flush(pending(lastMonth.value));
+    await settle();
+
+    expect(scrolled).toHaveBeenCalledTimes(1);
+
+    backend.expectOne('/api/statements/7').flush(ready(lastMonth.value));
+    await settle();
+
+    expect(scrolled).toHaveBeenCalledTimes(2);
   });
 
   it('reads the statement again while it is still pending', async () => {
