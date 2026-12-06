@@ -26,8 +26,10 @@ Scrum cut down to the time left:
 - **Priorities (MoSCoW labels):** `must` (the demo fails without it), `should`, `could`, `wont`. A late sprint
   drops `could` first, then `should`; `must` items never pass the freeze.
 - **Daily standup:** one comment on #89 each morning per side: merged yesterday, next today, blocked by.
-- **Work in progress:** one backend PR open per side at a time, small enough to review in minutes; the web app
-  in `frontend/` is a separate track.
+- **Work in progress:** since 6 Dec Nico's side may have up to three PRs open at once, each branched from
+  `main` (never stacked) and merged by GitHub's auto-merge as soon as gh0st3k approves and CI is green; each
+  spec reserves its migration number so parallel PRs never collide. Hugo's side batches its PRs for Hugo's
+  review. Each PR stays small enough to review in minutes.
 - **Definition of done:** the spec's acceptance met, positive and negative tests, CI green, merged, something
   to show, and the study note.
 - **Freeze:** Tue 8 at 18:00. After it only fixes, then the rehearsal (#88).
@@ -50,7 +52,7 @@ Scrum cut down to the time left:
 | PATCH | JSON Patch (RFC 6902, `application/json-patch+json`) with our own small util like the teacher's example repo (Jackson 3 safe). |
 | Extras | SSE live notifications, MCP server. No gRPC and no Keycloak before the presentation. |
 | Frontend | Angular 22 + Angular Material 3 in `frontend/` (decided 2 Dec): the framework banking platforms build on (Backbase among them), TypeScript and dependency injection like the Spring side. Built alongside the backend from phase 2, each of us doing the pages of our own modules (`ironvault-frontend`). UI in English like the API. |
-| main | Protected: PR + green `build` check + 1 approval, no direct pushes. Nico's PRs merge after gh0st3k approves; since 5 Dec Hugo's side merges them too, right after approving. Hugo's PRs go through the code review and the gate on his machine and are merged by Hugo as admin once CI is green (decided 1 Dec). |
+| main | Protected: PR + green `build` check + 1 approval, no direct pushes. Nico's PRs merge after gh0st3k approves; since 6 Dec GitHub's auto-merge does it as soon as the approval and a green CI are there. Hugo's PRs go through the code review and the gate on his machine and are merged by Hugo as admin once CI is green (decided 1 Dec). |
 | Working mode (1 Dec) | Each agent session self-reviews and commits locally; the developer reviews the whole branch with a study note at the PR gate before anything is pushed. Every outward action needs the developer's yes. |
 | Coordination | Hugo is the lead: the specs and the reviews of Nico's PRs come from Hugo's side (`ironvault-supervise`). Since 2 Dec every task is a GitHub issue whose body is its spec, assigned to whoever builds it; questions and answers are comments on it (`ironvault-issues`). Nico's sessions build theirs (`ironvault-worker`). Both read this folder (`docs/team/`), the skills and `CLAUDE.md` from `main`. |
 
