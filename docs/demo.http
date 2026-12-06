@@ -124,7 +124,23 @@ Authorization: Bearer {{ana}}
 GET http://localhost:8080/api/statements/{{statement}}
 Authorization: Bearer {{ana}}
 
-### N5. The other extras get their requests here as each one is merged (#50, #64, #51, #54)
+### N5. Audit log (#50), as the administrator: the transfer of H3 and those of H6, newest first. Each line was
+### written after its transfer committed, on another thread
+GET http://localhost:8080/api/audit-log?page=0&size=5
+Authorization: Bearer {{admin}}
+
+### N5. API versions (#64). Ana's checking account in version 1.0: "balance" is a number, and the Deprecation,
+### Sunset and Link headers say when 1.0 ends
+GET http://localhost:8080/api/accounts/ES8099990001450000000001
+Authorization: Bearer {{ana}}
+API-Version: 1.0
+
+### N5. The same account in version 2.0: "balance" is {"amount", "currency"}, and no Deprecation header
+GET http://localhost:8080/api/accounts/ES8099990001450000000001
+Authorization: Bearer {{ana}}
+API-Version: 2.0
+
+### N5. The other extras get their requests here as each one is merged (#51, #54)
 
 ### N5. Rate limiting (#65), always last: send this six times. After five attempts in a minute the answer is
 ### 429 with Retry-After, and logins from this laptop wait until then (sessions already open keep working)

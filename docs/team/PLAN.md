@@ -138,17 +138,17 @@ Nico
 ### Phase 3 — advanced topics (Wed 9 - Sat 12 Dec)
 Hugo
 - [x] SSE notifications fed by `TransferCompleted` (#62)
-- [ ] Exchange rates: mock provider, `@Retryable` + `@ConcurrencyLimit`, Caffeine `@Cacheable` (#63)
-- [ ] API versioning with a request header (#64)
-- [ ] Bucket4j rate limiting on login and transfers, 429 + `Retry-After` (#65)
+- [x] Exchange rates: mock provider, `@Retryable` + `@ConcurrencyLimit`, Caffeine `@Cacheable` (#63)
+- [x] API versioning with a request header (#64)
+- [x] Bucket4j rate limiting on login and transfers, 429 + `Retry-After` (#65)
 - [x] OpenAPI annotations and Scalar (#66)
 - [ ] ~~Stretch: `keycloak` profile (#67)~~ dropped on 5 Dec
 - [x] Web app: register (#68), profile (#69)
 
 Nico
-- [ ] Audit log with `@TransactionalEventListener(AFTER_COMMIT)` (#50)
+- [x] Audit log with `@TransactionalEventListener(AFTER_COMMIT)` (#50)
 - [ ] Standing orders with `@Scheduled` (#51)
-- [ ] Monthly statements with `@Async` (#52)
+- [x] Monthly statements with `@Async` (#52)
 - [x] `@JsonView` summary/detail for accounts (#53)
 - [ ] MCP server: `get_balance`, `list_recent_transactions` (#54)
 - [x] Web app: accounts (#72), cards (#73), built by Hugo's side since 5 Dec
