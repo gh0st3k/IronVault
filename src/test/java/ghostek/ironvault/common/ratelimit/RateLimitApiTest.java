@@ -11,6 +11,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.net.URI;
+
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -65,6 +67,26 @@ class RateLimitApiTest {
         transfer(900002L).andExpect(status().isBadRequest());
     }
 
+    // A path can be written with percent-encoding ("%6C" is "l", "%74" is "t"). Spring decodes it and still
+    // reaches the login and the transfers, so the limit has to count it as the same route
+    @Test
+    void login_withAPercentEncodedPath_isLimitedLikeThePlainOne() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            encodedLogin("10.0.0.5").andExpect(status().isUnauthorized());
+        }
+
+        encodedLogin("10.0.0.5").andExpect(status().isTooManyRequests());
+        login("10.0.0.5").andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void transfer_withAPercentEncodedPath_isLimitedLikeThePlainOne() throws Exception {
+        encodedTransfer(900003L).andExpect(status().isBadRequest());
+        encodedTransfer(900003L).andExpect(status().isBadRequest());
+
+        encodedTransfer(900003L).andExpect(status().isTooManyRequests());
+    }
+
     @Test
     void otherRoutes_manyRequests_areNeverLimited() throws Exception {
         for (int i = 0; i < 8; i++) {
@@ -84,6 +106,22 @@ class RateLimitApiTest {
         return mockMvc.perform(post("/api/transfers")
                 .with(asCustomer(customerId))
                 .with(fromIp("10.0.0.4"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"));
+    }
+
+    // URI.create keeps the path as written; a String would have its "%" encoded again
+    private ResultActions encodedLogin(String ip) throws Exception {
+        return mockMvc.perform(post(URI.create("/api/auth/%6Cogin"))
+                .with(fromIp(ip))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(WRONG_LOGIN));
+    }
+
+    private ResultActions encodedTransfer(long customerId) throws Exception {
+        return mockMvc.perform(post(URI.create("/api/%74ransfers"))
+                .with(asCustomer(customerId))
+                .with(fromIp("10.0.0.6"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"));
     }
