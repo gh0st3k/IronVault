@@ -30,8 +30,11 @@ flowchart LR
         card["card"]
         transaction["transaction<br/>deposits, withdrawals,<br/>transfers, history"]
         notification["notification"]
+        statement["statement<br/>monthly, in the background"]
+        exchange["exchange<br/>rates, retries, cache"]
     end
     db[("PostgreSQL")]
+    provider["Rate provider<br/>(a mock for now)"]
 
     web -->|REST + Bearer token| api
     auth -->|CustomerService| customer
@@ -42,6 +45,8 @@ flowchart LR
     transaction -->|AccountService| account
     transaction -.->|TransferCompleted, after commit| notification
     notification -.->|Server-Sent Events| web
+    statement -->|ledger of the month| transaction
+    exchange -->|retries, at most 5 at once| provider
     api --> db
 ```
 
@@ -58,9 +63,16 @@ are looser links:
 - A transfer publishes `TransferCompleted`. `notification` listens with
   `@TransactionalEventListener(AFTER_COMMIT)`, so a transfer that rolls back is never announced, and sends it
   down the open `SseEmitter` streams of both customers (pages 24 and 28).
+- `statement` builds a monthly statement on another thread: the request saves it as `PENDING` and answers
+  `202 Accepted` with its `Location`, and an `@Async` method adds up the month's ledger and marks it `READY`
+  (pages 18 and 20).
+- `exchange` reads rates from a provider that is slow and fails now and then (a mock in this version).
+  `@Retryable` tries again with growing delays, `@ConcurrencyLimit` keeps at most five calls at once, and
+  `@Cacheable` keeps each answer for a minute in Caffeine. If the provider still fails, the client gets a
+  `503` with `Retry-After` instead of a `500` (pages 22 and 29).
 
-`common` holds what every module shares: error handling, the security configuration, the OpenAPI setup and
-the JSON Patch utility. `demo` fills a demo database through the same services the API uses.
+`common` holds what every module shares: error handling, the security configuration, the OpenAPI setup, the
+JSON Patch utility and the rate limiting filter. `demo` fills a demo database through the same services the API uses.
 
 **Security.** Every request carries its own access token, a JWT signed with HS256 by `NimbusJwtEncoder` that
 lasts 15 minutes. Spring's OAuth2 resource server checks it, so there is no hand-written filter (page 26). The
@@ -197,6 +209,9 @@ its body, and `src/request.http` has a request for each.
 | `GET` | `/api/transfers/{id}` | Either side or an admin. `200` |
 | `GET` | `/api/accounts/{iban}/transactions?page=0&size=20&type=DEPOSIT&description=rent` | The owner or an admin. `200` with one page, newest first, 20 by default and 100 at most. `type` must match and `description` must contain the text, whatever the case (Query by Example) |
 | `GET` | `/api/accounts/{iban}/transactions/feed?cursor=&limit=20` | The same history as a cursor feed for infinite scrolling: `200` with `{data, nextCursor}`; send `nextCursor` back as `cursor` for the older ones. `limit` from 1 to 100, `400` outside |
+| `POST` | `/api/accounts/{iban}/statements?month=2026-11` | The owner or an admin. `202 Accepted` + `Location` `/api/statements/{id}`, with the statement `PENDING`: it is built in the background. `400` missing, malformed or future month |
+| `GET` | `/api/statements/{id}` | The owner of its account or an admin. `200`: `PENDING`, then `READY` with the opening and closing balance, total in, total out and number of movements, or `FAILED` |
+| `GET` | `/api/exchange-rates?base=EUR` | Any logged-in user. `200` with `{base, rates, fetchedAt}`: what one unit of `base` buys of the other two currencies, with four decimals; the same answer for a minute. `400` missing or unknown base; `503` with `Retry-After: 30` when the provider keeps failing |
 | `GET` | `/api/notifications/stream` | Customers only (an admin gets `403`). `text/event-stream`: `connected`, then `transfer-received` and `transfer-sent` for the customer's own transfers, and a heartbeat comment every 20 seconds. The stream ends when the access token expires |
 
 The access token lasts 15 minutes. The refresh token lasts 7 days and travels only in a cookie that is
@@ -206,6 +221,10 @@ back, someone holds a copy, so the whole login is ended. The one exception is a 
 10 seconds while its login is still alive: two tabs reloading at once, not a theft.
 
 Errors follow RFC 9457 (`application/problem+json`). Validation errors list each wrong field in `errors`.
+
+Logging in is limited to 5 attempts a minute per address, and transfers to 10 a minute per customer. Over the
+limit the answer is `429 Too Many Requests` with a `Retry-After` header in seconds and a problem body
+(course page 30). Refreshing and logging out are not limited.
 
 Every endpoint needs the access token from `POST /api/auth/login` in an `Authorization: Bearer <accessToken>`
 header, except registering (`POST /api/customers`), logging in, refreshing, logging out, the API docs and
@@ -235,6 +254,9 @@ with the Authorize button.
 | JWT access tokens checked by Spring's resource server, rules in `@PreAuthorize` | No hand-written filter, which the course calls an antipattern; the rule sits on the method it protects | 26 |
 | A customer gets `403` for any record that is not theirs, even one that does not exist | A `404` would tell them which ids exist | 26 |
 | Refresh token in an `HttpOnly` cookie, rotated on every use | No script can read it, and a stolen copy ends the whole login | 26 (rotation; the cookie is our addition) |
+| Statements built with `@Async` behind a `202 Accepted` | A slow job does not hold the request; the client asks the `Location` until it is ready | 18, 20 |
+| Exchange rates through `@Retryable` and `@ConcurrencyLimit`, cached a minute in Caffeine | A slow, failing provider is called at most once a minute per currency, and an outage is a `503` the client can retry | 22, 29 |
+| Rate limits in a servlet filter with Bucket4j token buckets | Slows down password guessing and runaway clients; the filter runs after the security chain, so transfers are counted per customer | 30 |
 | Argon2id for passwords | Memory-hard, the OWASP recommendation; an expansion over the course | — |
 | OpenAPI annotations with Swagger UI and Scalar | The contract clients read, generated from the code | 25 |
 | An Angular web app behind nginx, on the same origin as the API | The refresh cookie stays `SameSite=Strict` and no CORS is needed | — |
@@ -252,7 +274,9 @@ src/main/java/ghostek/ironvault/
 ├── card/           debit cards
 ├── transaction/    ledger, deposits, withdrawals, transfers, history
 ├── notification/   live notifications over Server-Sent Events
-├── common/         errors, security, OpenAPI setup, JSON Patch
+├── statement/      monthly statements, built in the background
+├── exchange/       exchange rates: provider, retries, cache
+├── common/         errors, security, OpenAPI setup, JSON Patch, rate limiting
 └── demo/           demo data for the demo profile
 src/main/resources/db/migration/   Flyway migrations
 src/test/java/ghostek/ironvault/   tests, one package per module
@@ -269,7 +293,7 @@ compose.yaml, Dockerfile, frontend/Dockerfile   everything with one command
 | | Modules |
 |---|---|
 | Hugo ([@gh0st3k](https://github.com/gh0st3k)) | customers, authentication, notifications, money movements (deposits, withdrawals, transfers, history), the web app, shared configuration |
-| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras in progress: account views, exchange rates, rate limiting, statements, audit log, standing orders, API versioning, MCP server |
+| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras: account views, exchange rates, rate limiting and statements; in progress: audit log, standing orders, API versioning, MCP server |
 
 Every change reaches `main` through a pull request with a green build. The plan, with its sprints, is in
 `docs/team/PLAN.md`, and each task is a GitHub issue.
