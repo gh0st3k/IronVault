@@ -233,6 +233,17 @@ Idempotency-Key: 3f1c2a4e-8b7d-4c1e-9f2a-5d6e7f8a9b0c
 GET http://localhost:8080/api/transfers/1
 Authorization: Bearer {{token}}
 
+### Ask for the statement of this month of Ana's first account: 202 Accepted + Location /api/statements/{id},
+### with the statement PENDING. It is built in the background (about 2 s). Owner or admin; another customer gets 403.
+# A malformed month (2026-13), a missing one or a month that has not started: 400
+POST http://localhost:8080/api/accounts/ES8099990001450000000001/statements?month=2026-12
+Authorization: Bearer {{token}}
+
+### Poll the statement: PENDING at first, then READY with openingBalance, closingBalance, totalIn, totalOut,
+### movementCount and readyAt (FAILED if the job could not finish). Another customer gets 403, an admin 404 for an unknown id
+GET http://localhost:8080/api/statements/1
+Authorization: Bearer {{token}}
+
 ### History of Ana's first account, page by page: newest first, 20 per page by default (100 at most).
 # Filters with Query by Example: type exact, description contains, whatever the case. Owner or admin
 GET http://localhost:8080/api/accounts/ES8099990001450000000001/transactions?page=0&size=10&type=WITHDRAWAL&description=cash
