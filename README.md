@@ -196,7 +196,7 @@ its body, and `src/request.http` has a request for each.
 | `POST` | `/api/auth/logout` | Revokes every refresh token of that login and clears the cookie. `204`, also without a cookie |
 | `POST` | `/api/customers/{id}/accounts` | The customer themselves or an admin. `{type, currency}` (`CHECKING` or `SAVINGS`; `EUR`, `USD` or `GBP`) → `201` + `Location` `/api/accounts/{iban}`, with a new IBAN and a zero balance; `400` missing field; `409` closed customer; `404` unknown customer for an admin |
 | `GET` | `/api/customers/{id}/accounts` | The customer themselves or an admin. `200` with the list, `[]` when there is none |
-| `GET` | `/api/accounts/{iban}` | The owner or an admin. `200`; another customer gets `403`, also for an IBAN that does not exist; an admin gets `404` |
+| `GET` | `/api/accounts/{iban}` | The owner or an admin. `200`; another customer gets `403`, also for an IBAN that does not exist; an admin gets `404`. The one endpoint with two versions: see [API versions](#api-versions) |
 | `DELETE` | `/api/accounts/{iban}` | The owner or an admin. `204`, also when already closed; `409` while the balance is not zero. The account stays as `CLOSED` and its cards are cancelled |
 | `POST` | `/api/accounts/{iban}/cards` | The owner or an admin. No body: `201` + `Location` with a debit card that shows only the last four digits of its number; `409` account not active |
 | `GET` | `/api/accounts/{iban}/cards` | The owner or an admin. `200` with the list, `[]` when there is none |
@@ -235,6 +235,28 @@ reaches only their own record (the token's `sub` is the customer id), even an id
 for them, and only an admin lists customers or reaches any record. In Swagger UI (http://localhost:8080/swagger-ui.html), paste the token
 with the Authorize button.
 
+## API versions
+
+The API has two versions, and the client names the one it wants in the `API-Version` request header
+(Spring 7's own versioning, course page 21). Without the header the answer is version `1.0`, so clients
+written before the header existed, the web app among them, keep working.
+
+Only `GET /api/accounts/{iban}` differs. In `2.0` an amount never travels without its currency:
+
+| `API-Version` | The account's balance |
+|---|---|
+| `1.0`, or no header | `"balance": 886.45, "currency": "EUR"` |
+| `2.0` | `"balance": {"amount": 886.45, "currency": "EUR"}` |
+
+Every other endpoint answers the same in both versions. A version that does not exist (`3.0`, `abc`) is a
+`400` problem.
+
+Version `1.0` is deprecated since 9 Dec 2026 and will stop working on 30 Jun 2027. Until then every `1.0`
+answer says so in its headers: `Deprecation` (RFC 9745) with the date it became deprecated, `Sunset`
+(RFC 8594) with the date it ends, and a `Link` with `rel="sunset"` to this section. To move to `2.0`, send
+`API-Version: 2.0` and read `balance.amount` and `balance.currency` where the client read `balance` and
+`currency`.
+
 ## Decisions
 
 | Decision | Why | Course page |
@@ -257,6 +279,7 @@ with the Authorize button.
 | Statements built with `@Async` behind a `202 Accepted` | A slow job does not hold the request; the client asks the `Location` until it is ready | 18, 20 |
 | Exchange rates through `@Retryable` and `@ConcurrencyLimit`, cached a minute in Caffeine | A slow, failing provider is called at most once a minute per currency, and an outage is a `503` the client can retry | 22, 29 |
 | Rate limits in a servlet filter with Bucket4j token buckets | Slows down password guessing and runaway clients; the filter runs after the security chain, so transfers are counted per customer | 30 |
+| The API version in a request header, `1.0` by default and deprecated with the standard headers | A response can change without breaking the clients that exist, and each answer tells them when the old version ends | 21 |
 | Argon2id for passwords | Memory-hard, the OWASP recommendation; an expansion over the course | — |
 | OpenAPI annotations with Swagger UI and Scalar | The contract clients read, generated from the code | 25 |
 | An Angular web app behind nginx, on the same origin as the API | The refresh cookie stays `SameSite=Strict` and no CORS is needed | — |
