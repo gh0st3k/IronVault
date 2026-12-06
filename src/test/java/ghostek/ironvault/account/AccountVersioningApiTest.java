@@ -72,6 +72,47 @@ class AccountVersioningApiTest {
                 .andExpect(header().string("Link", containsString("rel=\"sunset\"")));
     }
 
+    // The breaking change of 2.0: balance and currency become one object
+    @Test
+    void getByIban_version2_returnsTheBalanceAsAnObjectWithoutDeprecation() throws Exception {
+        long customerId = registerCustomer();
+        String iban = openAccount(customerId);
+
+        mockMvc.perform(get("/api/accounts/{iban}", iban).with(asCustomer(customerId)).header("API-Version", "2.0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.iban").value(iban))
+                .andExpect(jsonPath("$.type").value("CHECKING"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.balance.amount").value(0))
+                .andExpect(jsonPath("$.balance.currency").value("EUR"))
+                .andExpect(jsonPath("$.currency").doesNotExist())
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.customerId").value(customerId))
+                .andExpect(header().doesNotExist("Deprecation"));
+    }
+
+    @Test
+    void getByIban_version2_anotherCustomersAccount_returns403() throws Exception {
+        long owner = registerCustomer();
+        long other = registerCustomer();
+        String iban = openAccount(owner);
+
+        mockMvc.perform(get("/api/accounts/{iban}", iban).with(asCustomer(other)).header("API-Version", "2.0"))
+                .andExpect(status().isForbidden());
+    }
+
+    // A mapping without a version answers whatever supported version the client asks for
+    @Test
+    void unversionedEndpoint_version2_answersAsUsual() throws Exception {
+        long customerId = registerCustomer();
+        openAccount(customerId);
+
+        mockMvc.perform(get("/api/customers/{id}/accounts", customerId)
+                        .with(asCustomer(customerId)).header("API-Version", "2.0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
     @Test
     void getByIban_unsupportedVersion_returns400Problem() throws Exception {
         long customerId = registerCustomer();
