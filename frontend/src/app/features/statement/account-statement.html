@@ -4,7 +4,7 @@
   <div class="ask">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Month</mat-label>
-      <mat-select aria-label="Month" [value]="month()" (valueChange)="month.set($event)">
+      <mat-select [value]="month()" (valueChange)="month.set($event)">
         @for (option of months; track option.value) {
           <mat-option [value]="option.value">{{ option.label }}</mat-option>
         }
