@@ -33,7 +33,7 @@ frontend/
     core/                    auth (session, interceptor, guards), error handling, shell       Hugo
     shared/                  pipes and small components every feature uses                    Hugo
     features/
-      auth/  customer/  notification/  exchange/                                              Hugo
+      auth/  customer/  exchange/                                                             Hugo
       account/  card/  transaction/                                                           Nico
 ```
 
