@@ -243,6 +243,16 @@ Authorization: Bearer {{token}}
 GET http://localhost:8080/api/accounts/ES8099990001450000000001/transactions/feed?limit=2
 Authorization: Bearer {{token}}
 
+### Exchange rates from EUR: 200 {"base": "EUR", "rates": {"USD": ..., "GBP": ...}, "fetchedAt": ...}, any logged-in user.
+# The provider is a slow mock that fails 30% of the time: the retries hide most failures, and when all four
+# calls fail the answer is 503 with Retry-After: 30. A missing or unknown base is 400
+GET http://localhost:8080/api/exchange-rates?base=EUR
+Authorization: Bearer {{token}}
+
+### The same again within 60 s: answered from the cache, at once and with the same rates and fetchedAt
+GET http://localhost:8080/api/exchange-rates?base=EUR
+Authorization: Bearer {{token}}
+
 ### Live notifications (Server-Sent Events): the connection stays open. First "connected", then "transfer-received"
 # and "transfer-sent" for the customer's own transfers, and a ":heartbeat" comment every 20 s. Customers only (admin 403)
 GET http://localhost:8080/api/notifications/stream
