@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 // Every movement of money changes a balance and writes its ledger row in the same transaction (course page
@@ -109,6 +110,24 @@ public class TransactionService {
         List<Transaction> page = more ? rows.subList(0, limit) : rows;
         Long nextCursor = more ? page.getLast().getId() : null;
         return new TransactionFeed(page.stream().map(TransactionResponse::from).toList(), nextCursor);
+    }
+
+    // The two reads below are for other modules (the statement job), so they ask this service and not our
+    // repository. No @PreAuthorize: the job runs on an @Async thread with no logged-in user, after
+    // StatementService.request already checked the caller. Same idea as AccountService.getEntityByIban
+
+    // The balance an account had just before a moment: the balanceAfter of the last movement before it, or 0
+    @Transactional(readOnly = true)
+    public BigDecimal balanceBefore(Long accountId, OffsetDateTime moment) {
+        return transactionRepository.findFirstByAccountIdAndCreatedAtBeforeOrderByIdDesc(accountId, moment)
+                .map(Transaction::getBalanceAfter)
+                .orElse(BigDecimal.ZERO);
+    }
+
+    // The movements of an account between two moments, both included, oldest first
+    @Transactional(readOnly = true)
+    public List<Transaction> movementsBetween(Long accountId, OffsetDateTime from, OffsetDateTime to) {
+        return transactionRepository.findByAccountIdAndCreatedAtBetweenOrderByIdAsc(accountId, from, to);
     }
 
     // A frozen or closed account keeps its money where it is: the request is understood but breaks a rule (409)
