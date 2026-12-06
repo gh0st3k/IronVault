@@ -11,6 +11,7 @@ import { AccountStatement, recentMonths, STATEMENT_POLLING } from './account-sta
 import { StatementResponse } from './models';
 
 const IBAN = 'ES8099990001450000000001';
+const OTHER_IBAN = 'ES1099990001410000000002';
 const ASK = (month: string) => `/api/accounts/${IBAN}/statements?month=${month}`;
 
 const ACCOUNT: AccountResponse = {
@@ -247,6 +248,25 @@ describe('AccountStatement', () => {
 
     expect(page().querySelector('[role="alert"]')).toBeNull();
     expect(figures()).toHaveLength(5);
+  });
+
+  it('starts again on another account, whatever the first one was waiting for', async () => {
+    await ask();
+    backend.expectOne(ASK(lastMonth.value)).flush(pending(lastMonth.value));
+    await settle();
+    const stillReading = backend.expectOne('/api/statements/7');
+
+    fixture.componentRef.setInput('account', { ...ACCOUNT, iban: OTHER_IBAN });
+    await settle();
+
+    expect(button('Get statement').disabled).toBe(false);
+    expect(page().querySelector('.result')?.textContent?.trim()).toBe('');
+
+    stillReading.flush(ready(lastMonth.value));
+    await settle();
+
+    expect(figures()).toEqual([]);
+    expect(button('Get statement').disabled).toBe(false);
   });
 
   it('says so when the statement could not be built', async () => {

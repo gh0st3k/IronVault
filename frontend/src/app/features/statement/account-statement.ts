@@ -81,7 +81,13 @@ export class AccountStatement {
     computation: () => undefined,
   });
   protected readonly problem = linkedSignal({ source: this.iban, computation: () => '' });
-  protected readonly busy = signal(false);
+  // The request the page is waiting for, if any. It belongs to one account, so another account starts
+  // with none. A newer request replaces it, and the older one then stops reading and leaves the page alone
+  private readonly waitingFor = linkedSignal<string, object | undefined>({
+    source: this.iban,
+    computation: () => undefined,
+  });
+  protected readonly busy = computed(() => this.waitingFor() !== undefined);
 
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
@@ -95,45 +101,47 @@ export class AccountStatement {
     const iban = this.iban();
     this.problem.set('');
     this.statement.set(undefined);
-    await this.whileBusy(iban, async () => {
+    await this.whileBusy(async (request) => {
       const asked = await this.api.request(iban, this.month());
-      if (this.iban() === iban) {
+      if (this.waitingFor() === request) {
         this.statement.set(asked);
-        await this.follow(asked, iban);
+        await this.follow(asked, request);
       }
     });
   }
 
   protected async checkAgain(statement: StatementResponse): Promise<void> {
-    const iban = this.iban();
     this.problem.set('');
-    await this.whileBusy(iban, () => this.follow(statement, iban));
+    await this.whileBusy((request) => this.follow(statement, request));
   }
 
-  private async whileBusy(iban: string, work: () => Promise<void>): Promise<void> {
-    this.busy.set(true);
+  private async whileBusy(work: (request: object) => Promise<void>): Promise<void> {
+    const request = {};
+    this.waitingFor.set(request);
     try {
-      await work();
+      await work(request);
     } catch (error) {
-      if (this.iban() === iban) {
+      if (this.waitingFor() === request) {
         this.problem.set(problemMessage(error));
       }
     } finally {
-      this.busy.set(false);
+      if (this.waitingFor() === request) {
+        this.waitingFor.set(undefined);
+      }
     }
   }
 
   // Reads the statement again until the bank has finished it, at most maxReads times. It stops when
-  // the page is gone or shows another account
-  private async follow(statement: StatementResponse, iban: string): Promise<void> {
+  // the page is gone, shows another account or waits for a newer request
+  private async follow(statement: StatementResponse, request: object): Promise<void> {
     let current = statement;
     for (let reads = 0; current.status === 'PENDING' && reads < this.polling.maxReads; reads++) {
       await new Promise((resolve) => setTimeout(resolve, this.polling.delayMs));
-      if (this.destroyed || this.iban() !== iban) {
+      if (this.destroyed || this.waitingFor() !== request) {
         return;
       }
       current = await this.api.get(current.id);
-      if (this.iban() !== iban) {
+      if (this.waitingFor() !== request) {
         return;
       }
       this.statement.set(current);
