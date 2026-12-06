@@ -1,0 +1,135 @@
+# Demo script
+
+The presentation is on Wed 9 Dec, 15 minutes and 5 of questions, half each. The demo runs on one laptop
+from a fresh database, so every IBAN and balance below is the same each time. The requests that the web app
+does not show are in [`demo.http`](demo.http), numbered like the steps here.
+
+## Before the class (30 minutes before)
+
+1. Stop every container that is not IronVault (`docker ps`). Logging in hashes with Argon2id (64 MB, three
+   passes): on a quiet machine it takes 0.2 s, next to other busy containers it reached 3.5 s.
+2. Start from an empty database, so the demo data loads:
+
+   ```
+   docker compose --profile app down -v
+   docker compose --profile app up --build -d
+   docker compose --profile app logs api | grep "Demo data"
+   ```
+
+   The last line must say `Demo data loaded`. If it says `Demo data not loaded`, the database was not empty:
+   run the two commands again.
+3. Window A, a normal browser window: http://localhost:4200, log in as Ana. Window B, a private window or
+   another browser profile: log in as Bruno. The session cookie is per browser, so two customers in two tabs of
+   one window would share it. Zoom both to 125 % for the projector.
+4. Other tabs: the README on GitHub (architecture diagram), http://localhost:8080/scalar (API docs), and the
+   IDE with `docs/demo.http` open and its step 0 run (it logs everyone in and keeps the tokens).
+5. Log in before the talk, not during it: logins are limited to 5 a minute per address, and every window on
+   the laptop has the same one.
+
+## The data
+
+Password of the three customers: `IronVault-Demo-26`. Administrator: `admin@ironvault.example` /
+`IronVault-Admin-26`.
+
+| Customer | Email | Accounts (fresh database) | Card |
+|---|---|---|---|
+| Ana García López (id 1, DNI) | `ana@ironvault.example` | `ES80 9999 0001 4500 0000 0001` checking EUR 886.45, `ES10 9999 0001 4100 0000 0002` savings EUR 450.00 | on the checking account |
+| Bruno Costa (id 2, passport) | `bruno@ironvault.example` | `ES88 9999 0001 4400 0000 0003` checking EUR 1,660.20, `ES42 9999 0001 4900 0000 0004` checking USD 455.00 | on the EUR account |
+| Carla Méndez Rivas (id 3, NIE) | `carla@ironvault.example` | `ES96 9999 0001 4300 0000 0005` checking EUR 1,834.60 | none |
+
+Each customer has a month of salary, rent, shopping and transfers between them.
+
+## Timeline
+
+| Time | Who | What |
+|---|---|---|
+| 0:00 | Hugo | What IronVault is and the architecture diagram: modules by feature, events between them, one database, the web app behind nginx |
+| 1:30 | Hugo | H1 to H6: customers, security, money and the web app |
+| 7:00 | Nico | N1 to N5: accounts, cards and the course-topic extras |
+| 13:00 | Hugo | How we know it works: the tests with Testcontainers, CI on every PR, the OpenAPI docs |
+| 14:00 | Nico | What a v2 would add, and questions |
+
+## Hugo
+
+**H1. Ana's bank** (window A). Accounts: two accounts and what each holds. Open the checking account: the
+balance and the recent activity, newest first. *REST resources and JPA relations, pages 11 and 14.*
+
+**H2. Finding a movement** (window A). Transactions: type `Withdrawal`, then "Description contains"
+`super`. The filters are a Query by Example and the list comes in pages. *Pages 12 and 13.*
+
+**H3. A transfer arrives live.** In window A, Transfers, new transfer: from the checking account to
+`ES88 9999 0001 4400 0000 0003`, 25.00, "Coffee". Review it, send it: the reference and the new balance
+(861.45). In window B, Bruno's bell shows one unread within a second; open it. Both balances, the transfer
+and its two ledger rows change in one `@Transactional` method; `TransferCompleted` is published, and the
+notification goes out only after the commit (`@TransactionalEventListener(AFTER_COMMIT)`) through an
+`SseEmitter`. *Pages 23, 24 and 28.*
+
+**H4. When the bank says no** (window A). A transfer of 5,000.00 to Bruno: "Insufficient funds", 422. One to
+Bruno's dollar account `ES42 9999 0001 4900 0000 0004`: 409, the currencies differ. Every error is a Problem
+Details body, the web app shows its `detail`. *Pages 17 and 18, Tema 3 status codes.*
+
+**H5. Who may see what** (`demo.http`, step H5). Ana reads Bruno's account: 403. No token: 401. Ana lists
+all customers: 403; the administrator: 200. The JWT carries the customer id and the roles, and
+`@PreAuthorize` on the services decides. *Page 26.*
+
+**H6. Sending the same transfer twice** (`demo.http`, step H6). The same `Idempotency-Key` twice: the same
+transfer comes back and the money moves once. The same key with another amount: 422. Under concurrency
+`@Version` on the account turns a lost update into a 409; `TransferApiTest` sends ten transfers at the same
+time and checks that no money appears or disappears.
+
+## Nico
+
+**N1. A new account** (window A). Accounts, open an account: savings in USD. It appears with a Spanish IBAN
+whose check digits are computed with mod-97; the API answered 201 with its `Location`. *Pages 11 and 18.*
+
+**N2. A card** (window A). On the new account, issue a card: only the last four digits and the expiry
+ever leave the server. Block it, unblock it. *Tema 3: no internal data in responses.*
+
+**N3. Two views of one account** (`demo.http`, step N3). The list of Ana's accounts has five fields per
+account, the detail of one has seven: the same record, two `@JsonView` views. *Page 19.*
+
+**N4. Closing** (window A, then `demo.http` step N4). Close the new, empty account: 204. Ana's checking
+account still has money: 409. Ana herself still has open accounts, so closing her profile is 409 too.
+
+**N5. The course-topic extras** (`demo.http`, steps N5). Each one only if it is merged by the freeze:
+
+- exchange rates (#63): the second call comes from the Caffeine cache with the same `fetchedAt`; the
+  provider is a mock that fails 30 % of the time, and `@Retryable` hides it. *Pages 22 and 29.*
+- monthly statements (#52): 202 with a `Location`, then the statement goes from PENDING to READY, built
+  with `@Async`. *Pages 18 and 20.*
+- audit log (#50): the administrator sees the transfer of H3, written after its commit. *Page 24.*
+- API versions (#64): the same account with `API-Version: 1.0` and `2.0`, and the deprecation headers of
+  1.0. *Page 21.*
+- standing orders (#51): an order for today is paid by `@Scheduled` within a minute, and Bruno's bell
+  rings. *Page 20.*
+- MCP server (#54): `tools/call get_balance` with Ana's token. *Page 28.*
+- rate limiting (#65), always last: six wrong logins and the sixth is 429 with `Retry-After`. It blocks
+  logins from the laptop for up to a minute, which is why it goes at the end. *Page 30.*
+
+## Plan B
+
+| What goes wrong | What to do |
+|---|---|
+| The images do not build at the faculty (no network) | Build at home the night before: once built, nothing in the demo needs the network. The exchange rate provider is a mock inside the API |
+| Only the web app fails | The API still answers on 8080: the same steps with `docs/demo.http` and Scalar |
+| Nothing starts | The backup video recorded at the rehearsal |
+| `Demo data not loaded` in the API log | `docker compose --profile app down -v`, then `up --build -d` again: one minute |
+| 8080 or 4200 are taken | `API_PORT` or `WEB_PORT` in a `.env` next to `compose.yaml`; `docs/demo.http` then needs the new API port |
+| Bruno's bell does not ring in H3 | Reload Bruno's accounts: the 25.00 is there, because the transfer committed. Then say why the stream is live: the notification is sent after the commit |
+| A login takes seconds | Other containers are running: stop them. Argon2id is slow on purpose, against password guessing |
+| A login answers 429 | Six logins in a minute from the laptop: wait the `Retry-After` seconds. Open sessions keep working, refreshing is not limited |
+| A token expired in `demo.http` (401) | Run step 0c: new tokens without logging in again |
+
+## Rehearsal (Tue 8 Dec, after the 18:00 freeze)
+
+1. Fresh clone of `main` in another folder, then "Before the class" from step 1, with a stopwatch.
+2. Every step in order, with the extras merged by then; note the time of each in the table below.
+3. Record the whole demo once as the backup video.
+4. Fix what failed in a `fix:` PR, and change this script where the real demo differs from it.
+
+| Part | Planned | Rehearsal | Fix needed |
+|---|---|---|---|
+| Introduction and architecture | 1:30 | | |
+| H1 to H6 | 5:30 | | |
+| N1 to N5 | 6:00 | | |
+| Tests, CI, docs, closing | 2:00 | | |

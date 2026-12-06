@@ -1,0 +1,108 @@
+### The requests of the demo (docs/demo.md), against the compose stack on a fresh database.
+# Run step 0 just before the talk. Access tokens last 15 minutes: if more have passed, run 0c (it uses the
+# refresh cookie, so it does not count as a login)
+
+### 0a. Log in as Ana: keep her access token and refresh cookie
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "ana@ironvault.example",
+  "password": "IronVault-Demo-26"
+}
+
+> {%
+    client.global.set("ana", response.body.accessToken);
+    client.global.set("anaRefresh", response.headers.valueOf("Set-Cookie").split(";")[0].split("=")[1]);
+%}
+
+### 0b. Log in as the administrator
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@ironvault.example",
+  "password": "IronVault-Admin-26"
+}
+
+> {%
+    client.global.set("admin", response.body.accessToken);
+    client.global.set("adminRefresh", response.headers.valueOf("Set-Cookie").split(";")[0].split("=")[1]);
+%}
+
+### 0c. New tokens for both from their refresh cookies (each cookie works once: it rotates)
+POST http://localhost:8080/api/auth/refresh
+Cookie: refresh_token={{anaRefresh}}
+
+> {%
+    client.global.set("ana", response.body.accessToken);
+    client.global.set("anaRefresh", response.headers.valueOf("Set-Cookie").split(";")[0].split("=")[1]);
+%}
+
+###
+POST http://localhost:8080/api/auth/refresh
+Cookie: refresh_token={{adminRefresh}}
+
+> {%
+    client.global.set("admin", response.body.accessToken);
+    client.global.set("adminRefresh", response.headers.valueOf("Set-Cookie").split(";")[0].split("=")[1]);
+%}
+
+### H5. Ana reads Bruno's account: 403
+GET http://localhost:8080/api/accounts/ES8899990001440000000003
+Authorization: Bearer {{ana}}
+
+### H5. No token at all: 401, with WWW-Authenticate: Bearer
+GET http://localhost:8080/api/accounts/ES8099990001450000000001
+
+### H5. Ana lists every customer: 403, only an administrator may
+GET http://localhost:8080/api/customers
+Authorization: Bearer {{ana}}
+
+### H5. The administrator does: 200, a page of customers
+GET http://localhost:8080/api/customers?page=0&size=5
+Authorization: Bearer {{admin}}
+
+### H6. Ana sends Carla 10.00: 201. Send it again: the same transfer (same id), and the money moves once
+POST http://localhost:8080/api/transfers
+Authorization: Bearer {{ana}}
+Content-Type: application/json
+Idempotency-Key: 9b2e4f60-1c3d-4a5b-8e7f-0a1b2c3d4e5f
+
+{
+  "fromIban": "ES8099990001450000000001",
+  "toIban": "ES9699990001430000000005",
+  "amount": 10.00,
+  "description": "Book"
+}
+
+### H6. The same key with another amount: 422, the key belongs to the first transfer
+POST http://localhost:8080/api/transfers
+Authorization: Bearer {{ana}}
+Content-Type: application/json
+Idempotency-Key: 9b2e4f60-1c3d-4a5b-8e7f-0a1b2c3d4e5f
+
+{
+  "fromIban": "ES8099990001450000000001",
+  "toIban": "ES9699990001430000000005",
+  "amount": 99.00,
+  "description": "Book"
+}
+
+### N3. Ana's accounts, summary view: iban, type, currency, balance and status
+GET http://localhost:8080/api/customers/1/accounts
+Authorization: Bearer {{ana}}
+
+### N3. One account, detail view: the same fields plus createdAt and customerId
+GET http://localhost:8080/api/accounts/ES8099990001450000000001
+Authorization: Bearer {{ana}}
+
+### N4. Close Ana's checking account: 409, it still has money
+DELETE http://localhost:8080/api/accounts/ES8099990001450000000001
+Authorization: Bearer {{ana}}
+
+### N4. Close Ana's profile: 409, she still has open accounts
+DELETE http://localhost:8080/api/customers/1
+Authorization: Bearer {{ana}}
+
+### N5. The extras: their requests are added here as each one is merged (#63, #52, #50, #64, #51, #54, #65)
