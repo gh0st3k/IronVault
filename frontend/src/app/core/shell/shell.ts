@@ -23,7 +23,6 @@ const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Cards', path: '/cards', icon: 'credit_card' },
   { label: 'Transactions', path: '/transactions', icon: 'swap_horiz' },
   { label: 'Exchange', path: '/exchange', icon: 'currency_exchange' },
-  { label: 'Notifications', path: '/notifications', icon: 'notifications' },
 ];
 
 // Below this width the rail folds away behind a menu button (README, "Layout")
