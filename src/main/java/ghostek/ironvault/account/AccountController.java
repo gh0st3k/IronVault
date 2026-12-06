@@ -3,6 +3,7 @@ package ghostek.ironvault.account;
 import com.fasterxml.jackson.annotation.JsonView;
 import ghostek.ironvault.account.dto.AccountRequest;
 import ghostek.ironvault.account.dto.AccountResponse;
+import ghostek.ironvault.account.dto.AccountV2Response;
 import ghostek.ironvault.account.dto.AccountViews;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -58,11 +59,20 @@ public class AccountController {
         return accountService.listByCustomer(customerId);
     }
 
-    // GET /api/accounts/{iban}: 200 with the account, or 404 as ProblemDetail
-    @GetMapping("/accounts/{iban}")
+    // GET /api/accounts/{iban}: 200 with the account, or 404 as ProblemDetail.
+    // version = "1.0": Spring calls this method only for version 1.0 of the API-Version header, which is also
+    // the default when the header is missing (common.config.ApiVersionConfig, course page 21)
+    @GetMapping(path = "/accounts/{iban}", version = "1.0")
     @JsonView(AccountViews.Detail.class)
     public AccountResponse getByIban(@PathVariable String iban) {
         return accountService.getByIban(iban);
+    }
+
+    // The same account in version 2.0, where balance and currency are one object. Same service call, so the
+    // same access rule and the same 404
+    @GetMapping(path = "/accounts/{iban}", version = "2.0")
+    public AccountV2Response getByIbanV2(@PathVariable String iban) {
+        return AccountV2Response.from(accountService.getByIban(iban));
     }
 
     // DELETE /api/accounts/{iban}: closes the account and keeps the record. 204 also when it was already
