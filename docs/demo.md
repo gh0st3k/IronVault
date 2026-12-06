@@ -93,8 +93,9 @@ account still has money: 409. Ana herself still has open accounts, so closing he
 
 **N5. The course-topic extras** (`demo.http`, steps N5). Each one only if it is merged by the freeze:
 
-- exchange rates (#63): the second call comes from the Caffeine cache with the same `fetchedAt`; the
-  provider is a mock that fails 30 % of the time, and `@Retryable` hides it. *Pages 22 and 29.*
+- exchange rates (#63, in window A): Exchange, EUR. The first read can take a second or two: the provider
+  is a mock that fails 30 % of the time, and `@Retryable` tries again. Refresh: the rates come back at
+  once with the same provider time, from the Caffeine cache. *Pages 22 and 29.*
 - monthly statements (#52): 202 with a `Location`, then the statement goes from PENDING to READY, built
   with `@Async`. *Pages 18 and 20.*
 - audit log (#50): the administrator sees the transfer of H3, written after its commit. *Page 24.*
