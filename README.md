@@ -3,9 +3,9 @@
 A simulated online banking REST API built with Spring Boot, and the web app that uses it, for the course
 Enxeñaría de Servizos (Universidade de Santiago de Compostela, 2026/27).
 
-Customers register, log in, open accounts, get debit cards, deposit, withdraw and transfer money, read their
-history page by page and see a transfer arrive the moment it happens. An administrator can see every
-customer and the audit log of completed transfers.
+Customers register, log in, open accounts, get debit cards, deposit, withdraw and transfer money, set up
+standing orders that the bank pays every month, read their history page by page and see a transfer arrive the
+moment it happens. An administrator can see every customer and the audit log of completed transfers.
 
 ## Stack
 
@@ -33,6 +33,7 @@ flowchart LR
         statement["statement<br/>monthly, in the background"]
         exchange["exchange<br/>rates, retries, cache"]
         audit["audit<br/>log of transfers"]
+        standingorder["standingorder<br/>monthly payments,<br/>on a schedule"]
     end
     db[("PostgreSQL")]
     provider["Rate provider<br/>(a mock for now)"]
@@ -48,6 +49,8 @@ flowchart LR
     transaction -.->|TransferCompleted, after commit| audit
     notification -.->|Server-Sent Events| web
     statement -->|ledger of the month| transaction
+    standingorder -->|TransferService| transaction
+    standingorder -->|AccountService| account
     exchange -->|retries, at most 5 at once| provider
     api --> db
 ```
@@ -71,6 +74,13 @@ are looser links:
 - `statement` builds a monthly statement on another thread: the request saves it as `PENDING` and answers
   `202 Accepted` with its `Location`, and an `@Async` method adds up the month's ledger and marks it `READY`
   (pages 18 and 20).
+- `standingorder` pays each order on its day without anyone calling the API. A `@Scheduled` job finds the
+  orders that are due and makes a normal transfer for each through `TransferService`, so the balances, the
+  ledger, the notification and the audit log work as for any other transfer. The job has no logged-in user,
+  so it runs each payment as the order's owner, and it makes the `Idempotency-Key` from the order and its
+  date: a run repeated for the same date pays once. Each order has its own transactions, so one that fails
+  (no funds, a closed account) is marked `FAILED` and the rest go on. The cron is a property: every minute
+  here, so a payment can be seen happening, where a real bank would run it once a day (pages 20 and 28).
 - `exchange` reads rates from a provider that is slow and fails now and then (a mock in this version).
   `@Retryable` tries again with growing delays, `@ConcurrencyLimit` keeps at most five calls at once, and
   `@Cacheable` keeps each answer for a minute in Caffeine. If the provider still fails, the client gets a
@@ -212,6 +222,9 @@ its body, and `src/request.http` has a request for each.
 | `GET` | `/api/transactions/{id}` | The owner of its account or an admin. `200` |
 | `POST` | `/api/transfers` | The owner of the source account; anyone may receive. `Idempotency-Key` header (a UUID) and `{fromIban, toIban, amount, description}` → `201` + `Location`. The same key again returns the same transfer and moves nothing; the same key with another transfer is `422`. `400` same account, invalid destination IBAN or no key; `403` not the owner of `fromIban`; `404` unknown destination; `409` different currencies, an account not active or a change to the same account at the same time; `422` insufficient funds |
 | `GET` | `/api/transfers/{id}` | Either side or an admin. `200` |
+| `POST` | `/api/accounts/{iban}/standing-orders` | The owner only (an admin gets `403`). `{toIban, amount, description, dayOfMonth}`, with the day from 1 to 28 so every month has it → `201` + `Location` `/api/standing-orders/{id}`, with `nextRunOn`: today when the day matches. `400` invalid field, invalid destination or same account; `409` closed account |
+| `GET` | `/api/accounts/{iban}/standing-orders` | The owner or an admin. `200` with the active orders, oldest first, each with `nextRunOn`, `lastRunOn` and `lastStatus` (`PAID` or `FAILED`); `[]` when there is none |
+| `DELETE` | `/api/standing-orders/{id}` | The owner of its account or an admin. `204`, also when already cancelled; the order stays as a record with `cancelledAt` and is not paid again |
 | `GET` | `/api/audit-log?page=0&size=20` | Admin only (`403` for a customer). `200` with one page, newest first: one line per completed transfer with its id, both IBANs, the amount and currency, when it completed and when the line was written |
 | `GET` | `/api/accounts/{iban}/transactions?page=0&size=20&type=DEPOSIT&description=rent` | The owner or an admin. `200` with one page, newest first, 20 by default and 100 at most. `type` must match and `description` must contain the text, whatever the case (Query by Example) |
 | `GET` | `/api/accounts/{iban}/transactions/feed?cursor=&limit=20` | The same history as a cursor feed for infinite scrolling: `200` with `{data, nextCursor}`; send `nextCursor` back as `cursor` for the older ones. `limit` from 1 to 100, `400` outside |
@@ -284,6 +297,7 @@ answer says so in its headers: `Deprecation` (RFC 9745) with the date it became 
 | A customer gets `403` for any record that is not theirs, even one that does not exist | A `404` would tell them which ids exist | 26 |
 | Refresh token in an `HttpOnly` cookie, rotated on every use | No script can read it, and a stolen copy ends the whole login | 26 (rotation; the cookie is our addition) |
 | Statements built with `@Async` behind a `202 Accepted` | A slow job does not hold the request; the client asks the `Location` until it is ready | 18, 20 |
+| Standing orders paid by a `@Scheduled` job as normal transfers, with an `Idempotency-Key` made from the order and its date | Everything a transfer does comes for free, and a run repeated for the same date never pays twice | 20 |
 | Exchange rates through `@Retryable` and `@ConcurrencyLimit`, cached a minute in Caffeine | A slow, failing provider is called at most once a minute per currency, and an outage is a `503` the client can retry | 22, 29 |
 | Rate limits in a servlet filter with Bucket4j token buckets | Slows down password guessing and runaway clients; the filter runs after the security chain, so transfers are counted per customer | 30 |
 | The API version in a request header, `1.0` by default and deprecated with the standard headers | A response can change without breaking the clients that exist, and each answer tells them when the old version ends | 21 |
@@ -307,6 +321,7 @@ src/main/java/ghostek/ironvault/
 ├── statement/      monthly statements, built in the background
 ├── exchange/       exchange rates: provider, retries, cache
 ├── audit/          audit log of completed transfers, written after commit
+├── standingorder/  monthly payments, made by a scheduled job
 ├── common/         errors, security, OpenAPI setup, JSON Patch, rate limiting
 └── demo/           demo data for the demo profile
 src/main/resources/db/migration/   Flyway migrations
@@ -324,7 +339,7 @@ compose.yaml, Dockerfile, frontend/Dockerfile   everything with one command
 | | Modules |
 |---|---|
 | Hugo ([@gh0st3k](https://github.com/gh0st3k)) | customers, authentication, notifications, money movements (deposits, withdrawals, transfers, history), the web app, shared configuration |
-| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras: account views, exchange rates, rate limiting, statements, the audit log and API versions; in progress: standing orders, MCP server |
+| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras: account views, exchange rates, rate limiting, statements, the audit log, API versions and standing orders; in progress: the MCP server |
 
 Every change reaches `main` through a pull request with a green build. The plan, with its sprints, is in
 `docs/team/PLAN.md`, and each task is a GitHub issue.
