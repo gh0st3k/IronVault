@@ -9,10 +9,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.json.JsonMapper;
@@ -30,6 +33,14 @@ import java.util.concurrent.TimeUnit;
 // transfer is already known here
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
+
+    // The two limited routes, matched the way Spring Security and Spring MVC match a path: decoded first.
+    // Comparing getRequestURI() with a literal is not enough: it is the path as the client wrote it, and
+    // "/api/auth/%6Cogin" still reaches the login ("%6C" is "l") while looking like another route
+    private static final RequestMatcher LOGIN =
+            PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/login");
+    private static final RequestMatcher TRANSFER =
+            PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/transfers");
 
     // One token bucket per client and route. The buckets live in this instance's memory: with several
     // instances of the API each would count on its own, and a shared store (Redis, for example) would be needed
@@ -104,10 +115,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private static boolean isLogin(HttpServletRequest request) {
-        return "POST".equals(request.getMethod()) && "/api/auth/login".equals(request.getRequestURI());
+        return LOGIN.matches(request);
     }
 
     private static boolean isTransfer(HttpServletRequest request) {
-        return "POST".equals(request.getMethod()) && "/api/transfers".equals(request.getRequestURI());
+        return TRANSFER.matches(request);
     }
 }
