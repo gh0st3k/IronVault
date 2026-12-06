@@ -57,6 +57,7 @@
   --iv-topbar-height: 4rem;
   --iv-rail-width: 15rem;
   --iv-content-max-width: 72rem;
+  --iv-bell-menu-width: 28rem;
   --iv-motion-duration: 150ms;
 }
 
@@ -182,6 +183,12 @@ h3 {
 }
 
 // A white panel on the paper: lists, forms and summaries each sit in one
+// The bell's menu opens in an overlay, outside its component, so its width is set here. Material stops
+// a menu at 280px: too narrow for "from ES80 9999 0001 4500 0000 0001" with its time on one line
+.mat-mdc-menu-panel.bell-menu {
+  max-width: min(var(--iv-bell-menu-width), calc(100vw - var(--iv-space-6)));
+}
+
 .iv-panel {
   box-sizing: border-box;
   padding: var(--iv-space-5);

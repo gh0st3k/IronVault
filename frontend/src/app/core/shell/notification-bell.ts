@@ -79,11 +79,13 @@ import { Notifications } from '../notifications/notifications';
       gap: var(--iv-space-1);
     }
 
+    // On a phone the menu is narrower than a line: the amount or the time then go below
     .entry__line {
       display: flex;
+      flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
-      gap: var(--iv-space-4);
+      column-gap: var(--iv-space-4);
     }
 
     .entry__what {
