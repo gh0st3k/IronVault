@@ -26,12 +26,14 @@ export interface MonthOption {
   readonly label: string;
 }
 
-// The month so far and the eleven before it, newest first, as the API writes them ("2026-11")
+// The month so far and the eleven before it, newest first, as the API writes them ("2026-11"). Counted
+// in UTC, like the bank: it refuses a month that has not started there, and around midnight on the first
+// day the browser's own month can be another one
 export function recentMonths(today: Date, locale: string): MonthOption[] {
   return Array.from({ length: 12 }, (_, back) => {
-    const first = new Date(today.getFullYear(), today.getMonth() - back, 1);
-    const value = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}`;
-    const label = formatDate(first, 'MMMM y', locale);
+    const first = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - back, 1));
+    const value = `${first.getUTCFullYear()}-${String(first.getUTCMonth() + 1).padStart(2, '0')}`;
+    const label = formatDate(first, 'MMMM y', locale, 'UTC');
     return { value, label: back === 0 ? `${label}, so far` : label };
   });
 }

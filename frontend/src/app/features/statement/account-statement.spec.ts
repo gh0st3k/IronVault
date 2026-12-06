@@ -41,7 +41,7 @@ function ready(month: string): StatementResponse {
 
 describe('recentMonths', () => {
   it('starts with the month so far, then the eleven before it', () => {
-    const months = recentMonths(new Date(2026, 11, 6), 'en-US');
+    const months = recentMonths(new Date('2026-12-06T10:00:00Z'), 'en-US');
 
     expect(months).toHaveLength(12);
     expect(months[0]).toEqual({ value: '2026-12', label: 'December 2026, so far' });
@@ -50,9 +50,19 @@ describe('recentMonths', () => {
   });
 
   it('goes back across the new year', () => {
-    const months = recentMonths(new Date(2027, 0, 15), 'en-US');
+    const months = recentMonths(new Date('2027-01-15T10:00:00Z'), 'en-US');
 
     expect(months[1]).toEqual({ value: '2026-12', label: 'December 2026' });
+  });
+
+  // The bank counts months in UTC and refuses one that has not started there. Around midnight on the
+  // first day the browser's own month can be the next one, or still the one before
+  it('counts the months in UTC, as the bank does', () => {
+    const lastMinutesOfNovember = recentMonths(new Date('2026-11-30T23:30:00Z'), 'en-US');
+    const firstMinutesOfDecember = recentMonths(new Date('2026-12-01T00:30:00Z'), 'en-US');
+
+    expect(lastMinutesOfNovember[0]).toEqual({ value: '2026-11', label: 'November 2026, so far' });
+    expect(firstMinutesOfDecember[0]).toEqual({ value: '2026-12', label: 'December 2026, so far' });
   });
 });
 
