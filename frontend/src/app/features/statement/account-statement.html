@@ -1,0 +1,89 @@
+<section class="statement" aria-labelledby="statement-heading">
+  <h2 id="statement-heading">Monthly statement</h2>
+
+  <div class="ask">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Month</mat-label>
+      <mat-select [value]="month()" (valueChange)="month.set($event)">
+        @for (option of months; track option.value) {
+          <mat-option [value]="option.value">{{ option.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <button matButton="outlined" type="button" [disabled]="busy()" (click)="ask()">
+      <mat-icon aria-hidden="true">receipt_long</mat-icon>
+      Get statement
+    </button>
+  </div>
+
+  @if (problem()) {
+    <p class="iv-message iv-message--problem" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      <span>{{ problem() }}</span>
+    </p>
+  }
+
+  <!-- Always on the page, so a screen reader hears the statement change from pending to ready -->
+  <div class="result" aria-live="polite">
+    @if (statement(); as current) {
+      @switch (current.status) {
+        @case ('PENDING') {
+          <div class="pending iv-panel">
+            @if (busy()) {
+              <mat-progress-bar mode="indeterminate" aria-label="Building the statement" />
+              <p>Building the statement in the background…</p>
+            } @else {
+              <!-- After a failed read the problem above says what happened; this is for a slow bank -->
+              @if (!problem()) {
+                <p>It is taking longer than usual.</p>
+              }
+              <button matButton="outlined" type="button" (click)="checkAgain(current)">
+                Check again
+              </button>
+            }
+          </div>
+        }
+        @case ('READY') {
+          <div class="ready iv-panel">
+            <h3>{{ monthLabel(current.month) }}</h3>
+            <dl>
+              <div class="figure">
+                <dt>Opening balance</dt>
+                <dd class="iv-amount">
+                  {{ current.openingBalance | currency: account().currency }}
+                </dd>
+              </div>
+              <div class="figure">
+                <dt>Money in</dt>
+                <dd class="iv-amount iv-amount--credit">
+                  +{{ current.totalIn | currency: account().currency }}
+                </dd>
+              </div>
+              <div class="figure">
+                <dt>Money out</dt>
+                <dd class="iv-amount">−{{ current.totalOut | currency: account().currency }}</dd>
+              </div>
+              <div class="figure closing">
+                <dt>Closing balance</dt>
+                <dd class="iv-amount">
+                  {{ current.closingBalance | currency: account().currency }}
+                </dd>
+              </div>
+              <div class="figure">
+                <dt>Movements</dt>
+                <dd class="iv-amount">{{ current.movementCount }}</dd>
+              </div>
+            </dl>
+            <p class="built">Built at {{ current.readyAt | date: 'HH:mm:ss' }}</p>
+          </div>
+        }
+        @case ('FAILED') {
+          <p class="iv-message iv-message--problem" role="alert">
+            <mat-icon aria-hidden="true">error</mat-icon>
+            <span>The statement could not be built. Ask for it again.</span>
+          </p>
+        }
+      }
+    }
+  </div>
+</section>
