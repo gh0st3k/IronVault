@@ -287,6 +287,33 @@ GET http://localhost:8080/api/notifications/stream
 Authorization: Bearer {{token}}
 Accept: text/event-stream
 
+### MCP server for AI agents: JSON-RPC 2.0 at /mcp with the same token as REST (no token: 401). The tools an agent
+### can call, with their descriptions and input schemas
+POST http://localhost:8080/mcp
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+
+### MCP get_balance on Ana's first account. Another customer's IBAN comes back with "isError": true, no balance
+POST http://localhost:8080/mcp
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+ "params": {"name": "get_balance", "arguments": {"iban": "ES8099990001450000000001"}}}
+
+### MCP list_recent_transactions: the last 3 movements, newest first. limit 1 to 20, 5 when left out
+POST http://localhost:8080/mcp
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+ "params": {"name": "list_recent_transactions", "arguments": {"iban": "ES8099990001450000000001", "limit": 3}}}
+
 ### Close Ana's first account: 204, and again 204 (DELETE is idempotent). 409 while the balance is not zero.
 # The account stays with status CLOSED (GET still answers) and its cards are cancelled
 DELETE http://localhost:8080/api/accounts/ES8099990001450000000001
