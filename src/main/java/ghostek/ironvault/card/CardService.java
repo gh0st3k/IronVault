@@ -36,7 +36,8 @@ public class CardService {
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or @accountAccess.isOwner(#iban, authentication)")
     public CardResponse issue(String iban) {
-        Account account = accountService.getEntityByIban(iban);
+        // FOR SHARE, so a close of this account cannot slip in between this check and the insert (#153)
+        Account account = accountService.getEntityByIbanForShare(iban);
         // A frozen or closed account is understood but breaks a rule: 409, not 400
         if (account.getStatus() != AccountStatus.ACTIVE) {
             throw new BusinessRuleException("Account " + account.getIban() + " is not active and cannot get cards");

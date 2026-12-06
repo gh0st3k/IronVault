@@ -1,6 +1,8 @@
 package ghostek.ironvault.account;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
@@ -20,6 +22,18 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     // CustomerId: Spring follows the customer relation and compares its id
     List<Account> findByCustomerIdOrderByIdAsc(Long customerId);
+
+    // SELECT ... FOR UPDATE: PostgreSQL locks the row until the transaction ends. Closing reads the account
+    // with it first, so a card issued at the same moment waits and then sees the account already CLOSED
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Account a where a.iban = :iban")
+    Optional<Account> findByIbanForUpdate(String iban);
+
+    // SELECT ... FOR SHARE: other readers go on, but a FOR UPDATE (a close) waits for it until the transaction
+    // ends. Issuing a card reads the account with it, so a close at the same moment cancels the new card too
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select a from Account a where a.iban = :iban")
+    Optional<Account> findByIbanForShare(String iban);
 
     // Native SQL because sequences are a PostgreSQL feature that JPQL cannot call
     @Query(value = "SELECT nextval('account_number_seq')", nativeQuery = true)
