@@ -157,7 +157,7 @@ Nico
 
 ### Phase 4 — web app and wrap-up (Sun 13 - Tue 15 Dec)
 - [x] Web app: live notifications (#70), money movements (#74), history (#75), all Hugo's side since 5 Dec
-- [ ] Web app: exchange rates (#71), once #63 is merged
+- [x] Web app: exchange rates (#71), once #63 is merged
 - [x] Demo data (#76), one-command run with Docker Compose (#77), README with architecture and decisions (#78)
 - [ ] Feature freeze: Tue 8 Dec, 18:00 (moved with the presentation)
 - [ ] Slides split 50/50, backup demo video
