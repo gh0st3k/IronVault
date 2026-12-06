@@ -22,8 +22,11 @@ import java.util.UUID;
 import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -69,8 +72,15 @@ class StatementApiTest {
                 .andExpect(jsonPath("$.iban").value(iban))
                 .andExpect(jsonPath("$.month").value(THIS_MONTH))
                 .andExpect(jsonPath("$.status").value("PENDING"))
-                .andExpect(jsonPath("$.totalIn").isEmpty())
                 .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                // While PENDING the figures have no value yet, so their keys are left out, not sent as null.
+                // doesNotExist() also passes for a null value, so the body text is checked for the key itself
+                .andExpect(content().string(not(containsString("\"openingBalance\""))))
+                .andExpect(content().string(not(containsString("\"closingBalance\""))))
+                .andExpect(content().string(not(containsString("\"totalIn\""))))
+                .andExpect(content().string(not(containsString("\"totalOut\""))))
+                .andExpect(content().string(not(containsString("\"movementCount\""))))
+                .andExpect(content().string(not(containsString("\"readyAt\""))))
                 .andReturn();
 
         long id = ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
@@ -98,6 +108,26 @@ class StatementApiTest {
         assertThat(JsonPath.<Number>read(body, "$.closingBalance").doubleValue()).isEqualTo(120.0);
         assertThat(JsonPath.<Integer>read(body, "$.movementCount")).isEqualTo(3);
         assertThat((String) JsonPath.read(body, "$.readyAt")).isNotEmpty();
+    }
+
+    // A month without movements: every figure is there, and 0.00 is a value, not a null to leave out
+    @Test
+    void poll_noMovements_isReadyWithEveryFigureAtZero() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+
+        String location = requestStatement(ana, iban);
+        pollUntilDone(ana, location);
+
+        mockMvc.perform(get(location).with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("READY"))
+                .andExpect(jsonPath("$.openingBalance").value(0.0))
+                .andExpect(jsonPath("$.closingBalance").value(0.0))
+                .andExpect(jsonPath("$.totalIn").value(0.0))
+                .andExpect(jsonPath("$.totalOut").value(0.0))
+                .andExpect(jsonPath("$.movementCount").value(0))
+                .andExpect(jsonPath("$.readyAt").isNotEmpty());
     }
 
     @Test
