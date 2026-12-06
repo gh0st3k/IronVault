@@ -1,11 +1,21 @@
 package ghostek.ironvault.statement;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
+
+import java.time.LocalDate;
+import java.util.Optional;
 
 @Repository
 public interface StatementRepository extends JpaRepository<Statement, Long> {
 
     // Spring follows account and then its customer: is this statement of one of the customer's accounts?
     boolean existsByIdAndAccountCustomerId(Long id, Long customerId);
+
+    // The newest statement of an account and month in one status. @EntityGraph loads its account in the same
+    // query (course page 11): the response reads the IBAN, and the caller has no transaction open
+    @EntityGraph(attributePaths = "account")
+    Optional<Statement> findFirstByAccountIdAndMonthAndStatusOrderByIdDesc(Long accountId, LocalDate month,
+                                                                           StatementStatus status);
 }
