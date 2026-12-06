@@ -1,8 +1,14 @@
 # NICO-TASKS — shared rules for Nico's modules
 
-Version 5 — 2026-12-02 evening (written by the lead, Hugo)
+Version 6 — 2026-12-06 (written by the lead, Hugo)
 
 Changelog
+- v6 (6 Dec): **you no longer wait for reviews.** Up to three of your PRs may be open at once, each branched
+  from `main`, never from another open branch. Open each PR with auto-merge on (`gh pr merge <n> --auto
+  --merge`): it merges by itself once gh0st3k approves and CI is green. Right after opening a PR, start the
+  next `ready` issue; review comments still come first when they arrive, and a question never leaves you idle.
+  Each spec reserves its migration number. The lead keeps at least five `ready` issues ahead of you
+  (`ironvault-worker`, "The loop for each task").
 - v5 (2 Dec, evening): **the tasks are now GitHub issues**, and so are the questions about them. Each issue's
   body is its spec; ask on the issue when it does not say enough (`ironvault-issues`), and the lead answers
   there. Your orders are the open issues assigned to `Nicofs04` labelled `ready`, in milestone order. N3-N8 are
@@ -45,7 +51,7 @@ Changelog
 
 How to read this file and the issues
 - Every task is one GitHub issue, one branch, one PR. Do them in milestone order unless an issue says it can
-  run in parallel. Only `ready` issues are orders; `needs-spec` ones are not started.
+  run in parallel. Up to three of your PRs may be open at once (v6). Only `ready` issues are orders; `needs-spec` ones are not started.
 - Names written in `code` (classes, endpoints, columns, JSON fields, status codes) are part of the spec: use
   them exactly. Anything not named is yours to choose inside your module; write it under "Decisions I made".
 - "Read first" pages are in `../curso-notas/pages/`. Read them before writing code for the task.
