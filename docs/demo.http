@@ -140,7 +140,30 @@ GET http://localhost:8080/api/accounts/ES8099990001450000000001
 Authorization: Bearer {{ana}}
 API-Version: 2.0
 
-### N5. The other extras get their requests here as each one is merged (#51, #54)
+### N5. Standing orders (#51): Ana pays Bruno 15.00 every month. Set "dayOfMonth" to today's day (1 to 28, in
+### UTC): 201 with "nextRunOn" today. The job runs every minute, so within a minute Bruno's bell rings in window B
+POST http://localhost:8080/api/accounts/ES8099990001450000000001/standing-orders
+Authorization: Bearer {{ana}}
+Content-Type: application/json
+
+{
+  "toIban": "ES8899990001440000000003",
+  "amount": 15.00,
+  "description": "Gym",
+  "dayOfMonth": 9
+}
+
+### N5. A minute later: "lastStatus": "PAID", "lastRunOn" today and "nextRunOn" a month from now. Nobody called
+### the API for that transfer: @Scheduled made it, as Ana, with a key that stops it from paying twice
+GET http://localhost:8080/api/accounts/ES8099990001450000000001/standing-orders
+Authorization: Bearer {{ana}}
+
+### N5. Total balance (#131): Ana's two euro accounts added up in dollars with the cached rates, rounded once.
+### "accounts" is 2: only the open ones count
+GET http://localhost:8080/api/customers/1/total-balance?currency=USD
+Authorization: Bearer {{ana}}
+
+### N5. The MCP server gets its requests here when it is merged (#54)
 
 ### N5. Rate limiting (#65), always last: send this six times. After five attempts in a minute the answer is
 ### 429 with Retry-After, and logins from this laptop wait until then (sessions already open keep working)
