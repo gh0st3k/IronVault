@@ -3,6 +3,7 @@ package ghostek.ironvault.account;
 import ghostek.ironvault.account.dto.AccountRequest;
 import ghostek.ironvault.account.dto.AccountResponse;
 import ghostek.ironvault.common.exception.BusinessRuleException;
+import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.customer.Customer;
 import ghostek.ironvault.customer.CustomerService;
@@ -97,6 +98,26 @@ public class AccountService {
         account.setStatus(AccountStatus.CLOSED);
         account.setClosedAt(OffsetDateTime.now());
         eventPublisher.publishEvent(new AccountClosed(account.getId()));
+    }
+
+    // Freezing stops an account under suspicion: deposits, withdrawals, transfers in and out and new cards
+    // already refuse any account that is not ACTIVE (409), so nothing else has to change. Admins only, not even
+    // the owner (course page 26). The same status again changes nothing and answers 200, so repeating the PUT is
+    // safe. CLOSED is final (409), and CLOSED in the body is 400: closing has its own endpoint, DELETE
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public AccountResponse changeStatus(String iban, AccountStatus newStatus) {
+        if (newStatus == AccountStatus.CLOSED) {
+            throw new InvalidInputException("An account is closed with DELETE /api/accounts/{iban}, not with a status");
+        }
+        Account account = getEntityByIban(iban);
+        if (account.getStatus() == AccountStatus.CLOSED) {
+            throw new BusinessRuleException("Account " + account.getIban() + " is closed and cannot change its status");
+        }
+
+        // No save(): the account is managed, so Hibernate writes the change when the transaction commits
+        account.setStatus(newStatus);
+        return AccountResponse.from(account);
     }
 
     // Returns the entity for the other services of our modules (cards, transactions), which change it inside
