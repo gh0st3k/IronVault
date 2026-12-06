@@ -80,6 +80,28 @@ public class StandingOrderService {
         }
     }
 
+    // The two methods below are for StandingOrderJob only. No @PreAuthorize: the job runs on the scheduler's
+    // thread with no logged-in user, and no controller calls them
+
+    // The active orders whose day has come, oldest first
+    @Transactional(readOnly = true)
+    public List<DuePayment> findDue(LocalDate today) {
+        return standingOrderRepository.findByCancelledAtIsNullAndNextRunOnLessThanEqualOrderByIdAsc(today).stream()
+                .map(DuePayment::from)
+                .toList();
+    }
+
+    // Writes how the run went and moves the order one month on, keeping its day. A failed payment is not
+    // retried: it waits for the next month, as the spec says
+    @Transactional
+    public void recordRun(Long orderId, LocalDate runOn, RunStatus status) {
+        StandingOrder order = standingOrderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Standing order " + orderId + " not found"));
+        order.setLastRunOn(runOn);
+        order.setLastStatus(status);
+        order.setNextRunOn(runOn.plusMonths(1).withDayOfMonth(order.getDayOfMonth()));
+    }
+
     // The first date on or after today whose day is dayOfMonth: today itself when the day matches.
     // dayOfMonth is at most 28, so withDayOfMonth never fails
     static LocalDate firstRunOn(int dayOfMonth, LocalDate today) {
