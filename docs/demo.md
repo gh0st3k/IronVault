@@ -105,3 +105,31 @@ account still has money: 409. Ana herself still has open accounts, so closing he
 - MCP server (#54): `tools/call get_balance` with Ana's token. *Page 28.*
 - rate limiting (#65), always last: six wrong logins and the sixth is 429 with `Retry-After`. It blocks
   logins from the laptop for up to a minute, which is why it goes at the end. *Page 30.*
+
+## Plan B
+
+| What goes wrong | What to do |
+|---|---|
+| The images do not build at the faculty (no network) | Build at home the night before: once built, nothing in the demo needs the network. The exchange rate provider is a mock inside the API |
+| Only the web app fails | The API still answers on 8080: the same steps with `docs/demo.http` and Scalar |
+| Nothing starts | The backup video recorded at the rehearsal |
+| `Demo data not loaded` in the API log | `docker compose --profile app down -v`, then `up --build -d` again: one minute |
+| 8080 or 4200 are taken | `API_PORT` or `WEB_PORT` in a `.env` next to `compose.yaml`; `docs/demo.http` then needs the new API port |
+| Bruno's bell does not ring in H3 | Reload Bruno's accounts: the 25.00 is there, because the transfer committed. Then say why the stream is live: the notification is sent after the commit |
+| A login takes seconds | Other containers are running: stop them. Argon2id is slow on purpose, against password guessing |
+| A login answers 429 | Six logins in a minute from the laptop: wait the `Retry-After` seconds. Open sessions keep working, refreshing is not limited |
+| A token expired in `demo.http` (401) | Run step 0c: new tokens without logging in again |
+
+## Rehearsal (Tue 8 Dec, after the 18:00 freeze)
+
+1. Fresh clone of `main` in another folder, then "Before the class" from step 1, with a stopwatch.
+2. Every step in order, with the extras merged by then; note the time of each in the table below.
+3. Record the whole demo once as the backup video.
+4. Fix what failed in a `fix:` PR, and change this script where the real demo differs from it.
+
+| Part | Planned | Rehearsal | Fix needed |
+|---|---|---|---|
+| Introduction and architecture | 1:30 | | |
+| H1 to H6 | 5:30 | | |
+| N1 to N5 | 6:00 | | |
+| Tests, CI, docs, closing | 2:00 | | |
