@@ -2,7 +2,7 @@ package ghostek.ironvault.statement;
 
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.transaction.Transaction;
-import ghostek.ironvault.transaction.TransactionRepository;
+import ghostek.ironvault.transaction.TransactionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +19,8 @@ import java.util.List;
 public class StatementCalculator {
 
     private final StatementRepository statementRepository;
-    private final TransactionRepository transactionRepository;
+    // The ledger belongs to the transaction module: we ask its service, never its repository
+    private final TransactionService transactionService;
 
     // The statement is changed inside the transaction, so Hibernate writes the changes at commit (dirty
     // checking) without a save call
@@ -33,12 +34,8 @@ public class StatementCalculator {
         OffsetDateTime start = statement.getMonth().atStartOfDay().atOffset(ZoneOffset.UTC);
         OffsetDateTime end = start.plusMonths(1).minusNanos(1_000);
 
-        BigDecimal opening = transactionRepository
-                .findFirstByAccountIdAndCreatedAtBeforeOrderByIdDesc(accountId, start)
-                .map(Transaction::getBalanceAfter)
-                .orElse(BigDecimal.ZERO);
-        List<Transaction> movements =
-                transactionRepository.findByAccountIdAndCreatedAtBetweenOrderByIdAsc(accountId, start, end);
+        BigDecimal opening = transactionService.balanceBefore(accountId, start);
+        List<Transaction> movements = transactionService.movementsBetween(accountId, start, end);
 
         // Amounts are always positive: the type says whether the money came in or went out
         BigDecimal totalIn = BigDecimal.ZERO;
