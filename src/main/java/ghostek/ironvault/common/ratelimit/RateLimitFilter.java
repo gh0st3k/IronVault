@@ -1,0 +1,113 @@
+package ghostek.ironvault.common.ratelimit;
+
+import io.github.bucket4j.Bandwidth;
+import io.github.bucket4j.Bucket;
+import io.github.bucket4j.ConsumptionProbe;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+
+// Slows down password guessing and runaway clients (course page 30, implementation A). A filter runs before the
+// request reaches Spring MVC, so a refused request never gets its JSON read or a controller called. As a
+// @Component, Spring Boot adds it to the servlet filters after Spring Security's chain, so the caller of a
+// transfer is already known here
+@Component
+public class RateLimitFilter extends OncePerRequestFilter {
+
+    // One token bucket per client and route. The buckets live in this instance's memory: with several
+    // instances of the API each would count on its own, and a shared store (Redis, for example) would be needed
+    private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
+    private final long loginPerMinute;
+    private final long transfersPerMinute;
+    private final JsonMapper jsonMapper;
+
+    // @Value reads the limits from application.properties, so tests and the demo can change them
+    public RateLimitFilter(@Value("${app.rate-limit.login-per-minute}") long loginPerMinute,
+                           @Value("${app.rate-limit.transfers-per-minute}") long transfersPerMinute,
+                           JsonMapper jsonMapper) {
+        this.loginPerMinute = loginPerMinute;
+        this.transfersPerMinute = transfersPerMinute;
+        this.jsonMapper = jsonMapper;
+    }
+
+    // Only the login and new transfers are limited; every other request skips the filter
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return !isLogin(request) && !isTransfer(request);
+    }
+
+    // The login is keyed by the client's IP: nobody is logged in yet. getRemoteAddr and not X-Forwarded-For,
+    // which any client can write to get a fresh bucket. A transfer is keyed by the token's subject, so one
+    // customer cannot use up the limit of others behind the same address
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        Bucket bucket = isLogin(request)
+                ? bucket("login:" + request.getRemoteAddr(), loginPerMinute)
+                : bucket("transfer:" + caller(request), transfersPerMinute);
+        ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
+        if (probe.isConsumed()) {
+            chain.doFilter(request, response);
+            return;
+        }
+        refuse(request, response, probe);
+    }
+
+    // computeIfAbsent creates the bucket on the first request of a client, once, even with requests at the same
+    // time. It holds as many tokens as requests allowed per minute; each request takes one, and greedy refill
+    // puts them back little by little over the minute
+    private Bucket bucket(String key, long perMinute) {
+        return buckets.computeIfAbsent(key, k -> Bucket.builder()
+                .addLimit(Bandwidth.builder().capacity(perMinute).refillGreedy(perMinute, Duration.ofMinutes(1)).build())
+                .build());
+    }
+
+    // 429 with Retry-After: the seconds until the next token, at least 1. The body is a Problem Detail like
+    // every other error; this runs outside Spring MVC, so @RestControllerAdvice cannot write it
+    private void refuse(HttpServletRequest request, HttpServletResponse response, ConsumptionProbe probe)
+            throws IOException {
+        long seconds = Math.max(1, TimeUnit.NANOSECONDS.toSeconds(probe.getNanosToWaitForRefill()));
+        Map<String, Object> problem = new LinkedHashMap<>();
+        problem.put("title", "Too many requests");
+        problem.put("status", HttpStatus.TOO_MANY_REQUESTS.value());
+        problem.put("detail", "Too many attempts. Try again in " + seconds + " seconds");
+        problem.put("instance", request.getRequestURI());
+
+        response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+        response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(seconds));
+        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        jsonMapper.writeValue(response.getOutputStream(), problem);
+    }
+
+    // Spring Security already refused a transfer without a valid token, so there is always a caller here; the IP
+    // is only a fallback
+    private static String caller(HttpServletRequest request) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null ? "sub:" + authentication.getName() : "ip:" + request.getRemoteAddr();
+    }
+
+    private static boolean isLogin(HttpServletRequest request) {
+        return "POST".equals(request.getMethod()) && "/api/auth/login".equals(request.getRequestURI());
+    }
+
+    private static boolean isTransfer(HttpServletRequest request) {
+        return "POST".equals(request.getMethod()) && "/api/transfers".equals(request.getRequestURI());
+    }
+}

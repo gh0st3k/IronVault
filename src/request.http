@@ -305,3 +305,14 @@ Content-Type: application/json-patch+json
 ### Close customer 1: 204, and again 204 (DELETE is idempotent). GET then shows closedAt
 DELETE http://localhost:8080/api/customers/1
 Authorization: Bearer {{token}}
+
+### Rate limit: send this six times within a minute. The first five get 401; the sixth gets 429 with a
+# Retry-After header (seconds) and a problem body. The limit is per client IP, so it is last in this file:
+# any other login from this machine waits too. New transfers are limited the same way, 10 a minute per caller
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "ana@example.com",
+  "password": "Wrong-password-1"
+}
