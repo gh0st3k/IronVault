@@ -6,6 +6,7 @@ import ghostek.ironvault.account.AccountStatus;
 import ghostek.ironvault.account.Iban;
 import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.InvalidInputException;
+import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.standingorder.dto.StandingOrderRequest;
 import ghostek.ironvault.standingorder.dto.StandingOrderResponse;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 
@@ -63,6 +65,19 @@ public class StandingOrderService {
         return standingOrderRepository.findByAccountIdAndCancelledAtIsNullOrderByIdAsc(account.getId()).stream()
                 .map(StandingOrderResponse::from)
                 .toList();
+    }
+
+    // Cancelling keeps the row, so the last run stays visible. Already cancelled: nothing changes and the
+    // answer is the same, so repeating the DELETE is safe
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN') or @standingOrderAccess.isOwner(#id, authentication)")
+    public void cancel(Long id) {
+        StandingOrder order = standingOrderRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Standing order " + id + " not found"));
+        if (!order.isCancelled()) {
+            // No save(): the order is managed, so Hibernate writes the change when the transaction commits
+            order.setCancelledAt(OffsetDateTime.now(ZoneOffset.UTC));
+        }
     }
 
     // The first date on or after today whose day is dayOfMonth: today itself when the day matches.

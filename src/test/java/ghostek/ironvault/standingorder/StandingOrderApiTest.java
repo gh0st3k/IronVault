@@ -211,6 +211,47 @@ class StandingOrderApiTest {
                 .andExpect(status().isConflict());
     }
 
+    @Test
+    void cancel_owner_returns204AndTheListIsEmptyAndAgain204() throws Exception {
+        long ana = registerCustomer();
+        String from = openAccount(ana);
+        long id = createdId(ana, from, body(openAccount(registerCustomer()), "10.00", null, 5));
+
+        cancel(asCustomer(ana), id).andExpect(status().isNoContent());
+        list(asCustomer(ana), from)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        assertThat(standingOrderRepository.findById(id).orElseThrow().getCancelledAt()).isNotNull();
+
+        // DELETE is idempotent: the order is already cancelled, the answer is the same
+        cancel(asCustomer(ana), id).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void cancel_asAdmin_returns204() throws Exception {
+        long ana = registerCustomer();
+        String from = openAccount(ana);
+        long id = createdId(ana, from, body(openAccount(registerCustomer()), "10.00", null, 5));
+
+        cancel(asAdmin(), id).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void cancel_anotherCustomer_returns403AndKeepsTheOrder() throws Exception {
+        long ana = registerCustomer();
+        String from = openAccount(ana);
+        long id = createdId(ana, from, body(openAccount(registerCustomer()), "10.00", null, 5));
+
+        cancel(asCustomer(registerCustomer()), id).andExpect(status().isForbidden());
+
+        assertThat(standingOrderRepository.findById(id).orElseThrow().getCancelledAt()).isNull();
+    }
+
+    @Test
+    void cancel_unknownId_asAdmin_returns404() throws Exception {
+        cancel(asAdmin(), Long.MAX_VALUE).andExpect(status().isNotFound());
+    }
+
     // The first date on or after today whose day is dayOfMonth, the rule the spec gives
     private static LocalDate expectedNextRun(int dayOfMonth) {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
@@ -230,6 +271,15 @@ class StandingOrderApiTest {
                 .with(asCustomer(customerId))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
+    }
+
+    private long createdId(long customerId, String iban, String body) throws Exception {
+        MvcResult result = create(customerId, iban, body).andExpect(status().isCreated()).andReturn();
+        return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
+    }
+
+    private ResultActions cancel(RequestPostProcessor caller, long id) throws Exception {
+        return mockMvc.perform(delete("/api/standing-orders/{id}", id).with(caller));
     }
 
     private ResultActions list(RequestPostProcessor caller, String iban) throws Exception {

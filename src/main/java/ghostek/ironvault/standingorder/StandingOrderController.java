@@ -5,6 +5,7 @@ import ghostek.ironvault.standingorder.dto.StandingOrderResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,5 +45,12 @@ public class StandingOrderController {
     @GetMapping("/accounts/{iban}/standing-orders")
     public List<StandingOrderResponse> listByAccount(@PathVariable String iban) {
         return standingOrderService.listByAccount(iban);
+    }
+
+    // DELETE /api/standing-orders/{id}: 204, also when it was already cancelled (DELETE is idempotent)
+    @DeleteMapping("/standing-orders/{id}")
+    public ResponseEntity<Void> cancel(@PathVariable Long id) {
+        standingOrderService.cancel(id);
+        return ResponseEntity.noContent().build();
     }
 }
