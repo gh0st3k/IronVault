@@ -271,6 +271,29 @@ Authorization: Bearer {{token}}
 GET http://localhost:8080/api/accounts/ES8099990001450000000001/transactions/feed?limit=2
 Authorization: Bearer {{token}}
 
+### Standing order: pay 15.00 to account 2 on a day of the month (1 to 28): 201 Created + Location
+### /api/standing-orders/{id}. Only the owner; 400 for a bad day, amount or IBAN, 409 from a closed account.
+# With today's day, nextRunOn is today and the job (every minute with bootRun) pays it within a minute:
+# lastStatus PAID and nextRunOn a month later, or FAILED without funds
+POST http://localhost:8080/api/accounts/ES8099990001450000000001/standing-orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "toIban": "ES5399990001450000000002",
+  "amount": 15.00,
+  "description": "Gym",
+  "dayOfMonth": 6
+}
+
+### The active standing orders of Ana's first account, oldest first: 200, [] when there are none
+GET http://localhost:8080/api/accounts/ES8099990001450000000001/standing-orders
+Authorization: Bearer {{token}}
+
+### Cancel standing order 1: 204, and again 204 (DELETE is idempotent). It stays in the database, off the list
+DELETE http://localhost:8080/api/standing-orders/1
+Authorization: Bearer {{token}}
+
 ### Exchange rates from EUR: 200 {"base": "EUR", "rates": {"USD": ..., "GBP": ...}, "fetchedAt": ...}, any logged-in user.
 # The provider is a slow mock that fails 30% of the time: the retries hide most failures, and when all four
 # calls fail the answer is 503 with Retry-After: 30. A missing or unknown base is 400
