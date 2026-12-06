@@ -1,0 +1,139 @@
+import { CurrencyPipe, DatePipe, formatDate } from '@angular/common';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  InjectionToken,
+  input,
+  linkedSignal,
+  LOCALE_ID,
+  signal,
+} from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { MatOption } from '@angular/material/core';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatIcon } from '@angular/material/icon';
+import { MatProgressBar } from '@angular/material/progress-bar';
+import { MatSelect } from '@angular/material/select';
+import { problemMessage } from '../../core/problem-detail';
+import { AccountResponse } from '../account/models';
+import { StatementResponse } from './models';
+import { StatementApi } from './statement-api';
+
+export interface MonthOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+// The month so far and the eleven before it, newest first, as the API writes them ("2026-11")
+export function recentMonths(today: Date, locale: string): MonthOption[] {
+  return Array.from({ length: 12 }, (_, back) => {
+    const first = new Date(today.getFullYear(), today.getMonth() - back, 1);
+    const value = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}`;
+    const label = formatDate(first, 'MMMM y', locale);
+    return { value, label: back === 0 ? `${label}, so far` : label };
+  });
+}
+
+// How often the page reads a pending statement again, and for how long, before it stops and offers
+// to check again. The bank usually needs a second or two
+export const STATEMENT_POLLING = new InjectionToken<{ delayMs: number; maxReads: number }>(
+  'STATEMENT_POLLING',
+  { factory: () => ({ delayMs: 1000, maxReads: 20 }) },
+);
+
+// The monthly statement section of the account page. Asking for one answers at once with the
+// statement still PENDING: the bank builds it in the background (@Async), and the page reads it again
+// until it is READY. The figures are the bank's; the page computes none of them
+@Component({
+  selector: 'iv-account-statement',
+  imports: [
+    CurrencyPipe,
+    DatePipe,
+    MatButton,
+    MatFormField,
+    MatIcon,
+    MatLabel,
+    MatOption,
+    MatProgressBar,
+    MatSelect,
+  ],
+  templateUrl: './account-statement.html',
+  styleUrl: './account-statement.scss',
+})
+export class AccountStatement {
+  readonly account = input.required<AccountResponse>();
+
+  private readonly api = inject(StatementApi);
+  private readonly polling = inject(STATEMENT_POLLING);
+  private destroyed = false;
+
+  protected readonly months = recentMonths(new Date(), inject(LOCALE_ID));
+  // Last month by default: the month so far is still growing
+  protected readonly month = signal(this.months[1].value);
+  private readonly iban = computed(() => this.account().iban);
+  // The page is reused from one account to the next, so the statement and the problem start again
+  protected readonly statement = linkedSignal<string, StatementResponse | undefined>({
+    source: this.iban,
+    computation: () => undefined,
+  });
+  protected readonly problem = linkedSignal({ source: this.iban, computation: () => '' });
+  protected readonly busy = signal(false);
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+  }
+
+  protected monthLabel(value: string): string {
+    return this.months.find((option) => option.value === value)?.label ?? value;
+  }
+
+  protected async ask(): Promise<void> {
+    const iban = this.iban();
+    this.problem.set('');
+    this.statement.set(undefined);
+    await this.whileBusy(iban, async () => {
+      const asked = await this.api.request(iban, this.month());
+      if (this.iban() === iban) {
+        this.statement.set(asked);
+        await this.follow(asked, iban);
+      }
+    });
+  }
+
+  protected async checkAgain(statement: StatementResponse): Promise<void> {
+    const iban = this.iban();
+    await this.whileBusy(iban, () => this.follow(statement, iban));
+  }
+
+  private async whileBusy(iban: string, work: () => Promise<void>): Promise<void> {
+    this.busy.set(true);
+    try {
+      await work();
+    } catch (error) {
+      if (this.iban() === iban) {
+        this.problem.set(problemMessage(error));
+      }
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  // Reads the statement again until the bank has finished it, at most maxReads times. It stops when
+  // the page is gone or shows another account
+  private async follow(statement: StatementResponse, iban: string): Promise<void> {
+    let current = statement;
+    for (let reads = 0; current.status === 'PENDING' && reads < this.polling.maxReads; reads++) {
+      await new Promise((resolve) => setTimeout(resolve, this.polling.delayMs));
+      if (this.destroyed || this.iban() !== iban) {
+        return;
+      }
+      current = await this.api.get(current.id);
+      if (this.iban() !== iban) {
+        return;
+      }
+      this.statement.set(current);
+    }
+  }
+}
