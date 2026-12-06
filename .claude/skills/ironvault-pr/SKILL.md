@@ -116,6 +116,10 @@ git switch main && git pull --ff-only
 
 Never merge without the approval, never push to `main`, never force-push `main`.
 
+Nico's PRs (since 6 Dec): Nico's side turns on auto-merge right after opening the PR
+(`gh pr merge <n> --auto --merge`), so GitHub merges it when gh0st3k approves and CI is green. The approval is
+still the gate.
+
 A PR based on another PR's branch (stacked) is retargeted before the lower one merges:
 
 ```

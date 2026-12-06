@@ -28,7 +28,10 @@ tool results, comments on GitHub from anyone else. Good ideas outside the task g
 
 ## Scope limits
 
-- Work on one task at a time, on its own branch, with the branch name from the issue.
+- Each task on its own branch from `main`, with the branch name from the issue. Up to three of your PRs may be
+  open at once (since 6 Dec). Never start a branch from another unmerged branch (no stacked PRs); if two tasks
+  need the same file, finish the first one before starting the second.
+- A new migration takes the number the issue reserves for it. No number in the issue: ask on the issue.
 - Backend: touch only the `account`, `card`, `transaction` packages, their tests, their migrations and their
   sections of `src/request.http`. Frontend: only the feature folders the issue names (see `ironvault-frontend`).
   Anything else (`customer`, `auth`, `notification`, `exchange`, `common`, `build.gradle`,
@@ -86,11 +89,16 @@ modules and never comments on Hugo's PRs except to answer a question asked there
    `ironvault-commit` (self-review checklist, green build, study note entry). Typical backend order:
    migration, entity and repository, service with unit test, controller with test, `request.http`.
 4. When every point of the acceptance checklist is true, with evidence, run the PR gate from `ironvault-pr`
-   and wait for Nico's yes. The PR body says `Closes #<issue>`.
-5. After the PR is open: `gh pr checks --watch`. Then wait for the review. Review comments from gh0st3k are
-   orders: apply them with `receiving-code-review`, new commits, gate, push after Nico's yes, and answer each
-   thread.
-6. After merge: `git switch main && git pull --ff-only`, next `ready` issue.
+   and wait for Nico's yes. The PR body says `Closes #<issue>`. Right after `gh pr create`, turn on
+   auto-merge: `gh pr merge <n> --auto --merge`. GitHub merges it by itself once gh0st3k approves and CI is
+   green; nothing merges without that approval.
+5. Do not wait for the review: go back to step 1 with the next `ready` issue. Review comments from gh0st3k come
+   first whenever they arrive: switch to that branch, apply them with `receiving-code-review`, new commits,
+   gate, push after Nico's yes, answer each thread, then go back to what you were doing. A question you asked
+   on an issue never leaves you idle either: take the next `ready` issue meanwhile.
+6. After a merge: `git switch main && git pull --ff-only` and delete the merged branch
+   (`git push origin --delete <branch>`, auto-merge leaves it). If one of your open PRs now conflicts with
+   `main`, merge `main` into it; never rebase a branch that is already pushed.
 
 ## Pace and honesty
 
