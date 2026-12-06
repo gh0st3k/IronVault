@@ -1,5 +1,7 @@
 package ghostek.ironvault.common.ratelimit;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.ConsumptionProbe;
@@ -24,7 +26,6 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 // Slows down password guessing and runaway clients (course page 30, implementation A). A filter runs before the
@@ -43,8 +44,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
             PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/transfers");
 
     // One token bucket per client and route. The buckets live in this instance's memory: with several
-    // instances of the API each would count on its own, and a shared store (Redis, for example) would be needed
-    private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
+    // instances of the API each would count on its own, and a shared store (Redis, for example) would be needed.
+    // A Caffeine cache as on course page 30, so a client idle for an hour is forgotten instead of kept forever
+    private final Cache<String, Bucket> buckets = Caffeine.newBuilder()
+            .maximumSize(100_000)
+            .expireAfterAccess(Duration.ofHours(1))
+            .build();
     private final long loginPerMinute;
     private final long transfersPerMinute;
     private final JsonMapper jsonMapper;
@@ -81,11 +86,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
         refuse(request, response, probe);
     }
 
-    // computeIfAbsent creates the bucket on the first request of a client, once, even with requests at the same
-    // time. It holds as many tokens as requests allowed per minute; each request takes one, and greedy refill
+    // get creates the bucket on the first request of a client, once, even with requests at the same time.
+    // It holds as many tokens as requests allowed per minute; each request takes one, and greedy refill
     // puts them back little by little over the minute
     private Bucket bucket(String key, long perMinute) {
-        return buckets.computeIfAbsent(key, k -> Bucket.builder()
+        return buckets.get(key, k -> Bucket.builder()
                 .addLimit(Bandwidth.builder().capacity(perMinute).refillGreedy(perMinute, Duration.ofMinutes(1)).build())
                 .build());
     }
