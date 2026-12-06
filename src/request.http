@@ -281,6 +281,12 @@ Authorization: Bearer {{token}}
 GET http://localhost:8080/api/exchange-rates?base=EUR
 Authorization: Bearer {{token}}
 
+### Total balance of customer 1 in one currency: 200 {"currency", "total", "accounts", "fetchedAt"}. Open and frozen
+### accounts count, closed ones do not; other currencies use the cached rates. The customer or an admin (another
+# customer 403). Missing or unknown currency: 400. Rate provider down: 503 with Retry-After
+GET http://localhost:8080/api/customers/1/total-balance?currency=EUR
+Authorization: Bearer {{token}}
+
 ### Live notifications (Server-Sent Events): the connection stays open. First "connected", then "transfer-received"
 # and "transfer-sent" for the customer's own transfers, and a ":heartbeat" comment every 20 s. Customers only (admin 403)
 GET http://localhost:8080/api/notifications/stream
