@@ -147,11 +147,14 @@ Hugo
 
 Nico
 - [x] Audit log with `@TransactionalEventListener(AFTER_COMMIT)` (#50)
-- [ ] Standing orders with `@Scheduled` (#51)
+- [x] Standing orders with `@Scheduled` (#51)
 - [x] Monthly statements with `@Async` (#52)
 - [x] `@JsonView` summary/detail for accounts (#53)
 - [ ] MCP server: `get_balance`, `list_recent_transactions` (#54)
 - [x] Web app: accounts (#72), cards (#73), built by Hugo's side since 5 Dec
+- [x] Total balance of a customer in one currency (#131)
+- [x] Follow-ups: idle rate-limit buckets forgotten and one cold rate call (#129), pending statements without
+  empty figures (#130)
 
 12 Dec: decide on gRPC.
 
