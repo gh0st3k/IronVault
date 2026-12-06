@@ -120,45 +120,46 @@ Hugo
 - [x] Resource server config (stateless, roles claim → `ROLE_`, 401 problem, issuer check), Swagger bearer scheme (#33)
 - [x] `@EnableMethodSecurity`, `@PreAuthorize` ownership on customers, 403 problem, `TestTokens` (#35)
 - [x] ADMIN login from configuration (#56, merged in #81 on 2 Dec)
-- [ ] Refresh tokens with rotation in an httpOnly cookie, logout revokes (#57)
-- [ ] Closing a customer with open accounts is 409, once N2 is merged (#58)
-- [ ] Web app: Angular 22 + Material, theme and shell (#59), CI job (#60), log in and out (#61)
+- [x] Refresh tokens with rotation in an httpOnly cookie, logout revokes (#57)
+- [x] Closing a customer with open accounts is 409, once N2 is merged (#58)
+- [x] Web app: Angular 22 + Material, theme and shell (#59), CI job (#60), log in and out (#61)
 
 Nico
 - [x] N14: only your own accounts, cards and movements, before deposits (#55)
 - [x] N5: close accounts (#46)
-- [ ] N6: deposits and withdrawals, 422 insufficient funds (#47)
-- [ ] N7: transfers (`@Transactional`, `@Version`, `Idempotency-Key`, `TransferCompleted`) (#48)
-- [ ] N8: history with pages, Query by Example filters and a cursor feed (#49)
+- [x] N6: deposits and withdrawals, 422 insufficient funds (#47, built by Hugo's side after the 5 Dec re-plan)
+- [x] N7: transfers (`@Transactional`, `@Version`, `Idempotency-Key`, `TransferCompleted`) (#48, Hugo's side since 5 Dec)
+- [x] N8: history with pages, Query by Example filters and a cursor feed (#49, Hugo's side since 5 Dec)
 
 ### 9 and 10 Dec — attend the other presentations (light coding)
 
 ### Phase 3 — advanced topics (Wed 9 - Sat 12 Dec)
 Hugo
-- [ ] SSE notifications fed by `TransferCompleted` (#62)
+- [x] SSE notifications fed by `TransferCompleted` (#62)
 - [ ] Exchange rates: mock provider, `@Retryable` + `@ConcurrencyLimit`, Caffeine `@Cacheable` (#63)
 - [ ] API versioning with a request header (#64)
 - [ ] Bucket4j rate limiting on login and transfers, 429 + `Retry-After` (#65)
-- [ ] OpenAPI annotations and Scalar (#66)
-- [ ] Stretch: `keycloak` profile (#67)
-- [ ] Web app: register (#68), profile (#69)
+- [x] OpenAPI annotations and Scalar (#66)
+- [ ] ~~Stretch: `keycloak` profile (#67)~~ dropped on 5 Dec
+- [x] Web app: register (#68), profile (#69)
 
 Nico
 - [ ] Audit log with `@TransactionalEventListener(AFTER_COMMIT)` (#50)
 - [ ] Standing orders with `@Scheduled` (#51)
 - [ ] Monthly statements with `@Async` (#52)
-- [ ] `@JsonView` summary/detail for accounts (#53)
+- [x] `@JsonView` summary/detail for accounts (#53)
 - [ ] MCP server: `get_balance`, `list_recent_transactions` (#54)
-- [ ] Web app: accounts (#72), cards (#73)
+- [x] Web app: accounts (#72), cards (#73), built by Hugo's side since 5 Dec
 
 12 Dec: decide on gRPC.
 
 ### Phase 4 — web app and wrap-up (Sun 13 - Tue 15 Dec)
-- [ ] Web app: live notifications (#70), exchange rates (#71) — Hugo; money movements (#74), history (#75) — Nico
-- [ ] Demo data (#76), one-command run with Docker Compose (#77), README with architecture and decisions (#78)
-- [ ] Feature freeze Mon 14 evening
+- [x] Web app: live notifications (#70), money movements (#74), history (#75), all Hugo's side since 5 Dec
+- [ ] Web app: exchange rates (#71), once #63 is merged
+- [x] Demo data (#76), one-command run with Docker Compose (#77), README with architecture and decisions (#78)
+- [ ] Feature freeze: Tue 8 Dec, 18:00 (moved with the presentation)
 - [ ] Slides split 50/50, backup demo video
-- [ ] Tag `v1.0.0`, everything pushed by Tue 15
+- [ ] Tag `v1.0.0`, everything pushed by Tue 8 Dec at night
 
 ## How we work
 
