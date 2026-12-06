@@ -18,8 +18,10 @@ public class ExchangeRateService {
     // @Cacheable: the first call for a base runs the method and stores its answer in the "exchangeRates" cache,
     // with the base as the key; later calls get the stored answer without reaching the provider. The entries
     // expire after 60 s (spring.cache.caffeine.spec), so the rates are never more than a minute old.
-    // A call that ends in an exception stores nothing, so the next request asks the provider again
-    @Cacheable("exchangeRates")
+    // A call that ends in an exception stores nothing, so the next request asks the provider again.
+    // sync = true: requests that arrive together on an empty cache wait for one provider call instead of each
+    // making its own
+    @Cacheable(value = "exchangeRates", sync = true)
     public ExchangeRatesResponse getRates(AccountCurrency base) {
         return new ExchangeRatesResponse(base, client.fetchRates(base), OffsetDateTime.now(ZoneOffset.UTC));
     }
