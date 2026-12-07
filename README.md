@@ -235,8 +235,9 @@ its body, and `src/request.http` has a request for each.
 | `POST` | `/api/auth/logout` | Revokes every refresh token of that login and clears the cookie. `204`, also without a cookie |
 | `POST` | `/api/customers/{id}/accounts` | The customer themselves or an admin. `{type, currency}` (`CHECKING` or `SAVINGS`; `EUR`, `USD` or `GBP`) → `201` + `Location` `/api/accounts/{iban}`, with a new IBAN and a zero balance; `400` missing field; `409` closed customer; `404` unknown customer for an admin |
 | `GET` | `/api/customers/{id}/accounts` | The customer themselves or an admin. `200` with the list, `[]` when there is none |
+| `GET` | `/api/accounts?status=&type=&currency=&page=0&size=20` | Admin only (a customer gets `403`). Every account of the bank, closed ones too, filtered by `status`, `type` and `currency` when given (Query by Example), by `id`, 20 per page: `200` with `{content, page}`, each account with all its fields. The same in `1.0` and `2.0`. `400` for a value that does not exist |
 | `GET` | `/api/accounts/{iban}` | The owner or an admin. `200`; another customer gets `403`, also for an IBAN that does not exist; an admin gets `404`. The one endpoint with two versions: see [API versions](#api-versions) |
-| `DELETE` | `/api/accounts/{iban}` | The owner or an admin. `204`, also when already closed; `409` while the balance is not zero. The account stays as `CLOSED`, and its cards and its standing orders are cancelled |
+| `DELETE` | `/api/accounts/{iban}` | The owner or an admin. `204`, also when already closed; `409` while the balance is not zero, and while the account is frozen: an administrator unfreezes it first. The account stays as `CLOSED`, and its cards and its standing orders are cancelled |
 | `PUT` | `/api/accounts/{iban}/status` | Admin only (the owner gets `403` too). `{status}`: `FROZEN` or `ACTIVE` → `200` with the account, also for the same status again. A frozen account keeps its balance and refuses deposits, withdrawals, transfers in and out and new cards with `409` until it is active again. `400` for `CLOSED` (closing is the `DELETE`) or an unknown status; `404` unknown IBAN; `409` on a closed account |
 | `POST` | `/api/accounts/{iban}/cards` | The owner or an admin. No body: `201` + `Location` with a debit card that shows only the last four digits of its number; `409` account not active |
 | `GET` | `/api/accounts/{iban}/cards` | The owner or an admin. `200` with the list, `[]` when there is none |
@@ -252,15 +253,17 @@ its body, and `src/request.http` has a request for each.
 | `GET` | `/api/accounts/{iban}/standing-orders` | The owner or an admin. `200` with the active orders, oldest first, each with `nextRunOn`, `lastRunOn` and `lastStatus` (`PAID` or `FAILED`); `[]` when there is none |
 | `DELETE` | `/api/standing-orders/{id}` | The owner of its account or an admin. `204`, also when already cancelled; the order stays as a record with `cancelledAt` and is not paid again |
 | `PATCH` | `/api/standing-orders/{id}` | The owner of its account only (an admin gets `403`). JSON Patch (`application/json-patch+json`, else `415`) on `/amount` and `/description` only → `204`; the next payment sends the new amount, the day and the destination stay. `400` malformed operation; `409` cancelled order or failed `test`; `422` another path, a value of the wrong type or an invalid amount |
-| `GET` | `/api/audit-log?page=0&size=20` | Admin only (`403` for a customer). `200` with one page, newest first: one line per completed transfer with its id, both IBANs, the amount and currency, when it completed and when the line was written |
+| `GET` | `/api/audit-log?iban=&page=0&size=20` | Admin only (`403` for a customer). `200` with one page, newest first: one line per completed transfer with its id, both IBANs, the amount and currency, when it completed and when the line was written. With `iban`, only the lines that account sent or received; an IBAN no line has gives `content` `[]` |
 | `GET` | `/api/ledger-check` | Admin only (`403` for a customer). Runs the nightly check now: `200` with `{checkedAt, consistent, mismatches}`, each mismatch `{iban, balance, ledgerBalance, lastTransactionId}` for an account whose balance is not the `balanceAfter` of its newest movement; `[]` when the books add up. The same check runs every night at 03:00 and logs its result |
 | `GET` | `/api/accounts/{iban}/transactions?page=0&size=20&type=DEPOSIT&description=rent` | The owner or an admin. `200` with one page, newest first, 20 by default and 100 at most. `type` must match and `description` must contain the text, whatever the case (Query by Example) |
 | `GET` | `/api/accounts/{iban}/transactions/feed?cursor=&limit=20` | The same history as a cursor feed for infinite scrolling: `200` with `{data, nextCursor}`; send `nextCursor` back as `cursor` for the older ones. `limit` from 1 to 100, `400` outside |
 | `POST` | `/api/accounts/{iban}/statements?month=2026-11` | The owner or an admin. `202 Accepted` + `Location` `/api/statements/{id}`, with the statement `PENDING`: it is built in the background. Asking again while it is still `PENDING` answers with that same statement and starts no second job. `400` missing, malformed or future month |
+| `GET` | `/api/accounts/{iban}/statements?page=0&size=20` | The owner or an admin. `200` with one page of the account's statements, newest first, whatever their status; the figures only on those that are `READY`. An account without statements gives an empty `content` |
 | `GET` | `/api/statements/{id}` | The owner of its account or an admin. `200`: `PENDING`, then `READY` with the opening and closing balance, total in, total out and number of movements, or `FAILED`. Until it is `READY` the figures are left out of the JSON, not sent as null. A statement still `PENDING` five minutes after it was asked for has lost its job (the application stopped before running it): a cleanup that runs every minute marks it `FAILED`, and asking again builds a new one |
 | `GET` | `/api/exchange-rates?base=EUR` | Any logged-in user. `200` with `{base, rates, fetchedAt}`: what one unit of `base` buys of the other two currencies, with four decimals; the same answer for a minute. It carries an `ETag` and `Cache-Control: no-cache, private`: a client that sends the `ETag` back in `If-None-Match` gets `304 Not Modified` with no body while the rates are the same. `400` missing or unknown base; `503` with `Retry-After: 30` when the provider keeps failing |
+| `DELETE` | `/api/exchange-rates` | Admin only (`403` for a customer). `204`: the bank forgets the stored rates of every base, so the next request asks the provider again. `204` too when there was nothing to forget |
 | `GET` | `/api/exchange-rates/conversion?from=EUR&to=USD&amount=100.00` | Any logged-in user. `200` with `{from, to, amount, rate, converted, fetchedAt}`: `amount` times the cached `rate`, rounded to two decimals half to even, as the total balance. The same currency gives the amount, `rate` `1.0000` and `fetchedAt` null. `400` for a missing parameter, an unknown currency or an amount that is not a number, not positive or with more than two decimals; `503` with `Retry-After` when the provider keeps failing |
-| `GET` | `/api/customers/{id}/total-balance?currency=EUR` | The customer themselves or an admin. `200` with `{currency, total, accounts, fetchedAt}`: the open and frozen accounts added up in one currency. Those in another currency are converted with the cached rates, and the total is rounded once at the end, half to even. `fetchedAt` is the oldest rate used, null when nothing was converted. `400` missing or unknown currency; `503` with `Retry-After` when the provider keeps failing |
+| `GET` | `/api/customers/{id}/total-balance?currency=EUR` | The customer themselves or an admin. `200` with `{currency, total, accounts, fetchedAt}`: the open and frozen accounts added up in one currency. Those in another currency are converted with the cached rates, and the total is rounded once at the end, half to even. `fetchedAt` is the oldest rate used, null when nothing was converted. `400` missing or unknown currency; `503` with `Retry-After` when the provider keeps failing. Two versions: see [API versions](#api-versions) |
 | `POST` | `/mcp` | For MCP clients: JSON-RPC 2.0 over stateless HTTP, with the same access token (`401` without one). `tools/list` names two read-only tools. `get_balance(iban)` answers the account's type, currency, balance and status; `list_recent_transactions(iban, limit)` its last movements, newest first, each with its amount and the balance after it (`limit` from 1 to 20, 5 when left out). A refusal, such as another customer's IBAN, is not an HTTP error: the answer is `200` with `"isError": true` and the reason as text |
 | `GET` | `/api/notifications/stream` | Customers only (an admin gets `403`). `text/event-stream`: `connected`, then `transfer-received` and `transfer-sent` for the customer's own transfers, and a heartbeat comment every 20 seconds. The stream ends when the access token expires |
 
@@ -292,12 +295,13 @@ The API has two versions, and the client names the one it wants in the `API-Vers
 (Spring 7's own versioning, course page 21). Without the header the answer is version `1.0`, so clients
 written before the header existed, the web app among them, keep working.
 
-Only `GET /api/accounts/{iban}` differs. In `2.0` an amount never travels without its currency:
+Two endpoints differ, `GET /api/accounts/{iban}` and `GET /api/customers/{id}/total-balance`. In `2.0` an
+amount never travels without its currency:
 
-| `API-Version` | The account's balance |
-|---|---|
-| `1.0`, or no header | `"balance": 886.45, "currency": "EUR"` |
-| `2.0` | `"balance": {"amount": 886.45, "currency": "EUR"}` |
+| `API-Version` | The account's balance | The total balance |
+|---|---|---|
+| `1.0`, or no header | `"balance": 886.45, "currency": "EUR"` | `"currency": "USD", "total": 1730.45` |
+| `2.0` | `"balance": {"amount": 886.45, "currency": "EUR"}` | `"total": {"amount": 1730.45, "currency": "USD"}` |
 
 Every other endpoint answers the same in both versions. A version that does not exist (`3.0`, `abc`) is a
 `400` problem.
@@ -306,7 +310,7 @@ Version `1.0` is deprecated since 9 Dec 2026 and will stop working on 30 Jun 202
 answer under `/api/` says so in its headers: `Deprecation` (RFC 9745) with the date it became deprecated,
 `Sunset` (RFC 8594) with the date it ends, and a `Link` with `rel="sunset"` to this section. To move to
 `2.0`, send `API-Version: 2.0` and read `balance.amount` and `balance.currency` where the client read
-`balance` and `currency`.
+`balance` and `currency`, and `total.amount` and `total.currency` where it read `total` and `currency`.
 
 ## Decisions
 

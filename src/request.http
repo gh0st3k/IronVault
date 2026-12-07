@@ -155,6 +155,11 @@ GET http://localhost:8080/api/accounts/ES8099990001450000000001
 Authorization: Bearer {{token}}
 API-Version: 2.0
 
+### The administrator searches the frozen savings accounts in euros: 200 with a page (content and page), by id.
+# status, type and currency are optional and combine; none gives every account, closed ones too. A customer gets 403
+GET http://localhost:8080/api/accounts?status=FROZEN&type=SAVINGS&currency=EUR&page=0&size=20
+Authorization: Bearer {{adminToken}}
+
 ### List the accounts of customer 1: 200, [] if it has none. Another customer gets 403; an admin gets 404 for an unknown one
 # Summary view: iban, type, currency, balance and status only
 GET http://localhost:8080/api/customers/1/accounts
@@ -255,6 +260,11 @@ Authorization: Bearer {{token}}
 GET http://localhost:8080/api/audit-log?page=0&size=20
 Authorization: Bearer {{adminToken}}
 
+### The administrator reads only what Ana's first account sent or received: 200, the same page, filtered.
+# An IBAN no line has gives "content": []
+GET http://localhost:8080/api/audit-log?iban=ES8099990001450000000001&page=0&size=20
+Authorization: Bearer {{adminToken}}
+
 ### The administrator checks that every balance matches its ledger: 200 {"checkedAt", "consistent": true, "mismatches": []}.
 # The same check runs every night at 03:00 and logs its result. A customer gets 403
 GET http://localhost:8080/api/ledger-check
@@ -352,6 +362,12 @@ Authorization: Bearer {{token}}
 # customer 403). Missing or unknown currency: 400. Rate provider down: 503 with Retry-After
 GET http://localhost:8080/api/customers/1/total-balance?currency=EUR
 Authorization: Bearer {{token}}
+
+### The same total in version 2.0: 200 {"total": {"amount", "currency"}, "accounts", "fetchedAt"}, no "currency" at
+# the top and no Deprecation header. API-Version 3.0: 400
+GET http://localhost:8080/api/customers/1/total-balance?currency=USD
+Authorization: Bearer {{token}}
+API-Version: 2.0
 
 ### Live notifications (Server-Sent Events): the connection stays open. First "connected", then "transfer-received"
 # and "transfer-sent" for the customer's own transfers, and a ":heartbeat" comment every 20 s. Customers only (admin 403)
