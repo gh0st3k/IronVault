@@ -179,9 +179,13 @@ Nico
   an account (#174), fetch the rates again (#175), change a standing order with JSON Patch (#208), search the
   cards with Query by Example (#209), a nightly check that every balance matches its ledger (#212), the audit
   log of one account (#230), the total balance with its currency in version 2.0 (#231)
-- [ ] Ready until the freeze: a search of the accounts with Query by Example (#232), the daily limit of a card
-  with JSON Patch (#233), a nightly job that cancels the cards that have expired (#234), an amount converted
-  between two currencies (#237)
+- [x] Merged on 7 Dec, in the afternoon: a search of the accounts with Query by Example (#232), the daily limit
+  of a card with JSON Patch (#233), a nightly job that cancels the cards that have expired (#234), an amount
+  converted between two currencies (#237), a statement can be deleted (#242), a standing order can be read at
+  the URL its creation gives (#245), the money of the bank per currency in one grouped query (#247)
+- [ ] Ready until the freeze: every card of a customer (#243), a card pays from its account within its daily
+  limit (#252), the payments of a card (#255), the audit log with a cursor (#253), a limit per minute on
+  statement requests (#254)
 
 12 Dec: decide on gRPC.
 
