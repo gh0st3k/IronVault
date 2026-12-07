@@ -24,8 +24,11 @@ completed transfers.
 
 ```mermaid
 flowchart LR
-    web["Web app<br/>Angular, behind nginx"]
-    agent["MCP client<br/>an agent"]
+    subgraph clients["Clients"]
+        direction TB
+        agent["MCP client<br/>an agent"]
+        web["Web app<br/>Angular, behind nginx"]
+    end
     subgraph api["Spring Boot API"]
         auth["auth<br/>login, refresh, logout"]
         customer["customer"]
