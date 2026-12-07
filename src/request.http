@@ -290,6 +290,24 @@ Content-Type: application/json
 GET http://localhost:8080/api/accounts/ES8099990001450000000001/standing-orders
 Authorization: Bearer {{token}}
 
+### Change the amount of standing order 1 with JSON Patch: 204, and the list shows 20.00 with the same nextRunOn.
+# Only /amount and /description: any other path is 422. A test that fails is 409 and changes nothing
+PATCH http://localhost:8080/api/standing-orders/1
+Content-Type: application/json-patch+json
+Authorization: Bearer {{token}}
+
+[
+  {"op": "test", "path": "/amount", "value": 15.00},
+  {"op": "replace", "path": "/amount", "value": 20.00}
+]
+
+### Remove its description: 204. Changing the destination is refused with 422 (cancel it and set up a new one)
+PATCH http://localhost:8080/api/standing-orders/1
+Content-Type: application/json-patch+json
+Authorization: Bearer {{token}}
+
+[{"op": "remove", "path": "/description"}]
+
 ### Cancel standing order 1: 204, and again 204 (DELETE is idempotent). It stays in the database, off the list
 DELETE http://localhost:8080/api/standing-orders/1
 Authorization: Bearer {{token}}
