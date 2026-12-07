@@ -1,11 +1,18 @@
 package ghostek.ironvault.audit;
 
 import ghostek.ironvault.audit.dto.AuditEntryResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
+import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -13,12 +20,26 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/audit-log")
 @RequiredArgsConstructor
+// @Tag groups the endpoints of the class under one heading in the API docs (course page 25)
+@Tag(name = "Audit log", description = "One line per completed transfer, for administrators")
 public class AuditController {
+
+    private static final String PROBLEM = "application/problem+json";
 
     private final AuditService auditService;
 
     // GET /api/audit-log?page=0&size=20: Spring builds the Pageable from page and size (course page 13).
     // PagedModel is Spring Data's stable JSON for a page: the lines under "content", the totals under "page"
+    @Operation(summary = "Page through the audit log",
+            description = "One line per completed transfer, written right after it committed. Newest first, 20 per page by default. Admin only.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "One page of the log",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = PagedModel.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller is not an admin",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @GetMapping
     public PagedModel<AuditEntryResponse> list(@ParameterObject @PageableDefault(size = 20) Pageable pageable) {
         return new PagedModel<>(auditService.list(pageable));
