@@ -160,6 +160,11 @@ API-Version: 2.0
 GET http://localhost:8080/api/accounts?status=FROZEN&type=SAVINGS&currency=EUR&page=0&size=20
 Authorization: Bearer {{adminToken}}
 
+### The administrator asks how much money the bank holds per currency: 200 [{"currency", "accounts", "total"}, ...],
+# in currency order, closed accounts left out. A customer gets 403
+GET http://localhost:8080/api/account-totals
+Authorization: Bearer {{adminToken}}
+
 ### List the accounts of customer 1: 200, [] if it has none. Another customer gets 403; an admin gets 404 for an unknown one
 # Summary view: iban, type, currency, balance and status only
 GET http://localhost:8080/api/customers/1/accounts
