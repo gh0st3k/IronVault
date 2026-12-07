@@ -1,0 +1,88 @@
+package ghostek.ironvault.card;
+
+import ghostek.ironvault.card.dto.CardPaymentRequest;
+import ghostek.ironvault.card.dto.CardPaymentResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+import java.net.URI;
+
+// The payments of a card live under it: /api/cards/{id}/payments
+@RestController
+@RequestMapping("/api/cards/{id}/payments")
+@RequiredArgsConstructor
+@Tag(name = "Card payments", description = "Pay with a card, within its daily limit")
+public class CardPaymentController {
+
+    private static final String PROBLEM = "application/problem+json";
+
+    private final CardPaymentService cardPaymentService;
+
+    // POST /api/cards/{id}/payments: @Valid answers 400 with the field errors before the service runs. 201 with
+    // the payment and a Location the client can read (course page 18)
+    @Operation(summary = "Pay with a card",
+            description = "Takes the amount from the card's account as a CARD_PAYMENT movement, with the merchant as its description. The card must be ACTIVE and not expired, and what it paid today plus this amount must not pass its daily limit. The owner only.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Paid. Location points to the payment",
+                    headers = @Header(name = "Location", description = "URL of the payment, /api/cards/{id}/payments/{paymentId}"),
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = CardPaymentResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Amount missing, not positive or with more than two decimals, or merchant blank or too long",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the card (an admin too, and any unknown id)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "The card is not ACTIVE or has expired, the daily limit would be passed, or the account is not active",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "422", description = "Not enough money in the account; the problem says how much there is",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @PostMapping
+    public ResponseEntity<CardPaymentResponse> pay(
+            @Parameter(description = "Id of the card", example = "1") @PathVariable Long id,
+            @Valid @RequestBody CardPaymentRequest request) {
+        CardPaymentResponse payment = cardPaymentService.pay(id, request);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{paymentId}")
+                .buildAndExpand(payment.id())
+                .toUri();
+        return ResponseEntity.created(location).body(payment);
+    }
+
+    // GET /api/cards/{id}/payments/{paymentId}: the URL the Location points to
+    @Operation(summary = "Get a payment of a card",
+            description = "The owner of the card or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Payment found",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = CardPaymentResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the card (also for a card that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No such payment on this card",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping("/{paymentId}")
+    public CardPaymentResponse getById(
+            @Parameter(description = "Id of the card", example = "1") @PathVariable Long id,
+            @Parameter(description = "Id of the payment", example = "7") @PathVariable Long paymentId) {
+        return cardPaymentService.getById(id, paymentId);
+    }
+}

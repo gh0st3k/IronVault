@@ -1,0 +1,82 @@
+package ghostek.ironvault.card;
+
+import ghostek.ironvault.card.dto.CardPaymentRequest;
+import ghostek.ironvault.card.dto.CardPaymentResponse;
+import ghostek.ironvault.common.exception.BusinessRuleException;
+import ghostek.ironvault.common.exception.ResourceNotFoundException;
+import ghostek.ironvault.transaction.TransactionService;
+import ghostek.ironvault.transaction.dto.MovementRequest;
+import ghostek.ironvault.transaction.dto.TransactionResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+
+@Service
+@RequiredArgsConstructor
+public class CardPaymentService {
+
+    private final CardRepository cardRepository;
+    private final CardPaymentRepository cardPaymentRepository;
+    // The money moves through the ledger's service, never its repository
+    private final TransactionService transactionService;
+
+    // Paying moves money, so only the owner, as every movement: an admin gets 403. One transaction from the checks
+    // to the payment row: if the movement fails (no money, frozen account) nothing is written.
+    // No lock of our own: two payments at the same moment both change the account's balance, and its @Version lets
+    // only one of them commit; the other gets the 409 of every concurrent update. So paying twice at once can never
+    // pass the daily limit
+    @Transactional
+    @PreAuthorize("@cardAccess.isOwner(#id, authentication)")
+    public CardPaymentResponse pay(Long id, CardPaymentRequest request) {
+        Card card = findCard(id);
+        BigDecimal amount = request.amount().setScale(2);
+        if (card.getStatus() != CardStatus.ACTIVE) {
+            throw new BusinessRuleException("Card " + id + " is " + card.getStatus() + " and cannot pay");
+        }
+        // The expiry date is the last valid day. The nightly job cancels expired cards, so until it runs a card can
+        // be expired and still ACTIVE: today in UTC, the clock the job and issue use
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        if (card.getExpiryDate().isBefore(today)) {
+            throw new BusinessRuleException("Card " + id + " has expired");
+        }
+        // What it paid since the start of today, plus this one, must not pass the limit; exactly the limit is fine
+        OffsetDateTime startOfToday = today.atStartOfDay().atOffset(ZoneOffset.UTC);
+        BigDecimal left = card.getDailyLimit().subtract(cardPaymentRepository.sumPaidSince(id, startOfToday));
+        if (amount.compareTo(left) > 0) {
+            throw new BusinessRuleException("Card " + id + " has " + left.max(BigDecimal.ZERO).setScale(2)
+                    + " left of its daily limit of " + card.getDailyLimit() + " today");
+        }
+
+        // The merchant is the description of the movement; the card number goes nowhere
+        TransactionResponse movement = transactionService.payWithCard(card.getAccount().getIban(),
+                new MovementRequest(amount, request.merchant().strip()));
+
+        CardPayment payment = new CardPayment();
+        payment.setCard(card);
+        payment.setTransactionId(movement.id());
+        payment.setAmount(amount);
+        payment.setMerchant(request.merchant().strip());
+        return CardPaymentResponse.from(cardPaymentRepository.save(payment));
+    }
+
+    // The owner or an admin, as reading the card. A payment that does not exist or belongs to another card is 404
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or @cardAccess.isOwner(#id, authentication)")
+    public CardPaymentResponse getById(Long id, Long paymentId) {
+        return cardPaymentRepository.findByIdAndCardId(paymentId, id)
+                .map(CardPaymentResponse::from)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Payment " + paymentId + " of card " + id + " not found"));
+    }
+
+    private Card findCard(Long id) {
+        return cardRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Card " + id + " not found"));
+    }
+}

@@ -213,6 +213,21 @@ Content-Type: application/json-patch+json
   {"op": "replace", "path": "/dailyLimit", "value": 250.00}
 ]
 
+### Pay 25.50 at Cafe Central with card 1: 201 + Location /api/cards/1/payments/{id}. The money leaves the account as a
+# CARD_PAYMENT movement. Not ACTIVE, expired or over the daily limit: 409. Not enough money: 422. An admin: 403
+POST http://localhost:8080/api/cards/1/payments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "amount": 25.50,
+  "merchant": "Cafe Central"
+}
+
+### Read payment 1 of card 1, the URL of its Location: 200. Another card's payment or an unknown id: 404
+GET http://localhost:8080/api/cards/1/payments/1
+Authorization: Bearer {{token}}
+
 ### Cancel card 1: 200. CANCELLED is final: any other status afterwards is 409, an unknown value is 400
 PUT http://localhost:8080/api/cards/1/status
 Authorization: Bearer {{token}}
