@@ -18,7 +18,7 @@ services:
 
   # The defaults below are for the demo on one machine only. Anywhere else, put real values in a .env file
   # next to this one (git ignores it): JWT_SECRET of at least 32 bytes, ADMIN_EMAIL, ADMIN_PASSWORD.
-  # API_PORT and WEB_PORT change the ports on this machine when 8080 or 4200 are taken
+  # API_PORT, GRPC_PORT and WEB_PORT change the ports on this machine when 8080, 9090 or 4200 are taken
   api:
     profiles: [app]
     build: .
@@ -32,6 +32,7 @@ services:
       ADMIN_PASSWORD: '${ADMIN_PASSWORD:-IronVault-Admin-26}'
     ports:
       - '${API_PORT:-8080}:8080'
+      - '${GRPC_PORT:-9090}:9090'
     depends_on:
       postgres:
         condition: service_healthy
