@@ -182,6 +182,11 @@ Content-Type: application/json
   "status": "BLOCKED"
 }
 
+### The administrator searches the blocked cards of the bank: 200 with a page (content and page), by id.
+# status and type are optional and combine; none gives every card. Numbers masked. A customer gets 403
+GET http://localhost:8080/api/cards?status=BLOCKED&page=0&size=20
+Authorization: Bearer {{adminToken}}
+
 ### Cancel card 1: 200. CANCELLED is final: any other status afterwards is 409, an unknown value is 400
 PUT http://localhost:8080/api/cards/1/status
 Authorization: Bearer {{token}}

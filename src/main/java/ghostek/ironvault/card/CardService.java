@@ -8,6 +8,12 @@ import ghostek.ironvault.card.dto.CardResponse;
 import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Example;
+import org.springframework.data.domain.ExampleMatcher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -96,6 +102,21 @@ public class CardService {
         // No save(): the card is managed, so Hibernate writes the change when the transaction commits
         card.setStatus(newStatus);
         return CardResponse.from(card);
+    }
+
+    // Every card of the bank for an administrator, with optional filters (Query by Example, course page 12): a probe
+    // card holds the given status and type, and withIgnoreNullValues leaves the null ones out of the query, so no
+    // filter means every card. Card has no primitive field and no default value, so a new one is an empty probe.
+    // Always by id, whatever sort the client sends, as the customer list
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
+    public Page<CardResponse> search(CardStatus status, CardType type, Pageable pageable) {
+        Card probe = new Card();
+        probe.setStatus(status);
+        probe.setType(type);
+        ExampleMatcher matcher = ExampleMatcher.matching().withIgnoreNullValues();
+        Pageable byId = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id"));
+        return cardRepository.findAll(Example.of(probe, matcher), byId).map(CardResponse::from);
     }
 
     // @EventListener: Spring calls this when an AccountClosed is published. It is synchronous, so it runs

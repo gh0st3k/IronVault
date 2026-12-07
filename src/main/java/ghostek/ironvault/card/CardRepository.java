@@ -1,5 +1,9 @@
 package ghostek.ironvault.card;
 
+import org.springframework.data.domain.Example;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -16,4 +20,11 @@ public interface CardRepository extends JpaRepository<Card, Long> {
 
     // AccountId: Spring follows the account relation and compares its id
     List<Card> findByAccountIdOrderByIdAsc(Long accountId);
+
+    // The Query by Example search JpaRepository already has, declared again only to add @EntityGraph: the response
+    // reads the IBAN of each card's LAZY account, which would cost one more query per card (N+1, course page 11).
+    // With it the account comes in the same query as the page
+    @Override
+    @EntityGraph(attributePaths = "account")
+    <S extends Card> Page<S> findAll(Example<S> example, Pageable pageable);
 }
