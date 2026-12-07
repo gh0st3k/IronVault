@@ -1,6 +1,7 @@
 package ghostek.ironvault.card;
 
 import ghostek.ironvault.card.dto.CardResponse;
+import ghostek.ironvault.common.patch.JsonPatchOperation;
 import ghostek.ironvault.card.dto.CardStatusRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -20,6 +21,7 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -162,5 +164,33 @@ public class CardController {
     public CardResponse changeStatus(
             @Parameter(description = "Id of the card", example = "1") @PathVariable Long id, @Valid @RequestBody CardStatusRequest request) {
         return cardService.changeStatus(id, request.status());
+    }
+
+    // PATCH /api/cards/{id} with Content-Type application/json-patch+json, the media type of RFC 6902; consumes makes
+    // any other type a 415. 204 with no body, as the other PATCH of the API
+    @Operation(summary = "Change a card's daily limit",
+            description = "JSON Patch (RFC 6902) on /dailyLimit only, from 1.00 to 5000.00. The status has its own endpoint. The owner of its account or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Patch applied, no body"),
+            @ApiResponse(responseCode = "400", description = "Unreadable JSON, or an operation without op, path or value",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the card (also for an id that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No card with that id (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "A test operation failed, or the card is cancelled",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "415", description = "Content-Type is not application/json-patch+json",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "422", description = "The patch touches another path, gives a value of the wrong type, or leaves an invalid limit",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @PatchMapping(path = "/cards/{id}", consumes = "application/json-patch+json")
+    public ResponseEntity<Void> patch(@Parameter(description = "Id of the card", example = "1") @PathVariable Long id,
+                                      @RequestBody List<JsonPatchOperation> operations) {
+        cardService.patch(id, operations);
+        return ResponseEntity.noContent().build();
     }
 }
