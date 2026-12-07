@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -59,10 +60,15 @@ class AccountTotalsApiTest {
     @Autowired
     private AccountRepository accountRepository;
 
-    // The totals cover the whole table, so each test starts from an empty bank
+    @Autowired
+    private CacheManager cacheManager;
+
+    // The totals cover the whole table, so each test starts from an empty bank. Rows deleted straight in the
+    // repositories do not empty the "accountTotals" cache, so it is emptied here too
     @BeforeEach
     @AfterEach
     void deleteAll() {
+        cacheManager.getCache("accountTotals").clear();
         cardRepository.deleteAll();
         standingOrderRepository.deleteAll();
         statementRepository.deleteAll();
