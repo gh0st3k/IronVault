@@ -52,15 +52,15 @@ public class TransactionService {
     @Transactional
     @PreAuthorize("@accountAccess.isOwner(#iban, authentication)")
     public TransactionResponse withdraw(String iban, MovementRequest request) {
-        Account account = accountService.getEntityByIban(iban);
-        requireActive(account);
-        // compareTo, not equals: BigDecimal equals also compares the scale
-        if (account.getBalance().compareTo(amountOf(request)) < 0) {
-            throw new InsufficientFundsException(account.getIban(), account.getBalance());
-        }
+        return debit(iban, request, TransactionType.WITHDRAWAL);
+    }
 
-        account.setBalance(account.getBalance().subtract(amountOf(request)));
-        return TransactionResponse.from(record(account, TransactionType.WITHDRAWAL, request));
+    // A card payment takes the money as a withdrawal does, and the history shows it as CARD_PAYMENT. Called by the
+    // card module, which checks the card and its daily limit first; the same rule, the owner only
+    @Transactional
+    @PreAuthorize("@accountAccess.isOwner(#iban, authentication)")
+    public TransactionResponse payWithCard(String iban, MovementRequest request) {
+        return debit(iban, request, TransactionType.CARD_PAYMENT);
     }
 
     // Same rule as reading the account: the owner or an admin. Anyone else gets 403 before the lookup, even for
@@ -153,6 +153,20 @@ public class TransactionService {
 
     // Always two decimals, like NUMERIC(19,2): the answer to the POST reads the same as a later GET. setScale
     // without rounding is safe because @Digits already refused a third decimal
+    // Money that leaves an account by itself: a withdrawal or a card payment. Not enough money is a 422 that says
+    // how much there is, and nothing is written
+    private TransactionResponse debit(String iban, MovementRequest request, TransactionType type) {
+        Account account = accountService.getEntityByIban(iban);
+        requireActive(account);
+        // compareTo, not equals: BigDecimal equals also compares the scale
+        if (account.getBalance().compareTo(amountOf(request)) < 0) {
+            throw new InsufficientFundsException(account.getIban(), account.getBalance());
+        }
+
+        account.setBalance(account.getBalance().subtract(amountOf(request)));
+        return TransactionResponse.from(record(account, type, request));
+    }
+
     private static BigDecimal amountOf(MovementRequest request) {
         return request.amount().setScale(2);
     }
