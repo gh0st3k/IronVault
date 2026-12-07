@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, inject, linkedSignal, LOCALE_ID, viewChild } from '@angular/core';
+import { Component, effect, inject, linkedSignal, LOCALE_ID, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -72,6 +72,8 @@ export class AccountDetail {
   // The router reuses this page from one IBAN to the next, so both start again with each account
   protected readonly problem = linkedSignal({ source: this.iban, computation: () => '' });
   protected readonly closing = linkedSignal({ source: this.iban, computation: () => false });
+  // True while one more read of the account is owed: see readAgain
+  private readonly readOwed = linkedSignal({ source: this.iban, computation: () => false });
 
   constructor() {
     // A transfer on this account changes its balance and adds a movement: read both again
@@ -81,10 +83,25 @@ export class AccountDetail {
         return iban === undefined ? [] : [iban];
       },
       () => {
-        this.account.reload();
+        this.readAgain();
         this.activity()?.refresh();
       },
     );
+    effect(() => {
+      if (this.readOwed() && !this.account.isLoading()) {
+        this.readOwed.set(false);
+        this.account.reload();
+      }
+    });
+  }
+
+  // Reads the account again after something changed it. reload() does nothing while a read is
+  // already on its way, and that read may have left before the change: then one more follows as soon
+  // as it lands
+  protected readAgain(): void {
+    if (!this.account.reload()) {
+      this.readOwed.set(true);
+    }
   }
 
   protected move(account: AccountResponse, kind: MovementData['kind']): void {
@@ -97,7 +114,7 @@ export class AccountDetail {
       .subscribe((movement) => {
         if (movement) {
           // The page reads the account and its activity again; the snack bar quotes the balance the API computed
-          this.account.reload();
+          this.readAgain();
           this.activity()?.refresh();
           const balance = formatMoney(movement.balanceAfter, movement.currency, this.locale);
           const done = kind === 'deposit' ? 'Deposit done' : 'Withdrawal done';

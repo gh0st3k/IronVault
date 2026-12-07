@@ -162,6 +162,23 @@ describe('AccountDetail', () => {
 
       expect(page().querySelector('.summary .balance')?.textContent).toContain('105.50');
     });
+
+    it('reads the account once more when a change comes while a read is on its way', async () => {
+      await answer(account());
+      const orders = harness.fixture.debugElement.query(By.directive(AccountStandingOrders));
+
+      orders.componentInstance.settled.emit();
+      await settle();
+      const onItsWay = backend.expectOne(`/api/accounts/${IBAN}`);
+      orders.componentInstance.settled.emit();
+      await settle();
+      onItsWay.flush(account({ balance: 105.5 }));
+      await settle();
+      answerSections();
+      await answer(account({ balance: 120.5 }));
+
+      expect(page().querySelector('.summary .balance')?.textContent).toContain('120.50');
+    });
   });
 
   describe('statement', () => {
