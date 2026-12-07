@@ -2,6 +2,7 @@ plugins {
     id 'java'
     id 'org.springframework.boot' version '4.1.1'
     id 'io.spring.dependency-management' version '1.1.7'
+    id 'com.google.protobuf' version '0.10.0'
 }
 
 group = 'ghostek'
@@ -77,6 +78,13 @@ dependencies {
     implementation platform('org.springframework.ai:spring-ai-bom:2.0.3')
     implementation 'org.springframework.ai:spring-ai-starter-mcp-server-webmvc'
 
+    // gRPC server (course page 28): the same services reached over HTTP/2 and Protocol Buffers. Spring Boot 4.1
+    // manages the versions of the starter (Spring gRPC 1.1.1), of gRPC and of Protobuf. grpc-services adds the
+    // reflection service, so a client such as grpcurl can discover the contract without the .proto file
+    implementation 'org.springframework.boot:spring-boot-starter-grpc-server'
+    implementation 'io.grpc:grpc-services'
+    testImplementation 'org.springframework.boot:spring-boot-starter-grpc-client-test'
+
     // @Cacheable with Caffeine as the cache: entries that expire on their own (course page 22)
     implementation 'org.springframework.boot:spring-boot-starter-cache'
     implementation 'com.github.ben-manes.caffeine:caffeine'
@@ -84,6 +92,14 @@ dependencies {
     // Same Mockito version the test starters bring, managed by Spring Boot; the agent needs only this jar
     mockitoAgent('org.mockito:mockito-core') {
         transitive = false
+    }
+}
+
+// The protobuf plugin turns src/main/proto/*.proto into Java classes at build time, into build/generated, so they
+// are never committed. The empty grpc block adds the gRPC service stubs next to the message classes
+protobuf {
+    plugins {
+        grpc {}
     }
 }
 
