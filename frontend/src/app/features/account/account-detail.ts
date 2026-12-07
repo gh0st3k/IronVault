@@ -1,6 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import {
   Component,
+  computed,
   DestroyRef,
   effect,
   inject,
@@ -30,7 +31,12 @@ import { TransactionResponse } from '../transaction/models';
 import { MovementData, MovementDialog } from '../transaction/movement-dialog';
 import { RecentActivity } from '../transaction/recent-activity';
 import { AccountApi } from './account-api';
-import { ACCOUNT_STATUS_LABELS, ACCOUNT_TYPE_LABELS, AccountResponse } from './models';
+import {
+  ACCOUNT_STATUS_LABELS,
+  ACCOUNT_TYPE_LABELS,
+  AccountResponse,
+  AccountStatusRequest,
+} from './models';
 
 // /accounts/:iban: one account, with what it holds and what can be done with it
 @Component({
@@ -82,6 +88,15 @@ export class AccountDetail {
   protected readonly closing = linkedSignal({ source: this.iban, computation: () => false });
   // True while one more read of the account is owed: see readAgain
   private readonly readOwed = linkedSignal({ source: this.iban, computation: () => false });
+  // True while a freeze or an unfreeze is on its way
+  protected readonly changingStatus = linkedSignal({ source: this.iban, computation: () => false });
+  // The button that freezes and unfreezes waits while its own request, a close or a read of the
+  // account is on its way: until the page shows the account as it is now
+  protected readonly statusWaits = computed(
+    () => this.changingStatus() || this.closing() || this.account.isLoading(),
+  );
+  // True while the question about freezing is open, so a second press does not ask again
+  private askingToFreeze = false;
   // True once the user has left for another page and this one is gone: see close
   private gone = false;
 
@@ -150,6 +165,86 @@ export class AccountDetail {
           void this.close(account);
         }
       });
+  }
+
+  // For the administrator: the one button that freezes an active account and unfreezes a frozen one.
+  // It keeps the keyboard focus while it waits, so the browser does not see it as disabled and still
+  // delivers its clicks: the wait is checked here
+  protected pressStatus(account: AccountResponse): void {
+    if (this.statusWaits()) {
+      return;
+    }
+    if (account.status === 'ACTIVE') {
+      this.askToFreeze(account);
+    } else {
+      void this.changeStatus(account, 'ACTIVE');
+    }
+  }
+
+  // A key held down presses the focused button again and again. This button keeps the focus when
+  // the question closes, so the Enter that confirmed a freeze would go on to undo it: only a new
+  // press counts
+  protected ignoreHeldEnter(event: KeyboardEvent): void {
+    if (event.key === 'Enter' && event.repeat) {
+      event.preventDefault();
+    }
+  }
+
+  // Freezing asks first: the owner loses the use of the account at once. Making it active again
+  // gives that back, so it does not ask
+  private askToFreeze(account: AccountResponse): void {
+    if (this.askingToFreeze) {
+      return;
+    }
+    this.askingToFreeze = true;
+    this.dialog
+      .open<ConfirmDialog, ConfirmData, boolean>(ConfirmDialog, {
+        data: {
+          title: 'Freeze this account?',
+          message: `${formatIban(account.iban)} will refuse deposits, withdrawals, transfers in and out, and new cards until it is unfrozen. Its balance stays as it is.`,
+          confirm: 'Freeze account',
+        },
+        width: '28rem',
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        this.askingToFreeze = false;
+        if (confirmed) {
+          void this.changeStatus(account, 'FROZEN');
+        }
+      });
+  }
+
+  // As with closing, the answer may come after the page has moved on to another account or is gone:
+  // then only the snack bar reports it, a refusal too
+  private async changeStatus(
+    account: AccountResponse,
+    status: AccountStatusRequest['status'],
+  ): Promise<void> {
+    const stillShown = () => !this.gone && this.iban() === account.iban;
+    const name = `Account ${formatIban(account.iban)}`;
+    this.problem.set('');
+    this.changingStatus.set(true);
+    try {
+      await this.api.changeStatus(account.iban, status);
+      const now = status === 'FROZEN' ? 'is frozen' : 'is active again';
+      this.snackBar.open(`${name} ${now}.`, 'Dismiss', { duration: 8000 });
+    } catch (error) {
+      if (stillShown()) {
+        this.problem.set(problemMessage(error));
+      } else {
+        const not = status === 'FROZEN' ? 'was not frozen' : 'was not unfrozen';
+        this.snackBar.open(`${name} ${not}. ${problemMessage(error)}`, 'Dismiss', {
+          duration: 8000,
+        });
+      }
+    } finally {
+      if (stillShown()) {
+        this.changingStatus.set(false);
+        // Read again whether or not it worked: a refusal means the account is not as the page shows it
+        this.readAgain();
+      }
+    }
   }
 
   // The answer may come after the page has moved on to another account, or after the user has left
