@@ -1,5 +1,6 @@
 package ghostek.ironvault.exchange;
 
+import com.jayway.jsonpath.JsonPath;
 import ghostek.ironvault.TestcontainersConfiguration;
 import ghostek.ironvault.account.AccountCurrency;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,8 +14,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.Map;
 
+import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -23,6 +26,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -157,6 +161,55 @@ class ExchangeRateApiTest {
                         .with(asCustomer(ANY_CUSTOMER)))
                 .andExpect(status().isOk())
                 .andExpect(header().string("ETag", second));
+    }
+
+    // @CacheEvict empties the cache, so the next request asks the provider again and gets new rates
+    @Test
+    void forgetRates_asAdmin_returns204AndTheNextRequestFetchesAgain() throws Exception {
+        when(provider.fetchRates(AccountCurrency.EUR)).thenReturn(EUR_RATES);
+        OffsetDateTime first = fetchedAt();
+        assertThat(fetchedAt()).isEqualTo(first);
+        // The next fetch must not fall in the same instant as the first
+        Thread.sleep(5);
+
+        mockMvc.perform(delete("/api/exchange-rates").with(asAdmin()))
+                .andExpect(status().isNoContent());
+
+        assertThat(fetchedAt()).isAfter(first);
+        verify(provider, times(2)).fetchRates(AccountCurrency.EUR);
+    }
+
+    @Test
+    void forgetRates_asCustomer_returns403AndKeepsTheRates() throws Exception {
+        when(provider.fetchRates(AccountCurrency.EUR)).thenReturn(EUR_RATES);
+        OffsetDateTime first = fetchedAt();
+
+        mockMvc.perform(delete("/api/exchange-rates").with(asCustomer(ANY_CUSTOMER)))
+                .andExpect(status().isForbidden());
+
+        assertThat(fetchedAt()).isEqualTo(first);
+        verify(provider, times(1)).fetchRates(AccountCurrency.EUR);
+    }
+
+    @Test
+    void forgetRates_twice_returns204BothTimes() throws Exception {
+        mockMvc.perform(delete("/api/exchange-rates").with(asAdmin()))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/exchange-rates").with(asAdmin()))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void forgetRates_withoutToken_returns401() throws Exception {
+        mockMvc.perform(delete("/api/exchange-rates"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private OffsetDateTime fetchedAt() throws Exception {
+        String body = mockMvc.perform(get("/api/exchange-rates").param("base", "EUR").with(asCustomer(ANY_CUSTOMER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return OffsetDateTime.parse(JsonPath.read(body, "$.fetchedAt"));
     }
 
     @Test

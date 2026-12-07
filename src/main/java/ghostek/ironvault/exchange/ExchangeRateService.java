@@ -3,7 +3,9 @@ package ghostek.ironvault.exchange;
 import ghostek.ironvault.account.AccountCurrency;
 import ghostek.ironvault.exchange.dto.ExchangeRatesResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import java.time.OffsetDateTime;
@@ -24,5 +26,14 @@ public class ExchangeRateService {
     @Cacheable(value = "exchangeRates", sync = true)
     public ExchangeRatesResponse getRates(AccountCurrency base) {
         return new ExchangeRatesResponse(base, client.fetchRates(base), OffsetDateTime.now(ZoneOffset.UTC));
+    }
+
+    // @CacheEvict, the other half of @Cacheable (course page 22): when the method returns, the "exchangeRates"
+    // cache is emptied, so the next request asks the provider again. allEntries because there is one entry per
+    // base, and a wrong rate seen from one base is wrong seen from the others too. Nothing to do in the body.
+    // It works through the proxy like @Cacheable: the controller calls it, never this class itself
+    @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(cacheNames = "exchangeRates", allEntries = true)
+    public void forgetRates() {
     }
 }
