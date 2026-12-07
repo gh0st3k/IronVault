@@ -1,0 +1,65 @@
+<h1>Audit log</h1>
+<p class="iv-lead">
+  Every transfer the bank has made, written down a moment after it was committed. Newest first.
+</p>
+
+@if (entries.isLoading() && !entries.hasValue()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading the audit log" />
+}
+
+@if (entries.error(); as error) {
+  <iv-load-error [error]="error" (retry)="entries.reload()" />
+} @else if (shown(); as found) {
+  @if (found.page.totalElements === 0) {
+    <section class="empty iv-panel">
+      <h2>No transfers yet</h2>
+      <p>A transfer appears here a moment after it is made.</p>
+    </section>
+  } @else {
+    <!-- The paginator's "1 – 20 of 41" is a live status: a screen reader hears the new count when a
+         transfer arrives, without every row being read out -->
+    <div class="log iv-panel">
+      <table mat-table [dataSource]="found.content" [trackBy]="byId">
+        <ng-container matColumnDef="recorded">
+          <th mat-header-cell *matHeaderCellDef>Recorded</th>
+          <td mat-cell *matCellDef="let entry" class="when">
+            {{ entry.recordedAt | date: 'MMM d, y, h:mm:ss a' }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="transfer">
+          <th mat-header-cell *matHeaderCellDef>Transfer</th>
+          <td mat-cell *matCellDef="let entry" class="iv-figures">#{{ entry.transferId }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="from">
+          <th mat-header-cell *matHeaderCellDef>From</th>
+          <td mat-cell *matCellDef="let entry" class="iv-figures">{{ entry.fromIban | iban }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="to">
+          <th mat-header-cell *matHeaderCellDef>To</th>
+          <td mat-cell *matCellDef="let entry" class="iv-figures">{{ entry.toIban | iban }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="amount">
+          <th mat-header-cell *matHeaderCellDef class="figure">Amount</th>
+          <td mat-cell *matCellDef="let entry" class="iv-amount">
+            {{ entry.amount | currency: entry.currency }}
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let entry; columns: columns" class="entry"></tr>
+      </table>
+      <mat-paginator
+        aria-label="Pages of the audit log"
+        [length]="found.page.totalElements"
+        [pageIndex]="found.page.number"
+        [pageSize]="found.page.size"
+        [pageSizeOptions]="pageSizes"
+        (page)="turnPage($event)"
+      />
+    </div>
+  }
+}
