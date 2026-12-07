@@ -137,11 +137,11 @@ class OpenApiDocsTest {
     }
 
     @Test
-    void accountsCardsStatementsAndExchangeRates_haveTheirTags() throws Exception {
+    void accountsCardsStatementsExchangeRatesAuditAndStandingOrders_haveTheirTags() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.tags[*].name")
-                        .value(hasItems("Accounts", "Cards", "Statements", "Exchange rates")));
+                .andExpect(jsonPath("$.tags[*].name").value(hasItems("Accounts", "Cards", "Statements",
+                        "Exchange rates", "Audit log", "Standing orders")));
     }
 
     // Walks every operation under /api/, so an endpoint added later without docs fails here
@@ -185,6 +185,31 @@ class OpenApiDocsTest {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paths['/api/exchange-rates'].get.responses['503']"
+                        + ".content['application/problem+json']").exists());
+    }
+
+    @Test
+    void auditLog_documents403() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/audit-log'].get.responses['403']"
+                        + ".content['application/problem+json']").exists());
+    }
+
+    @Test
+    void standingOrderCreate_documents201And409() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/accounts/{iban}/standing-orders'].post.responses['201']").exists())
+                .andExpect(jsonPath("$.paths['/api/accounts/{iban}/standing-orders'].post.responses['409']"
+                        + ".content['application/problem+json']").exists());
+    }
+
+    @Test
+    void totalBalance_documents503() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/customers/{id}/total-balance'].get.responses['503']"
                         + ".content['application/problem+json']").exists());
     }
 }
