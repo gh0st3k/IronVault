@@ -187,6 +187,37 @@ class RateLimitApiTest {
         }
     }
 
+    // The client is told how many requests it has left after this one, and 0 next to Retry-After once refused
+    @Test
+    void login_carriesTheRemainingAttempts_downToZeroOnThe429() throws Exception {
+        login("10.0.0.20").andExpect(header().string("X-Rate-Limit-Remaining", "4"));
+        for (int i = 0; i < 3; i++) {
+            login("10.0.0.20").andExpect(status().isUnauthorized());
+        }
+        login("10.0.0.20").andExpect(header().string("X-Rate-Limit-Remaining", "0"));
+
+        login("10.0.0.20")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("X-Rate-Limit-Remaining", "0"))
+                .andExpect(header().exists("Retry-After"));
+    }
+
+    // Each route counts in its own bucket, so a transfer does not lower what is left for statements
+    @Test
+    void transferAndStatement_carryTheRemainingCountOfTheirOwnBucket() throws Exception {
+        transfer(900020L).andExpect(header().string("X-Rate-Limit-Remaining", "1"));
+        statement(900020L).andExpect(header().string("X-Rate-Limit-Remaining", "1"));
+        transfer(900020L).andExpect(header().string("X-Rate-Limit-Remaining", "0"));
+        statement(900020L).andExpect(header().string("X-Rate-Limit-Remaining", "0"));
+    }
+
+    @Test
+    void unlimitedRoute_hasNoRemainingHeader() throws Exception {
+        mockMvc.perform(get("/api/customers").with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("X-Rate-Limit-Remaining"));
+    }
+
     private ResultActions statement(long customerId) throws Exception {
         return mockMvc.perform(post(STATEMENTS)
                 .param("month", "2026-01")

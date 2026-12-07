@@ -305,7 +305,7 @@ Errors follow RFC 9457 (`application/problem+json`). Validation errors list each
 Logging in is limited to 5 attempts a minute per address, transfers to 10 a minute per customer, registering
 to 3 a minute per address, and asking for statements to 10 a minute per customer, whatever the account (each
 request starts a job on another thread). Over the limit the answer is `429 Too Many Requests` with a `Retry-After` header in
-seconds and a problem body (course page 30). Refreshing, logging out and listing, reading or deleting statements are not limited. The counters are kept
+seconds and a problem body (course page 30). Every answer of a limited route carries `X-Rate-Limit-Remaining`, the requests left in that bucket after this one (`0` on a `429`). Refreshing, logging out and listing, reading or deleting statements are not limited. The counters are kept
 in a Caffeine cache, so a client that sends nothing for an hour is forgotten instead of staying in memory.
 
 Every endpoint needs the access token from `POST /api/auth/login` in an `Authorization: Bearer <accessToken>`
