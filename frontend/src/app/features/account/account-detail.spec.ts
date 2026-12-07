@@ -52,6 +52,7 @@ describe('AccountDetail', () => {
         provideRouter([
           { path: 'accounts', component: List },
           { path: 'accounts/:iban', component: AccountDetail },
+          { path: 'transactions', component: List },
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -179,6 +180,33 @@ describe('AccountDetail', () => {
 
       expect(page().querySelector('.summary .balance')?.textContent).toContain('120.50');
     });
+
+    it('does not make on the next account a read that was owed to the one before', async () => {
+      const other = 'ES5399990001450000000002';
+      await answer(account());
+      const orders = harness.fixture.debugElement.query(By.directive(AccountStandingOrders));
+      orders.componentInstance.settled.emit();
+      await settle();
+      // On its way and never answered: the page moves on first
+      backend.expectOne(`/api/accounts/${IBAN}`);
+      orders.componentInstance.settled.emit();
+      await settle();
+
+      void TestBed.inject(Router).navigateByUrl(`/accounts/${other}`);
+      await settle();
+      backend.expectOne(`/api/accounts/${other}`).flush(account({ iban: other }));
+      await settle();
+      await settle();
+
+      backend.expectNone(`/api/accounts/${other}`);
+      backend
+        .expectOne((r) => r.url === `/api/accounts/${other}/transactions/feed`)
+        .flush({ data: [], nextCursor: null });
+      await settle();
+      answerSections([], other);
+      await harness.fixture.whenStable();
+      expect(page().querySelector('h1')?.textContent?.trim()).toBe('ES53 9999 0001 4500 0000 0002');
+    });
   });
 
   describe('statement', () => {
@@ -208,6 +236,29 @@ describe('AccountDetail', () => {
       await settle();
       answerSections();
       await harness.fixture.whenStable();
+      expect(page().querySelector('.summary .iv-amount')?.textContent?.trim()).toBe('$2,525.00');
+    });
+
+    it('reads the account once more if it is announced while a read is on its way', async () => {
+      await answer(account());
+      await eventually(() => expect(streams.connections.length).toBe(1));
+      const orders = harness.fixture.debugElement.query(By.directive(AccountStandingOrders));
+      orders.componentInstance.settled.emit();
+      await settle();
+      const onItsWay = backend.expectOne(`/api/accounts/${IBAN}`);
+
+      streams.last.push(transferEvent('received', FRIEND, IBAN));
+      // The page has dealt with the notice once it asks for the activity again
+      await eventually(() =>
+        backend
+          .expectOne((r) => r.url === `/api/accounts/${IBAN}/transactions/feed`)
+          .flush({ data: [], nextCursor: null }),
+      );
+      onItsWay.flush(account());
+      await settle();
+      answerSections();
+      await answer(account({ balance: 2525 }));
+
       expect(page().querySelector('.summary .iv-amount')?.textContent?.trim()).toBe('$2,525.00');
     });
 
@@ -256,6 +307,42 @@ describe('AccountDetail', () => {
       expect(page().querySelector('.summary .iv-amount')?.textContent?.trim()).toBe('$2,600.00');
       const snackBar = await screen.getHarness(MatSnackBarHarness);
       expect(await snackBar.getMessage()).toBe('Deposit done. New balance: $2,600.00.');
+    });
+
+    it('reads the account once more when a deposit is done while a read is on its way', async () => {
+      await answer(account());
+      const screen = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
+      const orders = harness.fixture.debugElement.query(By.directive(AccountStandingOrders));
+      await (await screen.getHarness(MatButtonHarness.with({ text: /Deposit/ }))).click();
+      const dialog = await screen.getHarness(MatDialogHarness);
+      await (await dialog.getHarness(MatInputHarness.with({ selector: '.amount' }))).setValue('100');
+      await (await dialog.getHarness(MatButtonHarness.with({ text: 'Deposit' }))).click();
+      const deposit = backend.expectOne(`/api/accounts/${IBAN}/deposits`);
+      orders.componentInstance.settled.emit();
+      await settle();
+      const onItsWay = backend.expectOne(`/api/accounts/${IBAN}`);
+
+      deposit.flush(
+        {
+          id: 7,
+          type: 'DEPOSIT',
+          amount: 100,
+          balanceAfter: 2600,
+          currency: 'USD',
+          counterpartyIban: null,
+          description: null,
+          createdAt: '2026-12-05T10:00:00Z',
+        },
+        { status: 201, statusText: 'Created' },
+      );
+      // The page has dealt with the deposit once it says so
+      await eventually(() => expect(document.body.textContent).toContain('Deposit done'));
+      onItsWay.flush(account());
+      await settle();
+      answerSections();
+      await answer(account({ balance: 2600 }));
+
+      expect(page().querySelector('.summary .iv-amount')?.textContent?.trim()).toBe('$2,600.00');
     });
 
     it('lists the recent activity, and reads it again after a movement', async () => {
@@ -481,6 +568,45 @@ describe('AccountDetail', () => {
         await settle();
 
         expect(TestBed.inject(Router).url).toBe(`/accounts/${other}`);
+      });
+    });
+
+    // Leaving for the list or any other page takes the account page away; the request goes on
+    describe('when the user leaves the page while the account is closing', () => {
+      async function closeThenLeaveFor(url: string): Promise<TestRequest> {
+        await answer(account({ balance: 0 }));
+        await choose(await pressClose(), 'Close account');
+        void TestBed.inject(Router).navigateByUrl(url);
+        await settle();
+        return backend.expectOne({ method: 'DELETE', url: `/api/accounts/${IBAN}` });
+      }
+
+      it('says in the snack bar that it was not closed when it is refused', async () => {
+        const closing = await closeThenLeaveFor('/accounts');
+
+        closing.flush(
+          { title: 'Conflict', status: 409, detail: 'The balance must be zero to close' },
+          { status: 409, statusText: 'Conflict' },
+        );
+        await settle();
+
+        expect(TestBed.inject(Router).url).toBe('/accounts');
+        const snackBar = await screen.getHarness(MatSnackBarHarness);
+        expect(await snackBar.getMessage()).toBe(
+          'Account ES80 9999 0001 4500 0000 0001 was not closed. The balance must be zero to close',
+        );
+      });
+
+      it('leaves the user where they went when it is closed', async () => {
+        const closing = await closeThenLeaveFor('/transactions');
+
+        closing.flush(null, { status: 204, statusText: 'No Content' });
+        await settle();
+        await harness.fixture.whenStable();
+
+        expect(TestBed.inject(Router).url).toBe('/transactions');
+        const snackBar = await screen.getHarness(MatSnackBarHarness);
+        expect(await snackBar.getMessage()).toBe('Account ES80 9999 0001 4500 0000 0001 is closed.');
       });
     });
 
