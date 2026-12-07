@@ -2,6 +2,7 @@ package ghostek.ironvault.transaction;
 
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.time.OffsetDateTime;
@@ -27,4 +28,16 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 
     // The last movement before a moment: its balanceAfter is the balance a statement opens with
     Optional<Transaction> findFirstByAccountIdAndCreatedAtBeforeOrderByIdDesc(Long accountId, OffsetDateTime moment);
+
+    // For the ledger check: the newest movement of every account (the highest id of its account, the subquery)
+    // whose balanceAfter is not the balance of its account. join fetch loads the account in the same query. One
+    // statement on purpose: it sees one snapshot of the database, so a transfer that commits meanwhile is in it
+    // whole or not at all. An account without movements has no row here, so it is never looked at
+    @Query("""
+            select t from Transaction t join fetch t.account a
+            where t.id = (select max(t2.id) from Transaction t2 where t2.account = a)
+              and t.balanceAfter <> a.balance
+            order by a.id
+            """)
+    List<Transaction> findNewestThatDoNotMatchTheirAccount();
 }

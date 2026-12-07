@@ -23,6 +23,7 @@ import java.util.UUID;
 import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -123,6 +124,52 @@ class AccountFreezeApiTest {
 
         changeStatus(asAdmin(), iban, "FROZEN").andExpect(status().isConflict());
         changeStatus(asAdmin(), iban, "ACTIVE").andExpect(status().isConflict());
+    }
+
+    // While frozen nothing about the account changes, closing included: the administrator unfreezes it first (#173)
+    @Test
+    void close_frozenAccount_returns409ForOwnerAndAdmin_andKeepsItFrozenWithItsCards() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        mockMvc.perform(post("/api/accounts/{iban}/cards", iban).with(asCustomer(ana)))
+                .andExpect(status().isCreated());
+        changeStatus(asAdmin(), iban, "FROZEN").andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/accounts/{iban}", iban).with(asCustomer(ana)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Account " + iban + " is frozen and cannot be closed"));
+        mockMvc.perform(delete("/api/accounts/{iban}", iban).with(asAdmin()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Account " + iban + " is frozen and cannot be closed"));
+
+        mockMvc.perform(get("/api/accounts/{iban}", iban).with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FROZEN"));
+        mockMvc.perform(get("/api/accounts/{iban}/cards", iban).with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("ACTIVE"));
+    }
+
+    @Test
+    void close_afterUnfreezing_returns204() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        changeStatus(asAdmin(), iban, "FROZEN").andExpect(status().isOk());
+        changeStatus(asAdmin(), iban, "ACTIVE").andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/accounts/{iban}", iban).with(asCustomer(ana)))
+                .andExpect(status().isNoContent());
+    }
+
+    // Closing a profile needs every account closed (#58), so a frozen one keeps the profile open too
+    @Test
+    void closeCustomer_withAFrozenAccount_returns409() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        changeStatus(asAdmin(), iban, "FROZEN").andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/customers/{id}", ana).with(asCustomer(ana)))
+                .andExpect(status().isConflict());
     }
 
     // Closing is DELETE, never this PUT
