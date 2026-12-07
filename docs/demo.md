@@ -53,8 +53,9 @@ Each customer has a month of salary, rent, shopping and transfers between them.
 
 ## Hugo
 
-**H1. Ana's bank** (window A). Accounts: two accounts and what each holds. Open the checking account: the
-balance and the recent activity, newest first. *REST resources and JPA relations, pages 11 and 14.*
+**H1. Ana's bank** (window A). Accounts: two accounts, what each holds and their total above them. Open the
+checking account: the balance and the recent activity, newest first. *REST resources and JPA relations, pages
+11 and 14.*
 
 **H2. Finding a movement** (window A). Transactions: type `Withdrawal`, then "Description contains"
 `super`. The filters are a Query by Example and the list comes in pages. *Pages 12 and 13.*
@@ -120,6 +121,9 @@ by the freeze:
 - exchange rates (#63, in window A): Exchange, EUR. The first read can take a second or two: the provider
   is a mock that fails 30 % of the time, and `@Retryable` tries again. Refresh: the rates come back at
   once with the same provider time, from the Caffeine cache. *Pages 22 and 29.*
+- total balance (#131, in window A): Accounts. Above the list, what Ana holds in all her open accounts,
+  added up by the bank. Choose USD: the bank converts with the same cached rates, and the line says their
+  time. Nothing is added or converted in the browser. *Pages 22 and 29.*
 - monthly statements (#52, in window A): Ana's checking account, Monthly statement, November, Get
   statement. "Building the statement in the background" shows for a second or two, then the figures. The
   API answered 202 with a `Location`, and the page reads that address until the job, run with `@Async`,
