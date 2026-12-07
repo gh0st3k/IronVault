@@ -93,6 +93,11 @@ public class AccountService {
         if (account.getStatus() == AccountStatus.CLOSED) {
             return;
         }
+        // While frozen nothing about the account changes, so it cannot be closed either: a closed account can never
+        // be unfrozen, and the owner would end the freeze on their own. The administrator unfreezes it first
+        if (account.getStatus() == AccountStatus.FROZEN) {
+            throw new BusinessRuleException("Account " + account.getIban() + " is frozen and cannot be closed");
+        }
         // compareTo, not equals: BigDecimal equals also compares the scale, and 0.00 is not equal to 0
         if (account.getBalance().compareTo(BigDecimal.ZERO) != 0) {
             throw new BusinessRuleException("Account " + account.getIban() + " has a balance and cannot be closed");
