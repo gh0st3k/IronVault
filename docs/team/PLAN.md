@@ -144,6 +144,7 @@ Hugo
 - [x] OpenAPI annotations and Scalar (#66)
 - [ ] ~~Stretch: `keycloak` profile (#67)~~ dropped on 5 Dec
 - [x] Web app: register (#68), profile (#69)
+- [x] Follow-up: a notification stream that failed no longer breaks the others (#170)
 
 Nico
 - [x] Audit log with `@TransactionalEventListener(AFTER_COMMIT)` (#50)
@@ -155,6 +156,8 @@ Nico
 - [x] Total balance of a customer in one currency (#131)
 - [x] Follow-ups: idle rate-limit buckets forgotten and one cold rate call (#129), pending statements without
   empty figures (#130)
+- [x] Follow-ups of 6 Dec: card issue and account close take the same row lock (#153), a pending statement is
+  reused (#154), a balance that would not fit is a 409 (#155)
 
 12 Dec: decide on gRPC.
 
