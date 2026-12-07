@@ -12,7 +12,7 @@ import { Session } from '../../core/auth/session';
 import { reloadOnTransfer } from '../../core/notifications/reload-on-transfer';
 import { problemMessage } from '../../core/problem-detail';
 import { ConfirmData, ConfirmDialog } from '../../shared/confirm-dialog';
-import { formatIban, IbanPipe } from '../../shared/iban-pipe';
+import { compactIban, formatIban, IbanPipe } from '../../shared/iban-pipe';
 import { LoadError } from '../../shared/load-error';
 import { formatMoney } from '../../shared/money';
 import { AccountCards } from '../card/account-cards';
@@ -51,8 +51,16 @@ export class AccountDetail {
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
 
+  // The API accepts an IBAN in lowercase or with spaces, so an address may carry one. The page keeps
+  // it in the one form the API answers with: the page compares it with the IBANs of accounts and
+  // transfers, and those would never match the text of such an address
   protected readonly iban = toSignal(
-    inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('iban') ?? undefined)),
+    inject(ActivatedRoute).paramMap.pipe(
+      map((params) => {
+        const iban = params.get('iban');
+        return iban === null ? undefined : compactIban(iban);
+      }),
+    ),
   );
   protected readonly account = this.api.account(this.iban);
   protected readonly isAdmin = inject(Session).isAdmin;

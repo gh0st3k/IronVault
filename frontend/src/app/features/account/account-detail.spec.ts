@@ -330,6 +330,20 @@ describe('AccountDetail', () => {
       expect(await snackBar.getMessage()).toContain('ES80 9999 0001 4500 0000 0001');
     });
 
+    it('goes back to the list too when the address has the IBAN in lowercase and with spaces', async () => {
+      void TestBed.inject(Router).navigateByUrl('/accounts/es80%209999%200001%204500%200000%200001');
+      await answer(account({ balance: 0 }));
+
+      await choose(await pressClose(), 'Close account');
+      backend
+        .expectOne({ method: 'DELETE', url: `/api/accounts/${IBAN}` })
+        .flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+      await harness.fixture.whenStable();
+
+      expect(TestBed.inject(Router).url).toBe('/accounts');
+    });
+
     it('keeps the account when the user cancels', async () => {
       await answer(account({ balance: 0 }));
 
