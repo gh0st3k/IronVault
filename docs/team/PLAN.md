@@ -154,6 +154,9 @@ Hugo
 - [x] Demo script: the attacks on the bank as one story (#185), the web app steps (#184)
 - [x] README: the endpoints and answers merged on 7 Dec (#210)
 - [x] Demo script: the MCP step, with the raw requests and a question through an MCP client (#186)
+- [x] Follow-ups of 7 Dec: the deprecation headers stay on the REST API (#217), the README describes the MCP
+  server (#219), the administrator's menu leads only to pages that work for them (#221), an amount in a JSON
+  Patch is never read as a `double` (#228), the README and this plan after the merges of the day (#235)
 
 Nico
 - [x] Audit log with `@TransactionalEventListener(AFTER_COMMIT)` (#50)
@@ -171,10 +174,14 @@ Nico
 - [x] Merged on 7 Dec: an administrator freezes an account (#128), closing an account cancels its standing
   orders (#163), registrations are limited per address (#156), a statement that is never built ends `FAILED`
   (#171), the exchange rates answer `304` to a client that has them (#172)
-- [ ] API docs for the account, card, statement, exchange, audit and standing order endpoints (#127)
-- [ ] Ready until the freeze, in this order: a frozen account cannot be closed (#173), list the statements of
+- [x] API docs for the account, card, statement, exchange, audit and standing order endpoints (#127)
+- [x] Merged on 7 Dec, after the API docs: a frozen account cannot be closed (#173), list the statements of
   an account (#174), fetch the rates again (#175), change a standing order with JSON Patch (#208), search the
-  cards with Query by Example (#209), a nightly check that every balance matches its ledger (#212)
+  cards with Query by Example (#209), a nightly check that every balance matches its ledger (#212), the audit
+  log of one account (#230), the total balance with its currency in version 2.0 (#231)
+- [ ] Ready until the freeze: a search of the accounts with Query by Example (#232), the daily limit of a card
+  with JSON Patch (#233), a nightly job that cancels the cards that have expired (#234), an amount converted
+  between two currencies (#237)
 
 12 Dec: decide on gRPC.
 
