@@ -2,6 +2,7 @@ package ghostek.ironvault.account;
 
 import ghostek.ironvault.account.dto.AccountRequest;
 import ghostek.ironvault.account.dto.AccountResponse;
+import ghostek.ironvault.account.dto.AccountTotal;
 import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
@@ -60,6 +61,14 @@ public class AccountService {
         // createdAt is set by @CreationTimestamp, version by Hibernate
 
         return AccountResponse.from(accountRepository.save(account));
+    }
+
+    // How much money the bank holds per currency, for an administrator: the active and frozen accounts, the rule of
+    // a customer's total balance. A currency without such an account is not in the list
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<AccountTotal> totals() {
+        return accountRepository.totalsPerCurrencyExcept(AccountStatus.CLOSED);
     }
 
     // Every account of the bank for an administrator, with optional filters (Query by Example, course page 12): a

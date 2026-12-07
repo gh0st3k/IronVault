@@ -1,5 +1,6 @@
 package ghostek.ironvault.account;
 
+import ghostek.ironvault.account.dto.AccountTotal;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -34,6 +35,19 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("select a from Account a where a.iban = :iban")
     Optional<Account> findByIbanForShare(String iban);
+
+    // The money of the bank per currency, the first query that groups rows. The database adds every balance in one
+    // statement, so the sum is of one moment and the answer does not grow with the number of accounts; nothing is
+    // loaded or added up in Java. select new is JPQL's constructor expression: each group becomes an AccountTotal
+    // (count gives a Long, which Hibernate passes to the long of the record). Closed accounts are left out here
+    @Query("""
+            select new ghostek.ironvault.account.dto.AccountTotal(a.currency, count(a), sum(a.balance))
+            from Account a
+            where a.status <> :status
+            group by a.currency
+            order by a.currency
+            """)
+    List<AccountTotal> totalsPerCurrencyExcept(AccountStatus status);
 
     // Native SQL because sequences are a PostgreSQL feature that JPQL cannot call
     @Query(value = "SELECT nextval('account_number_seq')", nativeQuery = true)
