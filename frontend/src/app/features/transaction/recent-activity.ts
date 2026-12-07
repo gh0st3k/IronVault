@@ -2,6 +2,7 @@ import { Component, inject, input, linkedSignal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
+import { Session } from '../../core/auth/session';
 import { LoadError } from '../../shared/load-error';
 import { TransactionFeed, TransactionResponse } from './models';
 import { MovementTable } from './movement-table';
@@ -19,6 +20,9 @@ const FEED_LIMIT = 10;
 })
 export class RecentActivity {
   readonly iban = input.required<string>();
+
+  // The whole history is a page of the customer's own accounts: the administrator gets no link to it
+  protected readonly isAdmin = inject(Session).isAdmin;
 
   // The cursor of the page being read: none for the newest page, and none again for another account
   private readonly cursor = linkedSignal<string, number | undefined>({

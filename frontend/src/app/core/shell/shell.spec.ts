@@ -51,7 +51,9 @@ describe('Shell', () => {
     ]);
   });
 
-  it('adds the audit log for the administrator, after the sections everyone has', async () => {
+  // Cards and transactions read the accounts of the customer logged in, and the administrator is not
+  // one: those pages could only show them an error
+  it('shows the administrator the audit log, and no cards or transactions of their own', async () => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     await logInAs(['ADMIN']);
     const harness = await RouterTestingHarness.create('/');
@@ -60,8 +62,6 @@ describe('Shell', () => {
 
     expect(links.map((link) => [label(link), link.getAttribute('href')])).toEqual([
       ['Accounts', '/accounts'],
-      ['Cards', '/cards'],
-      ['Transactions', '/transactions'],
       ['Exchange', '/exchange'],
       ['Audit log', '/audit-log'],
     ]);

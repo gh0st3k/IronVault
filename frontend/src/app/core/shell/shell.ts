@@ -19,13 +19,16 @@ interface NavItem {
   // An entry for the administrator alone. Its route has adminGuard as well: hiding the link only
   // keeps a customer from seeing a page they cannot open
   readonly adminOnly?: boolean;
+  // An entry for customers alone: its page reads the accounts of the customer logged in, and the
+  // administrator is not one. Its route has customerGuard as well
+  readonly customerOnly?: boolean;
 }
 
 // One entry per section of the bank; each path is the lazy route of a feature folder in app.routes.ts
 const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Accounts', path: '/accounts', icon: 'account_balance' },
-  { label: 'Cards', path: '/cards', icon: 'credit_card' },
-  { label: 'Transactions', path: '/transactions', icon: 'swap_horiz' },
+  { label: 'Cards', path: '/cards', icon: 'credit_card', customerOnly: true },
+  { label: 'Transactions', path: '/transactions', icon: 'swap_horiz', customerOnly: true },
   { label: 'Exchange', path: '/exchange', icon: 'currency_exchange' },
   { label: 'Audit log', path: '/audit-log', icon: 'fact_check', adminOnly: true },
 ];
@@ -58,9 +61,10 @@ const NARROW_VIEWPORT = '(max-width: 959.98px)';
 export class Shell {
   private readonly session = inject(Session);
 
-  protected readonly navItems = computed(() =>
-    NAV_ITEMS.filter((item) => !item.adminOnly || this.session.isAdmin()),
-  );
+  protected readonly navItems = computed(() => {
+    const admin = this.session.isAdmin();
+    return NAV_ITEMS.filter((item) => (admin ? !item.customerOnly : !item.adminOnly));
+  });
 
   protected readonly narrow = toSignal(
     inject(BreakpointObserver)

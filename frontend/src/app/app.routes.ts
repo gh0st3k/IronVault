@@ -25,12 +25,23 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'accounts' },
       { path: 'accounts', loadChildren: () => import('./features/account/account.routes') },
-      { path: 'cards', loadChildren: () => import('./features/card/card.routes') },
+      // Cards, transactions and transfers start from the accounts of the customer logged in. The
+      // administrator has none, and is sent to the home page: these are the customers' own pages
+      {
+        path: 'cards',
+        canMatch: [customerGuard],
+        loadChildren: () => import('./features/card/card.routes'),
+      },
       {
         path: 'transactions',
+        canMatch: [customerGuard],
         loadChildren: () => import('./features/transaction/transaction.routes'),
       },
-      { path: 'transfers', loadChildren: () => import('./features/transaction/transfer.routes') },
+      {
+        path: 'transfers',
+        canMatch: [customerGuard],
+        loadChildren: () => import('./features/transaction/transfer.routes'),
+      },
       { path: 'exchange', loadChildren: () => import('./features/exchange/exchange.routes') },
       {
         // The administrator's own page: a customer who types the address is sent to the home page

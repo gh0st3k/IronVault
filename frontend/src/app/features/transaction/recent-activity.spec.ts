@@ -6,6 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { logInAs } from '../../../testing/log-in';
 import { TransactionFeed, TransactionResponse } from './models';
 import { RecentActivity } from './recent-activity';
 
@@ -166,5 +167,14 @@ describe('RecentActivity', () => {
 
     const link = page().querySelector<HTMLAnchorElement>('a.all');
     expect(link?.getAttribute('href')).toBe(`/transactions?iban=${IBAN}`);
+  });
+
+  // The whole history is a page of the customer's own accounts, which the administrator cannot open
+  it('offers the administrator the movements, and no link to the whole history', async () => {
+    await logInAs(['ADMIN']);
+    await answer(feedRequest(), { data: [movement(1)], nextCursor: null });
+
+    expect(page().querySelector('a.all')).toBeNull();
+    expect(descriptions()).toEqual(['Movement 1']);
   });
 });
