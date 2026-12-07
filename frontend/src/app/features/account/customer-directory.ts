@@ -22,7 +22,8 @@ import { AccountTable } from './account-table';
 import { CustomerSummary } from './models';
 
 // /accounts for the administrator, who has no accounts of their own: the customers page by page, and
-// the accounts of the one picked, read only (the API does not let an administrator move money)
+// the accounts of the one picked. Each leads to its page, where the administrator manages the account
+// but moves no money: the API does not let an administrator do that
 @Component({
   selector: 'iv-customer-directory',
   imports: [
