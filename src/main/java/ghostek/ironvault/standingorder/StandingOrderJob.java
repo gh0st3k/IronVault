@@ -1,20 +1,14 @@
 package ghostek.ironvault.standingorder;
 
-import ghostek.ironvault.transaction.TransferService;
 import ghostek.ironvault.transaction.dto.TransferRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.util.List;
 import java.util.UUID;
 
 // Pays the standing orders whose day has come, without anyone calling the API (course page 20). Each payment is
@@ -25,7 +19,7 @@ import java.util.UUID;
 public class StandingOrderJob {
 
     private final StandingOrderService standingOrderService;
-    private final TransferService transferService;
+    private final StandingOrderPayer standingOrderPayer;
 
     // @Scheduled with a cron from the properties: every minute for the presentation, where a real bank would run
     // it once a day. The tests turn it off with "-" and call this method themselves.
@@ -54,29 +48,14 @@ public class StandingOrderJob {
 
         RunStatus status;
         try {
-            asCustomer(payment.customerId(), () -> transferService.transfer(key, request));
+            standingOrderPayer.transfer(payment.customerId(), key, request);
             status = RunStatus.PAID;
         } catch (RuntimeException e) {
-            // Insufficient funds, a closed account, an unknown IBAN: the transfer rolled back and moved nothing
+            // Insufficient funds, a closed account, an unknown IBAN, or a race lost three times: the transfer
+            // rolled back and moved nothing
             log.warn("Standing order {} was not paid: {}", payment.orderId(), e.getMessage());
             status = RunStatus.FAILED;
         }
         standingOrderService.recordRun(payment.orderId(), payment.runOn(), status);
-    }
-
-    // TransferService checks with @PreAuthorize that the caller owns the source account, and @PreAuthorize reads
-    // the Authentication of the current thread (course page 28). The scheduler's thread has none, so the payment
-    // runs as the order's owner, with the same name (the customer id) and role a token would give. Cleared in
-    // finally, so the thread never keeps it for the next order
-    private static void asCustomer(long customerId, Runnable call) {
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(String.valueOf(customerId),
-                null, List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER"))));
-        SecurityContextHolder.setContext(context);
-        try {
-            call.run();
-        } finally {
-            SecurityContextHolder.clearContext();
-        }
     }
 }
