@@ -17,6 +17,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,6 +30,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -104,6 +109,30 @@ public class AccountController {
     public List<AccountResponse> listByCustomer(
             @Parameter(description = "Id of the customer", example = "1") @PathVariable Long customerId) {
         return accountService.listByCustomer(customerId);
+    }
+
+    // GET /api/accounts?status=FROZEN&type=SAVINGS&currency=EUR&page=0&size=20: the filters are optional and go in
+    // the query. Spring turns the text into the enums, so an unknown value is 400 before this runs. No @JsonView, so
+    // every field is written, and no version: it answers the same in 1.0 and 2.0, as the list of a customer's accounts
+    @Operation(summary = "Search the accounts of the bank",
+            description = "Optional filters by status, type and currency, combined with and; none gives every account, the closed ones too. By id, 20 per page by default. Admin only.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "One page of accounts",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = PagedModel.class))),
+            @ApiResponse(responseCode = "400", description = "A status, type or currency that does not exist",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller is not an admin",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping("/accounts")
+    public PagedModel<AccountResponse> search(
+            @Parameter(description = "Only accounts in this status", example = "FROZEN") @RequestParam(required = false) AccountStatus status,
+            @Parameter(description = "Only accounts of this type", example = "SAVINGS") @RequestParam(required = false) AccountType type,
+            @Parameter(description = "Only accounts in this currency", example = "EUR") @RequestParam(required = false) AccountCurrency currency,
+            @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
+        return new PagedModel<>(accountService.search(status, type, currency, pageable));
     }
 
     // GET /api/accounts/{iban}: 200 with the account, or 404 as ProblemDetail.

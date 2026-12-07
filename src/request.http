@@ -155,6 +155,11 @@ GET http://localhost:8080/api/accounts/ES8099990001450000000001
 Authorization: Bearer {{token}}
 API-Version: 2.0
 
+### The administrator searches the frozen savings accounts in euros: 200 with a page (content and page), by id.
+# status, type and currency are optional and combine; none gives every account, closed ones too. A customer gets 403
+GET http://localhost:8080/api/accounts?status=FROZEN&type=SAVINGS&currency=EUR&page=0&size=20
+Authorization: Bearer {{adminToken}}
+
 ### List the accounts of customer 1: 200, [] if it has none. Another customer gets 403; an admin gets 404 for an unknown one
 # Summary view: iban, type, currency, balance and status only
 GET http://localhost:8080/api/customers/1/accounts
