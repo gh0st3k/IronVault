@@ -7,26 +7,42 @@ import ghostek.ironvault.account.AccountStatus;
 import ghostek.ironvault.account.Iban;
 import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.InvalidInputException;
+import ghostek.ironvault.common.exception.InvalidPatchException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
+import ghostek.ironvault.common.patch.JsonPatch;
+import ghostek.ironvault.common.patch.JsonPatchOperation;
+import ghostek.ironvault.standingorder.dto.PaymentDetails;
 import ghostek.ironvault.standingorder.dto.StandingOrderRequest;
 import ghostek.ironvault.standingorder.dto.StandingOrderResponse;
+import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 @Service
 @RequiredArgsConstructor
 public class StandingOrderService {
 
+    // The only paths a PATCH may touch: the destination and the day stay as they were set up
+    private static final Set<String> PAYMENT_PATHS = Set.of("/amount", "/description");
+
     private final StandingOrderRepository standingOrderRepository;
+    // For PATCH, as in CustomerService.patchContact: the patch is applied to a JSON tree and checked with the rules
+    private final JsonMapper jsonMapper;
+    private final Validator validator;
     // Accounts belong to another module: we ask its service for the entity, never its repository
     private final AccountService accountService;
 
@@ -82,6 +98,29 @@ public class StandingOrderService {
         }
     }
 
+    // JSON Patch (course page 15) on the amount and the description, the way patchContact does it for a customer.
+    // Only the owner, as when setting one up. A cancelled order is never paid again, so it is not changed either
+    // (409). The new amount is what the next payment sends; nextRunOn and the last run stay. No lock against the
+    // job: a payment being made at this moment goes out with the amount it already read
+    @Transactional
+    @PreAuthorize("@standingOrderAccess.isOwner(#id, authentication)")
+    public void patch(Long id, List<JsonPatchOperation> operations) {
+        StandingOrder order = standingOrderRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Standing order " + id + " not found"));
+        if (order.isCancelled()) {
+            throw new BusinessRuleException("Standing order " + id + " is cancelled");
+        }
+        refuseOtherPaths(operations);
+        JsonNode current = jsonMapper.valueToTree(PaymentDetails.from(order));
+        PaymentDetails patched = readPayment(JsonPatch.apply(operations, current));
+        validate(patched);
+
+        // No save(): the order is managed, so Hibernate writes the changes when the transaction commits.
+        // Two decimals and no blank description, as in create
+        order.setAmount(patched.amount().setScale(2));
+        order.setDescription(StringUtils.hasText(patched.description()) ? patched.description().strip() : null);
+    }
+
     // @EventListener: Spring calls this when an AccountClosed is published. It is synchronous, so it runs
     // inside the transaction that closes the account (course page 24): both commit or neither does. Only the
     // orders that pay from the account are cancelled; the query skips those already cancelled, so they keep
@@ -113,6 +152,50 @@ public class StandingOrderService {
         order.setLastRunOn(runOn);
         order.setLastStatus(status);
         order.setNextRunOn(runOn.plusMonths(1).withDayOfMonth(order.getDayOfMonth()));
+    }
+
+    // Checked before anything is applied, so the whole patch is refused (422). A missing operation or a path that is
+    // not a JSON Pointer is left to JsonPatch, which answers 400 for it
+    private static void refuseOtherPaths(List<JsonPatchOperation> operations) {
+        Map<String, String> errors = new TreeMap<>();
+        for (JsonPatchOperation operation : operations) {
+            if (operation != null && operation.path() != null && operation.path().startsWith("/")
+                    && !PAYMENT_PATHS.contains(operation.path())) {
+                errors.put(operation.path(), "Only /amount and /description can be patched");
+            }
+        }
+        if (!errors.isEmpty()) {
+            throw new InvalidPatchException("The patch touches data that cannot be changed", errors);
+        }
+    }
+
+    // The kind of each value is checked on the JSON first: Jackson would read "12.50" in quotes as a number by
+    // itself. A null or removed amount is left to the validation (required)
+    private PaymentDetails readPayment(JsonNode patched) {
+        Map<String, String> errors = new TreeMap<>();
+        JsonNode amount = patched.get("amount");
+        if (amount != null && !amount.isNull() && !amount.isNumber()) {
+            errors.put("amount", "Must be a number");
+        }
+        JsonNode description = patched.get("description");
+        if (description != null && !description.isNull() && !description.isString()) {
+            errors.put("description", "Must be text");
+        }
+        if (!errors.isEmpty()) {
+            throw new InvalidPatchException("The patch gives a field a value of the wrong type", errors);
+        }
+        return jsonMapper.treeToValue(patched, PaymentDetails.class);
+    }
+
+    // The rules of PaymentDetails on the patched data: a broken one refuses the patch with 422 and the same errors
+    // map a 400 has
+    private void validate(PaymentDetails payment) {
+        Map<String, String> errors = new TreeMap<>();
+        validator.validate(payment).forEach(violation -> errors.merge(
+                violation.getPropertyPath().toString(), violation.getMessage(), (first, second) -> first + "; " + second));
+        if (!errors.isEmpty()) {
+            throw new InvalidPatchException("The patch would leave the payment invalid", errors);
+        }
     }
 
     // The first date on or after today whose day is dayOfMonth: today itself when the day matches.
