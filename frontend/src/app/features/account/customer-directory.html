@@ -1,6 +1,6 @@
 <h1>Accounts</h1>
 <p class="iv-lead">
-  As the administrator you hold no accounts. Pick a customer to see theirs, read only.
+  As the administrator you hold no accounts. Pick a customer to see theirs, and open one to manage it.
 </p>
 
 @if (customers.isLoading()) {
@@ -86,7 +86,7 @@
       @if (accounts.value().length === 0) {
         <p class="none">{{ customer.firstName }} has no accounts.</p>
       } @else {
-        <iv-account-table [accounts]="accounts.value()" [linked]="false" />
+        <iv-account-table [accounts]="accounts.value()" />
       }
     }
   </section>
