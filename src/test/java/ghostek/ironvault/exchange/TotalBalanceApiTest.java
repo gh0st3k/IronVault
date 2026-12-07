@@ -27,6 +27,7 @@ import java.util.UUID;
 
 import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -165,6 +166,93 @@ class TotalBalanceApiTest {
         total(asCustomer(ana), ana, "EUR")
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(header().exists("Retry-After"));
+    }
+
+    // Version 1.0 is the default: the answer of before, deprecated
+    @Test
+    void total_withoutVersion_isVersion1WithTheDeprecationHeader() throws Exception {
+        long ana = registerCustomer();
+        deposit(ana, openAccount(ana, "EUR"), "100.25");
+
+        total(asCustomer(ana), ana, "EUR")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(100.25))
+                .andExpect(jsonPath("$.currency").value("EUR"))
+                .andExpect(header().exists("Deprecation"));
+    }
+
+    @Test
+    void total_version1_returnsTheSameBodyAndHeaders() throws Exception {
+        long ana = registerCustomer();
+        deposit(ana, openAccount(ana, "EUR"), "100.25");
+
+        totalInVersion("1.0", asCustomer(ana), ana, "EUR")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(100.25))
+                .andExpect(jsonPath("$.currency").value("EUR"))
+                .andExpect(header().exists("Deprecation"))
+                .andExpect(header().exists("Sunset"));
+    }
+
+    // The same figure as 1.0, but the total travels with its currency
+    @Test
+    void total_version2_returnsTheTotalAsMoneyWithoutDeprecation() throws Exception {
+        when(provider.fetchRates(AccountCurrency.USD))
+                .thenReturn(Map.of(AccountCurrency.EUR, new BigDecimal("0.9249"),
+                        AccountCurrency.GBP, new BigDecimal("0.7890")));
+        long ana = registerCustomer();
+        deposit(ana, openAccount(ana, "EUR"), "100.00");
+        deposit(ana, openAccount(ana, "USD"), "50.00");
+
+        totalInVersion("2.0", asCustomer(ana), ana, "EUR")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total.amount").value(146.24))
+                .andExpect(jsonPath("$.total.currency").value("EUR"))
+                .andExpect(jsonPath("$.accounts").value(2))
+                .andExpect(jsonPath("$.fetchedAt").isNotEmpty())
+                .andExpect(jsonPath("$.currency").doesNotExist())
+                .andExpect(header().doesNotExist("Deprecation"));
+    }
+
+    @Test
+    void total_version2_nothingConverted_hasNoFetchedAt() throws Exception {
+        long ana = registerCustomer();
+        deposit(ana, openAccount(ana, "USD"), "10.00");
+
+        totalInVersion("2.0", asCustomer(ana), ana, "USD")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total.amount").value(10.00))
+                .andExpect(jsonPath("$.fetchedAt").value(nullValue()));
+    }
+
+    // The same service call, so the same rules
+    @Test
+    void total_version2_anotherCustomerOrMissingCurrency_returns403Or400() throws Exception {
+        long ana = registerCustomer();
+        deposit(ana, openAccount(ana, "EUR"), "10.00");
+
+        totalInVersion("2.0", asCustomer(registerCustomer()), ana, "EUR")
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/customers/{id}/total-balance", ana)
+                        .header("API-Version", "2.0")
+                        .with(asCustomer(ana)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void total_version3_returns400() throws Exception {
+        long ana = registerCustomer();
+
+        totalInVersion("3.0", asCustomer(ana), ana, "EUR")
+                .andExpect(status().isBadRequest());
+    }
+
+    private ResultActions totalInVersion(String version, RequestPostProcessor caller, long customerId,
+                                         String currency) throws Exception {
+        return mockMvc.perform(get("/api/customers/{id}/total-balance", customerId)
+                .param("currency", currency)
+                .header("API-Version", version)
+                .with(caller));
     }
 
     private ResultActions total(RequestPostProcessor caller, long customerId, String currency) throws Exception {
