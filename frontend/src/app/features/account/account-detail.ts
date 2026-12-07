@@ -16,6 +16,7 @@ import { formatIban, IbanPipe } from '../../shared/iban-pipe';
 import { LoadError } from '../../shared/load-error';
 import { formatMoney } from '../../shared/money';
 import { AccountCards } from '../card/account-cards';
+import { AccountStandingOrders } from '../standing-order/account-standing-orders';
 import { AccountStatement } from '../statement/account-statement';
 import { TransactionResponse } from '../transaction/models';
 import { MovementData, MovementDialog } from '../transaction/movement-dialog';
@@ -28,6 +29,7 @@ import { ACCOUNT_STATUS_LABELS, ACCOUNT_TYPE_LABELS, AccountResponse } from './m
   selector: 'iv-account-detail',
   imports: [
     AccountCards,
+    AccountStandingOrders,
     AccountStatement,
     CurrencyPipe,
     DatePipe,
