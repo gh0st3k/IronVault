@@ -265,8 +265,8 @@ its body, and `src/request.http` has a request for each.
 | `GET` | `/api/accounts/{iban}/transactions?page=0&size=20&type=DEPOSIT&description=rent` | The owner or an admin. `200` with one page, newest first, 20 by default and 100 at most. `type` must match and `description` must contain the text, whatever the case (Query by Example) |
 | `GET` | `/api/accounts/{iban}/transactions/feed?cursor=&limit=20` | The same history as a cursor feed for infinite scrolling: `200` with `{data, nextCursor}`; send `nextCursor` back as `cursor` for the older ones. `limit` from 1 to 100, `400` outside |
 | `POST` | `/api/accounts/{iban}/statements?month=2026-11` | The owner or an admin. `202 Accepted` + `Location` `/api/statements/{id}`, with the statement `PENDING`: it is built in the background. Asking again while it is still `PENDING` answers with that same statement and starts no second job. `400` missing, malformed or future month |
-| `GET` | `/api/accounts/{iban}/statements?page=0&size=20` | The owner or an admin. `200` with one page of the account's statements, newest first, whatever their status; the figures only on those that are `READY`. An account without statements gives an empty `content` |
-| `GET` | `/api/statements/{id}` | The owner of its account or an admin. `200`: `PENDING`, then `READY` with the opening and closing balance, total in, total out and number of movements, or `FAILED`. Until it is `READY` the figures are left out of the JSON, not sent as null. A statement still `PENDING` five minutes after it was asked for has lost its job (the application stopped before running it): a cleanup that runs every minute marks it `FAILED`, and asking again builds a new one |
+| `GET` | `/api/accounts/{iban}/statements?page=0&size=20` | The owner or an admin. `200` with one page of the account's statements, newest first, whatever their status; the figures only on those that are `READY`. An account without statements gives an empty `content`. Two versions: see [API versions](#api-versions) |
+| `GET` | `/api/statements/{id}` | The owner of its account or an admin. `200`: `PENDING`, then `READY` with the opening and closing balance, total in, total out and number of movements, or `FAILED`. Until it is `READY` the figures are left out of the JSON, not sent as null. A statement still `PENDING` five minutes after it was asked for has lost its job (the application stopped before running it): a cleanup that runs every minute marks it `FAILED`, and asking again builds a new one. Two versions: see [API versions](#api-versions) |
 | `DELETE` | `/api/statements/{id}` | The owner of its account or an admin. `204`: a `READY` or `FAILED` statement is removed for good, so afterwards its id answers like one that never was (`404` for an admin, `403` for a customer), a second `DELETE` too. `409` while it is `PENDING` |
 | `GET` | `/api/exchange-rates?base=EUR` | Any logged-in user. `200` with `{base, rates, fetchedAt}`: what one unit of `base` buys of the other two currencies, with four decimals; the same answer for a minute. It carries an `ETag` and `Cache-Control: no-cache, private`: a client that sends the `ETag` back in `If-None-Match` gets `304 Not Modified` with no body while the rates are the same. `400` missing or unknown base; `503` with `Retry-After: 30` when the provider keeps failing |
 | `DELETE` | `/api/exchange-rates` | Admin only (`403` for a customer). `204`: the bank forgets the stored rates of every base, so the next request asks the provider again. `204` too when there was nothing to forget |
@@ -304,13 +304,18 @@ The API has two versions, and the client names the one it wants in the `API-Vers
 (Spring 7's own versioning, course page 21). Without the header the answer is version `1.0`, so clients
 written before the header existed, the web app among them, keep working.
 
-Two endpoints differ, `GET /api/accounts/{iban}` and `GET /api/customers/{id}/total-balance`. In `2.0` an
-amount never travels without its currency:
+Four endpoints differ: `GET /api/accounts/{iban}`, `GET /api/customers/{id}/total-balance`, and the statements,
+`GET /api/statements/{id}` and `GET /api/accounts/{iban}/statements`. In `2.0` an amount never travels without its
+currency:
 
 | `API-Version` | The account's balance | The total balance |
 |---|---|---|
 | `1.0`, or no header | `"balance": 886.45, "currency": "EUR"` | `"currency": "USD", "total": 1730.45` |
 | `2.0` | `"balance": {"amount": 886.45, "currency": "EUR"}` | `"total": {"amount": 1730.45, "currency": "USD"}` |
+
+A statement in `2.0` sends its four figures (`openingBalance`, `closingBalance`, `totalIn`, `totalOut`) the same
+way, as `{"amount": 250.00, "currency": "EUR"}` in the currency of its account; until it is `READY` they are left
+out, as in `1.0`. Asking for a statement (`POST`) has no version: its answer is always `PENDING`, with no figures.
 
 Every other endpoint answers the same in both versions. A version that does not exist (`3.0`, `abc`) is a
 `400` problem.
