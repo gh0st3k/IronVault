@@ -4,9 +4,14 @@ import ghostek.ironvault.account.Account;
 import ghostek.ironvault.account.AccountClosed;
 import ghostek.ironvault.account.AccountService;
 import ghostek.ironvault.account.AccountStatus;
+import ghostek.ironvault.card.dto.CardLimits;
 import ghostek.ironvault.card.dto.CardResponse;
 import ghostek.ironvault.common.exception.BusinessRuleException;
+import ghostek.ironvault.common.exception.InvalidPatchException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
+import ghostek.ironvault.common.patch.JsonPatch;
+import ghostek.ironvault.common.patch.JsonPatchOperation;
+import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Example;
 import org.springframework.data.domain.ExampleMatcher;
@@ -18,11 +23,16 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 @Service
 @RequiredArgsConstructor
@@ -31,10 +41,15 @@ public class CardService {
     // Same value as the column default in V5
     private static final BigDecimal DEFAULT_DAILY_LIMIT = new BigDecimal("1000.00");
     private static final int YEARS_VALID = 4;
+    // The one path a JSON Patch may touch: the status has its own endpoint, the rest never changes
+    private static final Set<String> LIMIT_PATHS = Set.of("/dailyLimit");
 
     private final CardRepository cardRepository;
     // Accounts are looked up through their service, which also normalizes the IBAN and answers 404
     private final AccountService accountService;
+    // Jackson's mapper turns the limits into a JSON tree for the patch and back; the validator checks the result
+    private final JsonMapper jsonMapper;
+    private final Validator validator;
 
     // The account lookup and the insert run in one transaction, so the account cannot change in between.
     // Only the account's owner or an admin: @accountAccess is the AccountAccess bean, called from the rule
@@ -126,6 +141,63 @@ public class CardService {
     public void cancelCardsOfClosedAccount(AccountClosed event) {
         cardRepository.findByAccountIdOrderByIdAsc(event.accountId())
                 .forEach(card -> card.setStatus(CardStatus.CANCELLED));
+    }
+
+    // PATCH with a JSON Patch on the daily limit (course page 15), the way the standing orders do it: the paths are
+    // checked before anything is applied, the patch runs on a JSON tree of CardLimits, the kind of the value is
+    // checked on the JSON and the result is validated. The rule of changeStatus: the owner or an admin, and another
+    // customer gets 403 even for an unknown id. A blocked card can change its limit; a cancelled one is final
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN') or @cardAccess.isOwner(#id, authentication)")
+    public void patch(Long id, List<JsonPatchOperation> operations) {
+        Card card = findCard(id);
+        if (card.getStatus() == CardStatus.CANCELLED) {
+            throw new BusinessRuleException("Card " + id + " is cancelled and cannot change its limit");
+        }
+        refuseOtherPaths(operations);
+        JsonNode current = jsonMapper.valueToTree(CardLimits.from(card));
+        CardLimits patched = readLimits(JsonPatch.apply(operations, current));
+        validate(patched);
+
+        // No save(): the card is managed, so Hibernate writes the change when the transaction commits
+        card.setDailyLimit(patched.dailyLimit().setScale(2));
+    }
+
+    // Checked before anything is applied, so the whole patch is refused (422). A missing operation or a path that is
+    // not a JSON Pointer is left to JsonPatch, which answers 400 for it
+    private static void refuseOtherPaths(List<JsonPatchOperation> operations) {
+        Map<String, String> errors = new TreeMap<>();
+        for (JsonPatchOperation operation : operations) {
+            if (operation != null && operation.path() != null && operation.path().startsWith("/")
+                    && !LIMIT_PATHS.contains(operation.path())) {
+                errors.put(operation.path(), "Only /dailyLimit can be patched");
+            }
+        }
+        if (!errors.isEmpty()) {
+            throw new InvalidPatchException("The patch touches data that cannot be changed", errors);
+        }
+    }
+
+    // The kind of the value is checked on the JSON first: Jackson would read "250.00" in quotes as a number by
+    // itself. A null or removed limit is left to the validation (required)
+    private CardLimits readLimits(JsonNode patched) {
+        JsonNode dailyLimit = patched.get("dailyLimit");
+        if (dailyLimit != null && !dailyLimit.isNull() && !dailyLimit.isNumber()) {
+            throw new InvalidPatchException("The patch gives a field a value of the wrong type",
+                    Map.of("dailyLimit", "Must be a number"));
+        }
+        return jsonMapper.treeToValue(patched, CardLimits.class);
+    }
+
+    // The rules of CardLimits on the patched data: a broken one refuses the patch with 422 and the same errors map
+    // a 400 has
+    private void validate(CardLimits limits) {
+        Map<String, String> errors = new TreeMap<>();
+        validator.validate(limits).forEach(violation -> errors.merge(
+                violation.getPropertyPath().toString(), violation.getMessage(), (first, second) -> first + "; " + second));
+        if (!errors.isEmpty()) {
+            throw new InvalidPatchException("The patch would leave the card's limits invalid", errors);
+        }
     }
 
     private Card findCard(Long id) {
