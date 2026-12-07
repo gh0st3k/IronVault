@@ -6,8 +6,18 @@ import ghostek.ironvault.account.dto.AccountResponse;
 import ghostek.ironvault.account.dto.AccountStatusRequest;
 import ghostek.ironvault.account.dto.AccountV2Response;
 import ghostek.ironvault.account.dto.AccountViews;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,16 +37,38 @@ import java.util.List;
 // "/api" only: accounts are created under their customer but read by IBAN, two different paths
 @RequestMapping("/api")
 @RequiredArgsConstructor
+// @Tag groups the endpoints of the class under one heading in the API docs (course page 25)
+@Tag(name = "Accounts", description = "Open, read and close bank accounts")
 public class AccountController {
+
+    private static final String PROBLEM = "application/problem+json";
 
     private final AccountService accountService;
 
     // POST /api/customers/{customerId}/accounts: the account belongs to that customer.
     // @Valid answers 400 before the service runs if type or currency is missing.
     // @JsonView on the method picks which fields of the body Jackson writes: here the full detail
+    @Operation(summary = "Open an account",
+            description = "Opens a CHECKING or SAVINGS account in EUR, USD or GBP for the customer, with a new IBAN and a zero balance. The customer themselves or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Account opened. Location points to it",
+                    headers = @Header(name = "Location", description = "URL of the account, /api/accounts/{iban}"),
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = AccountResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Missing type or currency, or a value that is not one of them",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller is another customer",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No customer with that id (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "The customer is closed",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @PostMapping("/customers/{customerId}/accounts")
     @JsonView(AccountViews.Detail.class)
-    public ResponseEntity<AccountResponse> open(@PathVariable Long customerId,
+    public ResponseEntity<AccountResponse> open(
+            @Parameter(description = "Id of the customer", example = "1") @PathVariable Long customerId,
                                                 @Valid @RequestBody AccountRequest request) {
         AccountResponse created = accountService.open(customerId, request);
 
@@ -55,40 +87,113 @@ public class AccountController {
 
     // GET /api/customers/{customerId}/accounts: 200 with the list, [] when the customer has none.
     // A list only needs the summary of each account
+    @Operation(summary = "List a customer's accounts",
+            description = "Every account of the customer, closed ones included, in a short view. The customer themselves or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The accounts, [] when there are none",
+                    content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = AccountResponse.class)))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller is another customer",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No customer with that id (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @GetMapping("/customers/{customerId}/accounts")
     @JsonView(AccountViews.Summary.class)
-    public List<AccountResponse> listByCustomer(@PathVariable Long customerId) {
+    public List<AccountResponse> listByCustomer(
+            @Parameter(description = "Id of the customer", example = "1") @PathVariable Long customerId) {
         return accountService.listByCustomer(customerId);
     }
 
     // GET /api/accounts/{iban}: 200 with the account, or 404 as ProblemDetail.
     // version = "1.0": Spring calls this method only for version 1.0 of the API-Version header, which is also
     // the default when the header is missing (common.config.ApiVersionConfig, course page 21)
+    @Operation(summary = "Get an account by IBAN, version 1.0",
+            description = "The owner or an admin. Two versions, chosen with the API-Version header: 1.0 (the default, deprecated) with balance and currency apart, 2.0 with balance as {amount, currency}.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Account found",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = AccountResponse.class))),
+            @ApiResponse(responseCode = "400", description = "An API-Version no endpoint serves",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the account (also for an IBAN that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No account with that IBAN (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @GetMapping(path = "/accounts/{iban}", version = "1.0")
     @JsonView(AccountViews.Detail.class)
-    public AccountResponse getByIban(@PathVariable String iban) {
+    public AccountResponse getByIban(
+            @Parameter(description = "IBAN of the account", example = "ES8099990001450000000001") @PathVariable String iban) {
         return accountService.getByIban(iban);
     }
 
     // The same account in version 2.0, where balance and currency are one object. Same service call, so the
     // same access rule and the same 404
+    @Operation(summary = "Get an account by IBAN, version 2.0",
+            description = "Sent with API-Version: 2.0. The same account, with balance and currency in one object.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Account found",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = AccountV2Response.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the account (also for an IBAN that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No account with that IBAN (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @GetMapping(path = "/accounts/{iban}", version = "2.0")
-    public AccountV2Response getByIbanV2(@PathVariable String iban) {
+    public AccountV2Response getByIbanV2(
+            @Parameter(description = "IBAN of the account", example = "ES8099990001450000000001") @PathVariable String iban) {
         return AccountV2Response.from(accountService.getByIban(iban));
     }
 
     // PUT /api/accounts/{iban}/status: an admin freezes or unfreezes the account. 200 with the detail view.
     // @Valid answers 400 if status is missing, and Jackson answers 400 for a value that is not an AccountStatus
+    @Operation(summary = "Freeze or unfreeze an account",
+            description = "Admin only, not even the owner. FROZEN keeps the balance and refuses deposits, withdrawals, transfers in and out and new cards with 409 until it is ACTIVE again. The same status again is 200 and changes nothing.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The account with its new status (detail view)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = AccountResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Missing or unknown status, or CLOSED (closing is the DELETE)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller is not an admin",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No account with that IBAN",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "The account is closed: closing is final",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @PutMapping("/accounts/{iban}/status")
     @JsonView(AccountViews.Detail.class)
-    public AccountResponse changeStatus(@PathVariable String iban, @Valid @RequestBody AccountStatusRequest request) {
+    public AccountResponse changeStatus(
+            @Parameter(description = "IBAN of the account", example = "ES8099990001450000000001") @PathVariable String iban,
+            @Valid @RequestBody AccountStatusRequest request) {
         return accountService.changeStatus(iban, request.status());
     }
 
     // DELETE /api/accounts/{iban}: closes the account and keeps the record. 204 also when it was already
     // closed (DELETE is idempotent); 409 if it still has money; 404 for an unknown IBAN
+    @Operation(summary = "Close an account",
+            description = "The account stays as a CLOSED record and its cards are cancelled. Only an empty account can close. The owner or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Closed, also when it already was"),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the account (also for an IBAN that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No account with that IBAN (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "The balance is not zero",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @DeleteMapping("/accounts/{iban}")
-    public ResponseEntity<Void> close(@PathVariable String iban) {
+    public ResponseEntity<Void> close(
+            @Parameter(description = "IBAN of the account", example = "ES8099990001450000000001") @PathVariable String iban) {
         accountService.close(iban);
         return ResponseEntity.noContent().build();
     }

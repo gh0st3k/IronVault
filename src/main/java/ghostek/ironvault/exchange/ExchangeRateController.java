@@ -3,10 +3,13 @@ package ghostek.ironvault.exchange;
 import ghostek.ironvault.account.AccountCurrency;
 import ghostek.ironvault.exchange.dto.ExchangeRatesResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ProblemDetail;
@@ -21,7 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/exchange-rates")
 @RequiredArgsConstructor
+// @Tag groups the endpoints of the class under one heading in the API docs (course page 25)
+@Tag(name = "Exchange rates", description = "Exchange rates between our currencies, cached for a minute")
 public class ExchangeRateController {
+
+    private static final String PROBLEM = "application/problem+json";
 
     private final ExchangeRateService exchangeRateService;
 
@@ -32,8 +39,27 @@ public class ExchangeRateController {
     // while it still matches gets 304 with no body; Spring checks that on its own when the ResponseEntity carries
     // an ETag. no-cache and not max-age as in the course: the client may keep the answer, but must ask every time,
     // or it could show rates older than ours. private: only this user's client keeps it, never a shared proxy
+    @Operation(summary = "Get the exchange rates from a currency",
+            description = "What one unit of base buys of each of the other currencies, four decimals. Answered from a cache for a minute; the provider is retried before giving up. Send the ETag back in If-None-Match to get 304 while the rates have not changed. Any logged-in user.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The rates and when they were fetched",
+                    headers = {
+                            @Header(name = "ETag", description = "Version of the rates: the moment they were fetched"),
+                            @Header(name = "Cache-Control", description = "no-cache, private: keep it, but ask every time")
+                    },
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ExchangeRatesResponse.class))),
+            @ApiResponse(responseCode = "304", description = "If-None-Match still matches: the client's copy is current, no body"),
+            @ApiResponse(responseCode = "400", description = "Missing or unknown base",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "503", description = "The rate provider keeps failing. Retry-After says when to try again",
+                    headers = @Header(name = "Retry-After", description = "Seconds to wait before trying again"),
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @GetMapping
-    public ResponseEntity<ExchangeRatesResponse> getRates(@RequestParam AccountCurrency base) {
+    public ResponseEntity<ExchangeRatesResponse> getRates(
+            @Parameter(description = "Currency to convert from", example = "EUR") @RequestParam AccountCurrency base) {
         ExchangeRatesResponse rates = exchangeRateService.getRates(base);
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noCache().cachePrivate())
@@ -48,9 +74,9 @@ public class ExchangeRateController {
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The stored rates are gone, or there were none"),
             @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
-                    content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "The caller is not an admin",
-                    content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
     @DeleteMapping
     public ResponseEntity<Void> forgetRates() {
