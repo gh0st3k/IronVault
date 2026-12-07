@@ -296,6 +296,7 @@ answer says so in its headers: `Deprecation` (RFC 9745) with the date it became 
 | `201` + `Location`, `204` without body, `[]` for an empty list | The status code says what happened, as the REST rules ask | 14, 18, 33 |
 | History in pages with Query by Example filters, plus a cursor feed | Pages for a table, a cursor for infinite scrolling that new movements cannot shift | 12, 13 |
 | A transfer is one `@Transactional` method, with `@Version` on the account | All or nothing, and two changes at once give a `409` instead of a lost update | 23 (`@Version` is our addition) |
+| Closing a customer or an account reads its row with `SELECT ... FOR UPDATE`; opening an account or issuing a card reads the same row with `FOR SHARE` (`@Lock`) | A check and the write after it cannot be overtaken: the second one waits, so no account is opened for a customer being closed and no card is issued on an account being closed | 23 (the row locks are our addition) |
 | `Idempotency-Key` on transfers, stored with a `UNIQUE` constraint | `POST` is not idempotent; with the key, a retried request never moves the money twice | — |
 | Events for what another module must react to (`AccountClosed`, `TransferCompleted`) | The module that publishes does not know who listens | 24 |
 | An audit log written after commit by an `@Async` listener, with no foreign key to the transfer | A rolled-back transfer is never logged, the transfer does not wait for the log, and the log outlives the rows it describes | 20, 24 |
