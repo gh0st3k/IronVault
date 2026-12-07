@@ -213,6 +213,10 @@ Content-Type: application/json-patch+json
   {"op": "replace", "path": "/dailyLimit", "value": 250.00}
 ]
 
+### What card 1 can still pay today: 200 {cardId, dailyLimit, paidToday, left, currency, day}. The owner or an admin
+GET http://localhost:8080/api/cards/1/daily-limit
+Authorization: Bearer {{token}}
+
 ### Pay 25.50 at Cafe Central with card 1: 201 + Location /api/cards/1/payments/{id}. The money leaves the account as a
 # CARD_PAYMENT movement. Not ACTIVE, expired or over the daily limit: 409. Not enough money: 422. An admin: 403
 POST http://localhost:8080/api/cards/1/payments
