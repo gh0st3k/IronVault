@@ -259,7 +259,7 @@ its body, and `src/request.http` has a request for each.
 | `POST` | `/api/accounts/{iban}/statements?month=2026-11` | The owner or an admin. `202 Accepted` + `Location` `/api/statements/{id}`, with the statement `PENDING`: it is built in the background. Asking again while it is still `PENDING` answers with that same statement and starts no second job. `400` missing, malformed or future month |
 | `GET` | `/api/statements/{id}` | The owner of its account or an admin. `200`: `PENDING`, then `READY` with the opening and closing balance, total in, total out and number of movements, or `FAILED`. Until it is `READY` the figures are left out of the JSON, not sent as null. A statement still `PENDING` five minutes after it was asked for has lost its job (the application stopped before running it): a cleanup that runs every minute marks it `FAILED`, and asking again builds a new one |
 | `GET` | `/api/exchange-rates?base=EUR` | Any logged-in user. `200` with `{base, rates, fetchedAt}`: what one unit of `base` buys of the other two currencies, with four decimals; the same answer for a minute. It carries an `ETag` and `Cache-Control: no-cache, private`: a client that sends the `ETag` back in `If-None-Match` gets `304 Not Modified` with no body while the rates are the same. `400` missing or unknown base; `503` with `Retry-After: 30` when the provider keeps failing |
-| `GET` | `/api/customers/{id}/total-balance?currency=EUR` | The customer themselves or an admin. `200` with `{currency, total, accounts, fetchedAt}`: the open and frozen accounts added up in one currency. Those in another currency are converted with the cached rates, and the total is rounded once at the end, half to even. `fetchedAt` is the oldest rate used, null when nothing was converted. `400` missing or unknown currency; `503` with `Retry-After` when the provider keeps failing |
+| `GET` | `/api/customers/{id}/total-balance?currency=EUR` | The customer themselves or an admin. `200` with `{currency, total, accounts, fetchedAt}`: the open and frozen accounts added up in one currency. Those in another currency are converted with the cached rates, and the total is rounded once at the end, half to even. `fetchedAt` is the oldest rate used, null when nothing was converted. `400` missing or unknown currency; `503` with `Retry-After` when the provider keeps failing. Two versions: see [API versions](#api-versions) |
 | `POST` | `/mcp` | For MCP clients: JSON-RPC 2.0 over stateless HTTP, with the same access token (`401` without one). `tools/list` names two read-only tools. `get_balance(iban)` answers the account's type, currency, balance and status; `list_recent_transactions(iban, limit)` its last movements, newest first, each with its amount and the balance after it (`limit` from 1 to 20, 5 when left out). A refusal, such as another customer's IBAN, is not an HTTP error: the answer is `200` with `"isError": true` and the reason as text |
 | `GET` | `/api/notifications/stream` | Customers only (an admin gets `403`). `text/event-stream`: `connected`, then `transfer-received` and `transfer-sent` for the customer's own transfers, and a heartbeat comment every 20 seconds. The stream ends when the access token expires |
 
@@ -291,12 +291,13 @@ The API has two versions, and the client names the one it wants in the `API-Vers
 (Spring 7's own versioning, course page 21). Without the header the answer is version `1.0`, so clients
 written before the header existed, the web app among them, keep working.
 
-Only `GET /api/accounts/{iban}` differs. In `2.0` an amount never travels without its currency:
+Two endpoints differ, `GET /api/accounts/{iban}` and `GET /api/customers/{id}/total-balance`. In `2.0` an
+amount never travels without its currency:
 
-| `API-Version` | The account's balance |
-|---|---|
-| `1.0`, or no header | `"balance": 886.45, "currency": "EUR"` |
-| `2.0` | `"balance": {"amount": 886.45, "currency": "EUR"}` |
+| `API-Version` | The account's balance | The total balance |
+|---|---|---|
+| `1.0`, or no header | `"balance": 886.45, "currency": "EUR"` | `"currency": "USD", "total": 1730.45` |
+| `2.0` | `"balance": {"amount": 886.45, "currency": "EUR"}` | `"total": {"amount": 1730.45, "currency": "USD"}` |
 
 Every other endpoint answers the same in both versions. A version that does not exist (`3.0`, `abc`) is a
 `400` problem.
@@ -305,7 +306,7 @@ Version `1.0` is deprecated since 9 Dec 2026 and will stop working on 30 Jun 202
 answer under `/api/` says so in its headers: `Deprecation` (RFC 9745) with the date it became deprecated,
 `Sunset` (RFC 8594) with the date it ends, and a `Link` with `rel="sunset"` to this section. To move to
 `2.0`, send `API-Version: 2.0` and read `balance.amount` and `balance.currency` where the client read
-`balance` and `currency`.
+`balance` and `currency`, and `total.amount` and `total.currency` where it read `total` and `currency`.
 
 ## Decisions
 
