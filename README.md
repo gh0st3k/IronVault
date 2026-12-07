@@ -242,7 +242,7 @@ its body, and `src/request.http` has a request for each.
 
 | Method | Path | Answers |
 |---|---|---|
-| `POST` | `/api/customers` | `201 Created` + `Location`, `400` invalid data or under 18, `409` document or email already registered |
+| `POST` | `/api/customers` | `201 Created` + `Location`, `400` invalid data or under 18, `409` document or email already registered. A new customer also gets a EUR current account with a welcome credit of 1,000.00 (`app.welcome-credit.amount`, 0 turns it off) |
 | `GET` | `/api/customers?page=0&size=20` | Admin only (`403` for a customer). `200` with one page ordered by id (`content` + `page` totals), at most 100 per page; a `sort` parameter is ignored |
 | `GET` | `/api/customers/{id}` | The customer themselves or an admin. `200` with the whole record except the password (document, names, birth date, email, phone, address, and `closedAt`, null while active), or `404` |
 | `PATCH` | `/api/customers/{id}` | The customer themselves or an admin. JSON Patch (`application/json-patch+json`) on `/email`, `/phone`, `/address`: `204`, `400` malformed patch, `404`, `409` failed `test`, email of another customer or closed customer, `415` other media type, `422` other path or invalid result |

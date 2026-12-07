@@ -49,9 +49,11 @@ public class CustomerController {
     private static final String PROBLEM = "application/problem+json";
 
     private final CustomerService customerService;
+    private final CustomerRegistration customerRegistration;
 
-    public CustomerController(CustomerService customerService){
+    public CustomerController(CustomerService customerService, CustomerRegistration customerRegistration){
         this.customerService = customerService;
+        this.customerRegistration = customerRegistration;
     }
 
     // PostMapping maps POST request to /api/customers
@@ -60,7 +62,7 @@ public class CustomerController {
     // before the service runs, so it never sees null or blank fields
     // @SecurityRequirements with nothing inside: the API docs show registration without the token lock
     @Operation(summary = "Register a customer",
-            description = "Creates a customer after checking the document, the password confirmation and that the customer is over 18. No access token needed.")
+            description = "Creates a customer after checking the document, the password confirmation and that the customer is over 18, and gives them a EUR current account with the welcome credit (app.welcome-credit.amount). No access token needed.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Customer created, Location points to it",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = CustomerResponse.class))),
@@ -72,7 +74,7 @@ public class CustomerController {
     @PostMapping
     @SecurityRequirements
     public ResponseEntity<CustomerResponse> createCustomer(@Valid @RequestBody CustomerRequest request){ //@RequestBody is used
-        CustomerResponse created = customerService.registerCustomer(request);
+        CustomerResponse created = customerRegistration.register(request);
 
         // 201 Created + Location header with the URL of the new customer, e.g. /api/customers/7
         URI location = ServletUriComponentsBuilder
