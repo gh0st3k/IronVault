@@ -153,14 +153,15 @@ Hugo
 - [x] Web app: the total balance on the accounts page (#183)
 - [x] Demo script: the attacks on the bank as one story (#185), the web app steps (#184)
 - [x] README: the endpoints and answers merged on 7 Dec (#210)
-- [ ] Demo script: the MCP step (#186, once #54 is merged)
+- [x] Demo script: the MCP step, with the raw requests and a question through an MCP client (#186)
 
 Nico
 - [x] Audit log with `@TransactionalEventListener(AFTER_COMMIT)` (#50)
 - [x] Standing orders with `@Scheduled` (#51)
 - [x] Monthly statements with `@Async` (#52)
 - [x] `@JsonView` summary/detail for accounts (#53)
-- [ ] MCP server: `get_balance`, `list_recent_transactions` (#54)
+- [x] MCP server: `get_balance`, `list_recent_transactions` (#54). Built by Nico (#159); Hugo's side merged
+  `main` into it and brought it in (#215)
 - [x] Web app: accounts (#72), cards (#73), built by Hugo's side since 5 Dec
 - [x] Total balance of a customer in one currency (#131)
 - [x] Follow-ups: idle rate-limit buckets forgotten and one cold rate call (#129), pending statements without
