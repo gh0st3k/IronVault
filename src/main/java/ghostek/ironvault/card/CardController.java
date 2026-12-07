@@ -3,6 +3,7 @@ package ghostek.ironvault.card;
 import ghostek.ironvault.card.dto.CardResponse;
 import ghostek.ironvault.common.patch.JsonPatchOperation;
 import ghostek.ironvault.card.dto.CardStatusRequest;
+import ghostek.ironvault.card.dto.DailyLimitResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -47,6 +48,8 @@ public class CardController {
     private static final String PROBLEM = "application/problem+json";
 
     private final CardService cardService;
+    // What is left of the daily limit is worked out where the payments are, so the two never disagree
+    private final CardPaymentService cardPaymentService;
 
     // POST /api/accounts/{iban}/cards: no body, the server decides number, expiry and limit
     @Operation(summary = "Issue a debit card",
@@ -222,5 +225,23 @@ public class CardController {
                                       @RequestBody List<JsonPatchOperation> operations) {
         cardService.patch(id, operations);
         return ResponseEntity.noContent().build();
+    }
+
+    // GET /api/cards/{id}/daily-limit: what the card can still pay today, without trying a payment that fails
+    @Operation(summary = "Get what a card can still pay today",
+            description = "The daily limit, what the card paid since the start of today in UTC, and what is left (0.00 when the limit was lowered under what was paid). The same numbers a payment checks. Any status answers. The owner of its account or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The limit, what was paid today and what is left",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = DailyLimitResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the card (also for an id that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No card with that id (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping("/cards/{id}/daily-limit")
+    public DailyLimitResponse dailyLimit(@Parameter(description = "Id of the card", example = "5") @PathVariable Long id) {
+        return cardPaymentService.getDailyLimit(id);
     }
 }

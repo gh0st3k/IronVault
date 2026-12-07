@@ -2,6 +2,7 @@ package ghostek.ironvault.card;
 
 import ghostek.ironvault.card.dto.CardPaymentRequest;
 import ghostek.ironvault.card.dto.CardPaymentResponse;
+import ghostek.ironvault.card.dto.DailyLimitResponse;
 import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.transaction.TransactionService;
@@ -50,10 +51,9 @@ public class CardPaymentService {
             throw new BusinessRuleException("Card " + id + " has expired");
         }
         // What it paid since the start of today, plus this one, must not pass the limit; exactly the limit is fine
-        OffsetDateTime startOfToday = today.atStartOfDay().atOffset(ZoneOffset.UTC);
-        BigDecimal left = card.getDailyLimit().subtract(cardPaymentRepository.sumPaidSince(id, startOfToday));
+        BigDecimal left = dailyLimit(card, today).left();
         if (amount.compareTo(left) > 0) {
-            throw new BusinessRuleException("Card " + id + " has " + left.max(BigDecimal.ZERO).setScale(2)
+            throw new BusinessRuleException("Card " + id + " has " + left
                     + " left of its daily limit of " + card.getDailyLimit() + " today");
         }
 
@@ -94,5 +94,24 @@ public class CardPaymentService {
     private Card findCard(Long id) {
         return cardRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Card " + id + " not found"));
+    }
+
+    // What a card can still pay today, the same numbers pay checks. Any status answers: a blocked, cancelled or
+    // expired card cannot pay, but what it paid is still true. The card is looked up first, so an admin gets 404
+    // for an id that does not exist (a customer already got 403)
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or @cardAccess.isOwner(#id, authentication)")
+    public DailyLimitResponse getDailyLimit(Long id) {
+        return dailyLimit(findCard(id), LocalDate.now(ZoneOffset.UTC));
+    }
+
+    // The one place that says what is left of a limit on a day: what the card paid since the start of that day in
+    // UTC, taken from its limit. Never below 0.00: the limit can be lowered under what was already paid
+    private DailyLimitResponse dailyLimit(Card card, LocalDate day) {
+        OffsetDateTime startOfDay = day.atStartOfDay().atOffset(ZoneOffset.UTC);
+        BigDecimal paid = cardPaymentRepository.sumPaidSince(card.getId(), startOfDay).setScale(2);
+        BigDecimal limit = card.getDailyLimit().setScale(2);
+        BigDecimal left = limit.subtract(paid).max(BigDecimal.ZERO).setScale(2);
+        return new DailyLimitResponse(card.getId(), limit, paid, left, card.getAccount().getCurrency(), day);
     }
 }
