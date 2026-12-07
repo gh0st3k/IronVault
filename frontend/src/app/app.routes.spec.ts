@@ -68,6 +68,13 @@ describe('app routes', () => {
       expect(TestBed.inject(Router).url).toBe('/accounts');
     });
 
+    it('has no audit log: /audit-log goes back to the accounts', async () => {
+      await harness.navigateByUrl('/audit-log');
+
+      expect(TestBed.inject(Router).url).toBe('/accounts');
+      expect(heading(harness)).toBe('Accounts');
+    });
+
     it('has no notifications page: the bell in the top bar lists them', async () => {
       await harness.navigateByUrl('/notifications');
 
@@ -89,6 +96,14 @@ describe('app routes', () => {
       await harness.navigateByUrl('/profile');
 
       expect(TestBed.inject(Router).url).toBe('/accounts');
+    });
+
+    it('reads the audit log inside the shell', async () => {
+      await harness.navigateByUrl('/audit-log');
+
+      expect(TestBed.inject(Router).url).toBe('/audit-log');
+      expect(heading(harness)).toBe('Audit log');
+      expect(mainNavigation(harness)).not.toBeNull();
     });
   });
 

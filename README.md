@@ -3,9 +3,9 @@
 A simulated online banking REST API built with Spring Boot, and the web app that uses it, for the course
 Enxeñaría de Servizos (Universidade de Santiago de Compostela, 2026/27).
 
-Customers register, log in, open accounts, get debit cards, deposit, withdraw and transfer money, read their
-history page by page and see a transfer arrive the moment it happens. An administrator can see every
-customer and the audit log of completed transfers.
+Customers register, log in, open accounts, get debit cards, deposit, withdraw and transfer money, set up
+standing orders that the bank pays every month, read their history page by page and see a transfer arrive the
+moment it happens. An administrator can see every customer and the audit log of completed transfers.
 
 ## Stack
 
@@ -33,6 +33,7 @@ flowchart LR
         statement["statement<br/>monthly, in the background"]
         exchange["exchange<br/>rates, retries, cache"]
         audit["audit<br/>log of transfers"]
+        standingorder["standingorder<br/>monthly payments,<br/>on a schedule"]
     end
     db[("PostgreSQL")]
     provider["Rate provider<br/>(a mock for now)"]
@@ -48,7 +49,10 @@ flowchart LR
     transaction -.->|TransferCompleted, after commit| audit
     notification -.->|Server-Sent Events| web
     statement -->|ledger of the month| transaction
+    standingorder -->|TransferService| transaction
+    standingorder -->|AccountService| account
     exchange -->|retries, at most 5 at once| provider
+    exchange -->|AccountService| account
     api --> db
 ```
 
@@ -70,11 +74,22 @@ are looser links:
   own (`REQUIRES_NEW`), because the transfer's has already ended (pages 20 and 24).
 - `statement` builds a monthly statement on another thread: the request saves it as `PENDING` and answers
   `202 Accepted` with its `Location`, and an `@Async` method adds up the month's ledger and marks it `READY`
-  (pages 18 and 20).
+  (pages 18 and 20). Until then its figures have no value, and `@JsonInclude(NON_NULL)` leaves them out of
+  the answer (page 19).
+- `standingorder` pays each order on its day without anyone calling the API. A `@Scheduled` job finds the
+  orders that are due and makes a normal transfer for each through `TransferService`, so the balances, the
+  ledger, the notification and the audit log work as for any other transfer. The job has no logged-in user,
+  so it runs each payment as the order's owner, and it makes the `Idempotency-Key` from the order and its
+  date: a run repeated for the same date pays once. Each order has its own transactions, so one that fails
+  (no funds, a closed account) is marked `FAILED` and the rest go on. The cron is a property: every minute
+  here, so a payment can be seen happening, where a real bank would run it once a day (pages 20 and 28).
 - `exchange` reads rates from a provider that is slow and fails now and then (a mock in this version).
   `@Retryable` tries again with growing delays, `@ConcurrencyLimit` keeps at most five calls at once, and
-  `@Cacheable` keeps each answer for a minute in Caffeine. If the provider still fails, the client gets a
-  `503` with `Retry-After` instead of a `500` (pages 22 and 29).
+  `@Cacheable` keeps each answer for a minute in Caffeine, and with `sync = true` the requests that find the
+  cache empty at the same moment wait for one call instead of each making its own. If the provider still
+  fails, the client gets a `503` with `Retry-After` instead of a `500` (pages 22 and 29). The same module
+  adds up a customer's accounts in one currency: it reads them through `AccountService` and converts with
+  those cached rates.
 
 `common` holds what every module shares: error handling, the security configuration, the OpenAPI setup, the
 JSON Patch utility and the rate limiting filter. `demo` fills a demo database through the same services the API uses.
@@ -207,17 +222,21 @@ its body, and `src/request.http` has a request for each.
 | `GET` | `/api/accounts/{iban}/cards` | The owner or an admin. `200` with the list, `[]` when there is none |
 | `GET` | `/api/cards/{id}` | The owner of its account or an admin. `200`; another customer gets `403`, an admin `404` for an unknown id |
 | `PUT` | `/api/cards/{id}/status` | The owner or an admin. `{status}`: `ACTIVE` and `BLOCKED` go back and forth, `CANCELLED` is final. `200`, also for the same status again; `409` to leave `CANCELLED`; `400` unknown status |
-| `POST` | `/api/accounts/{iban}/deposits` | The owner only (an admin gets `403`). `{amount, description}` → `201` + `Location` `/api/transactions/{id}`, the movement with `balanceAfter`; `400` amount not positive or with more than two decimals; `409` account not active |
-| `POST` | `/api/accounts/{iban}/withdrawals` | As deposits, plus `422` insufficient funds, with the current balance in the problem |
+| `POST` | `/api/accounts/{iban}/deposits` | The owner only (an admin gets `403`). `{amount, description}` → `201` + `Location` `/api/transactions/{id}`, the movement with `balanceAfter`; `400` amount not positive or with more than two decimals; `409` account not active, or a balance that would pass `99999999999999999.99`, the most an account can hold |
+| `POST` | `/api/accounts/{iban}/withdrawals` | As deposits, without the limit on the balance, which a withdrawal only lowers; plus `422` insufficient funds, with the current balance in the problem |
 | `GET` | `/api/transactions/{id}` | The owner of its account or an admin. `200` |
-| `POST` | `/api/transfers` | The owner of the source account; anyone may receive. `Idempotency-Key` header (a UUID) and `{fromIban, toIban, amount, description}` → `201` + `Location`. The same key again returns the same transfer and moves nothing; the same key with another transfer is `422`. `400` same account, invalid destination IBAN or no key; `403` not the owner of `fromIban`; `404` unknown destination; `409` different currencies, an account not active or a change to the same account at the same time; `422` insufficient funds |
+| `POST` | `/api/transfers` | The owner of the source account; anyone may receive. `Idempotency-Key` header (a UUID) and `{fromIban, toIban, amount, description}` → `201` + `Location`. The same key again returns the same transfer and moves nothing; the same key with another transfer is `422`. `400` same account, invalid destination IBAN or no key; `403` not the owner of `fromIban`; `404` unknown destination; `409` different currencies, an account not active, a destination that cannot hold that much money or a change to the same account at the same time; `422` insufficient funds |
 | `GET` | `/api/transfers/{id}` | Either side or an admin. `200` |
+| `POST` | `/api/accounts/{iban}/standing-orders` | The owner only (an admin gets `403`). `{toIban, amount, description, dayOfMonth}`, with the day from 1 to 28 so every month has it → `201` + `Location` `/api/standing-orders/{id}`, with `nextRunOn`: today when the day matches. `400` invalid field, invalid destination or same account; `409` closed account |
+| `GET` | `/api/accounts/{iban}/standing-orders` | The owner or an admin. `200` with the active orders, oldest first, each with `nextRunOn`, `lastRunOn` and `lastStatus` (`PAID` or `FAILED`); `[]` when there is none |
+| `DELETE` | `/api/standing-orders/{id}` | The owner of its account or an admin. `204`, also when already cancelled; the order stays as a record with `cancelledAt` and is not paid again |
 | `GET` | `/api/audit-log?page=0&size=20` | Admin only (`403` for a customer). `200` with one page, newest first: one line per completed transfer with its id, both IBANs, the amount and currency, when it completed and when the line was written |
 | `GET` | `/api/accounts/{iban}/transactions?page=0&size=20&type=DEPOSIT&description=rent` | The owner or an admin. `200` with one page, newest first, 20 by default and 100 at most. `type` must match and `description` must contain the text, whatever the case (Query by Example) |
 | `GET` | `/api/accounts/{iban}/transactions/feed?cursor=&limit=20` | The same history as a cursor feed for infinite scrolling: `200` with `{data, nextCursor}`; send `nextCursor` back as `cursor` for the older ones. `limit` from 1 to 100, `400` outside |
-| `POST` | `/api/accounts/{iban}/statements?month=2026-11` | The owner or an admin. `202 Accepted` + `Location` `/api/statements/{id}`, with the statement `PENDING`: it is built in the background. `400` missing, malformed or future month |
-| `GET` | `/api/statements/{id}` | The owner of its account or an admin. `200`: `PENDING`, then `READY` with the opening and closing balance, total in, total out and number of movements, or `FAILED` |
+| `POST` | `/api/accounts/{iban}/statements?month=2026-11` | The owner or an admin. `202 Accepted` + `Location` `/api/statements/{id}`, with the statement `PENDING`: it is built in the background. Asking again while it is still `PENDING` answers with that same statement and starts no second job. `400` missing, malformed or future month |
+| `GET` | `/api/statements/{id}` | The owner of its account or an admin. `200`: `PENDING`, then `READY` with the opening and closing balance, total in, total out and number of movements, or `FAILED`. Until it is `READY` the figures are left out of the JSON, not sent as null |
 | `GET` | `/api/exchange-rates?base=EUR` | Any logged-in user. `200` with `{base, rates, fetchedAt}`: what one unit of `base` buys of the other two currencies, with four decimals; the same answer for a minute. `400` missing or unknown base; `503` with `Retry-After: 30` when the provider keeps failing |
+| `GET` | `/api/customers/{id}/total-balance?currency=EUR` | The customer themselves or an admin. `200` with `{currency, total, accounts, fetchedAt}`: the open and frozen accounts added up in one currency. Those in another currency are converted with the cached rates, and the total is rounded once at the end, half to even. `fetchedAt` is the oldest rate used, null when nothing was converted. `400` missing or unknown currency; `503` with `Retry-After` when the provider keeps failing |
 | `GET` | `/api/notifications/stream` | Customers only (an admin gets `403`). `text/event-stream`: `connected`, then `transfer-received` and `transfer-sent` for the customer's own transfers, and a heartbeat comment every 20 seconds. The stream ends when the access token expires |
 
 The access token lasts 15 minutes. The refresh token lasts 7 days and travels only in a cookie that is
@@ -230,7 +249,8 @@ Errors follow RFC 9457 (`application/problem+json`). Validation errors list each
 
 Logging in is limited to 5 attempts a minute per address, and transfers to 10 a minute per customer. Over the
 limit the answer is `429 Too Many Requests` with a `Retry-After` header in seconds and a problem body
-(course page 30). Refreshing and logging out are not limited.
+(course page 30). Refreshing and logging out are not limited. The counters are kept in a Caffeine cache, so a
+client that sends nothing for an hour is forgotten instead of staying in memory.
 
 Every endpoint needs the access token from `POST /api/auth/login` in an `Authorization: Bearer <accessToken>`
 header, except registering (`POST /api/customers`), logging in, refreshing, logging out, the API docs and
@@ -276,6 +296,7 @@ answer says so in its headers: `Deprecation` (RFC 9745) with the date it became 
 | `201` + `Location`, `204` without body, `[]` for an empty list | The status code says what happened, as the REST rules ask | 14, 18, 33 |
 | History in pages with Query by Example filters, plus a cursor feed | Pages for a table, a cursor for infinite scrolling that new movements cannot shift | 12, 13 |
 | A transfer is one `@Transactional` method, with `@Version` on the account | All or nothing, and two changes at once give a `409` instead of a lost update | 23 (`@Version` is our addition) |
+| Closing a customer or an account reads its row with `SELECT ... FOR UPDATE`; opening an account or issuing a card reads the same row with `FOR SHARE` (`@Lock`) | A check and the write after it cannot be overtaken: the second one waits, so no account is opened for a customer being closed and no card is issued on an account being closed | 23 (the row locks are our addition) |
 | `Idempotency-Key` on transfers, stored with a `UNIQUE` constraint | `POST` is not idempotent; with the key, a retried request never moves the money twice | — |
 | Events for what another module must react to (`AccountClosed`, `TransferCompleted`) | The module that publishes does not know who listens | 24 |
 | An audit log written after commit by an `@Async` listener, with no foreign key to the transfer | A rolled-back transfer is never logged, the transfer does not wait for the log, and the log outlives the rows it describes | 20, 24 |
@@ -284,6 +305,7 @@ answer says so in its headers: `Deprecation` (RFC 9745) with the date it became 
 | A customer gets `403` for any record that is not theirs, even one that does not exist | A `404` would tell them which ids exist | 26 |
 | Refresh token in an `HttpOnly` cookie, rotated on every use | No script can read it, and a stolen copy ends the whole login | 26 (rotation; the cookie is our addition) |
 | Statements built with `@Async` behind a `202 Accepted` | A slow job does not hold the request; the client asks the `Location` until it is ready | 18, 20 |
+| Standing orders paid by a `@Scheduled` job as normal transfers, with an `Idempotency-Key` made from the order and its date | Everything a transfer does comes for free, and a run repeated for the same date never pays twice | 20 |
 | Exchange rates through `@Retryable` and `@ConcurrencyLimit`, cached a minute in Caffeine | A slow, failing provider is called at most once a minute per currency, and an outage is a `503` the client can retry | 22, 29 |
 | Rate limits in a servlet filter with Bucket4j token buckets | Slows down password guessing and runaway clients; the filter runs after the security chain, so transfers are counted per customer | 30 |
 | The API version in a request header, `1.0` by default and deprecated with the standard headers | A response can change without breaking the clients that exist, and each answer tells them when the old version ends | 21 |
@@ -305,8 +327,9 @@ src/main/java/ghostek/ironvault/
 ├── transaction/    ledger, deposits, withdrawals, transfers, history
 ├── notification/   live notifications over Server-Sent Events
 ├── statement/      monthly statements, built in the background
-├── exchange/       exchange rates: provider, retries, cache
+├── exchange/       exchange rates (provider, retries, cache) and the total balance in one currency
 ├── audit/          audit log of completed transfers, written after commit
+├── standingorder/  monthly payments, made by a scheduled job
 ├── common/         errors, security, OpenAPI setup, JSON Patch, rate limiting
 └── demo/           demo data for the demo profile
 src/main/resources/db/migration/   Flyway migrations
@@ -324,7 +347,7 @@ compose.yaml, Dockerfile, frontend/Dockerfile   everything with one command
 | | Modules |
 |---|---|
 | Hugo ([@gh0st3k](https://github.com/gh0st3k)) | customers, authentication, notifications, money movements (deposits, withdrawals, transfers, history), the web app, shared configuration |
-| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras: account views, exchange rates, rate limiting, statements, the audit log and API versions; in progress: standing orders, MCP server |
+| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras: account views, exchange rates, rate limiting, statements, the audit log, API versions and standing orders; in progress: the MCP server |
 
 Every change reaches `main` through a pull request with a green build. The plan, with its sprints, is in
 `docs/team/PLAN.md`, and each task is a GitHub issue.

@@ -1,0 +1,46 @@
+<section class="iv-panel" aria-labelledby="total-balance-heading">
+  <header class="heading">
+    <h2 id="total-balance-heading">Total balance</h2>
+    <mat-button-toggle-group
+      aria-label="Currency of the total"
+      hideSingleSelectionIndicator
+      [value]="currency()"
+      (change)="currency.set($event.value)"
+    >
+      @for (code of currencies; track code) {
+        <mat-button-toggle [value]="code">{{ code }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </header>
+
+  <!-- The room of the bar is always there, so the total does not move when the bar comes and goes -->
+  <div class="bar">
+    @if (waiting()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading the total" />
+    }
+  </div>
+
+  @if (total.error(); as error) {
+    <iv-load-error [error]="error" (retry)="total.reload()" />
+  }
+
+  <!-- Always on the page, so a screen reader announces the new total when the currency changes: the
+       whole of it (atomic), and once it has arrived (busy) -->
+  <div class="result" aria-live="polite" aria-atomic="true" [attr.aria-busy]="waiting()">
+    <!-- shown() is asked first, whatever the state: see its comment -->
+    @if (shown(); as value) {
+      <p class="total iv-amount">{{ value.total | currency: value.currency }}</p>
+      <p class="detail">
+        Across {{ value.accounts }} open {{ value.accounts === 1 ? 'account' : 'accounts' }}
+        @if (value.fetchedAt) {
+          · Converted with the rates of {{ value.fetchedAt | date: 'HH:mm:ss' }}
+        }
+      </p>
+    } @else if (!total.error()) {
+      <!-- The same two lines, empty, while a total loads with none on screen: the accounts below do
+           not jump when it arrives -->
+      <p class="total" aria-hidden="true">&nbsp;</p>
+      <p class="detail" aria-hidden="true">&nbsp;</p>
+    }
+  </div>
+</section>

@@ -26,7 +26,7 @@
   <mat-sidenav #rail class="rail" [mode]="narrow() ? 'over' : 'side'" [opened]="!narrow()">
     <nav aria-label="Main">
       <ul class="rail__list">
-        @for (item of navItems; track item.path) {
+        @for (item of navItems(); track item.path) {
           <li>
             <a
               class="rail-link"

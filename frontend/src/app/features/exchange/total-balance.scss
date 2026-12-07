@@ -1,0 +1,38 @@
+:host {
+  display: block;
+  margin-block-end: var(--iv-space-4);
+}
+
+// The title on the left and the choice of currency on the right; on a narrow screen the choice goes
+// under the title
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--iv-space-3);
+
+  h2 {
+    margin: 0;
+    color: var(--iv-color-slate);
+    font-size: var(--iv-font-size-md);
+    font-weight: var(--iv-font-weight-medium);
+  }
+}
+
+.bar {
+  block-size: var(--iv-space-1);
+  margin-block: var(--iv-space-3);
+}
+
+.total {
+  margin: 0;
+  font-size: var(--iv-font-size-xxl);
+  text-align: start;
+}
+
+.detail {
+  margin: var(--iv-space-1) 0 0;
+  color: var(--iv-color-slate);
+  font-size: var(--iv-font-size-sm);
+}

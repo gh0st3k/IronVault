@@ -104,7 +104,7 @@ describe('CustomerDirectory', () => {
     await answerCustomers(1, 10, pageOf([LUIS], 1, 25));
   });
 
-  it("shows a customer's accounts, read only, once picked", async () => {
+  it("shows a customer's accounts once picked, each linked to its page", async () => {
     await answerCustomers(0, 10, pageOf([ANA, LUIS]));
 
     page().querySelector<HTMLButtonElement>('tr.customer button')!.click();
@@ -117,6 +117,17 @@ describe('CustomerDirectory', () => {
     expect(accounts?.querySelector('.iban')?.textContent?.trim()).toBe(
       'ES80 9999 0001 4500 0000 0001',
     );
-    expect(accounts?.querySelector('a')).toBeNull();
+    expect(accounts?.querySelector('a.iban')?.getAttribute('href')).toBe(
+      '/accounts/ES8099990001450000000001',
+    );
+  });
+
+  it('says what the administrator does here, without calling the accounts read only', async () => {
+    await answerCustomers(0, 10, pageOf([ANA, LUIS]));
+
+    const lead = page().querySelector('.iv-lead')?.textContent ?? '';
+    expect(lead).toContain('Pick a customer');
+    expect(lead).toContain('open one');
+    expect(lead).not.toContain('read only');
   });
 });

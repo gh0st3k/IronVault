@@ -144,14 +144,26 @@ Hugo
 - [x] OpenAPI annotations and Scalar (#66)
 - [ ] ~~Stretch: `keycloak` profile (#67)~~ dropped on 5 Dec
 - [x] Web app: register (#68), profile (#69)
+- [x] Follow-up: a notification stream that failed no longer breaks the others (#170)
+- [x] Web app: set up a standing order (#179) and see the orders of an account being paid (#180)
+- [x] Web app for the administrator: the audit log (#181)
+- [ ] Web app for the administrator: freezing an account (#182, once #128 is merged)
+- [x] Web app: the total balance on the accounts page (#183)
+- [x] Demo script: the attacks on the bank as one story (#185), the web app steps (#184)
+- [ ] Demo script: the MCP step (#186, once #54 is merged)
 
 Nico
 - [x] Audit log with `@TransactionalEventListener(AFTER_COMMIT)` (#50)
-- [ ] Standing orders with `@Scheduled` (#51)
+- [x] Standing orders with `@Scheduled` (#51)
 - [x] Monthly statements with `@Async` (#52)
 - [x] `@JsonView` summary/detail for accounts (#53)
 - [ ] MCP server: `get_balance`, `list_recent_transactions` (#54)
 - [x] Web app: accounts (#72), cards (#73), built by Hugo's side since 5 Dec
+- [x] Total balance of a customer in one currency (#131)
+- [x] Follow-ups: idle rate-limit buckets forgotten and one cold rate call (#129), pending statements without
+  empty figures (#130)
+- [x] Follow-ups of 6 Dec: card issue and account close take the same row lock (#153), a pending statement is
+  reused (#154), a balance that would not fit is a 409 (#155)
 
 12 Dec: decide on gRPC.
 

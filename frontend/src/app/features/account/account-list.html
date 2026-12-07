@@ -23,6 +23,11 @@
       <button matButton="outlined" type="button" (click)="openAccount()">Open an account</button>
     </section>
   } @else {
+    <!-- It gets the accounts to know when they were read again: a transfer that arrives, a new
+         account. The total itself comes from the bank -->
+    @if (hasOpenAccount()) {
+      <iv-total-balance [customerId]="customerId()" [accounts]="accounts.value()" />
+    }
     <iv-account-table [accounts]="accounts.value()" />
   }
 }

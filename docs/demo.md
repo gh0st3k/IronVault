@@ -18,13 +18,15 @@ does not show are in [`demo.http`](demo.http), numbered like the steps here.
 
    The last line must say `Demo data loaded`. If it says `Demo data not loaded`, the database was not empty:
    run the two commands again.
-3. Window A, a normal browser window: http://localhost:4200, log in as Ana. Window B, a private window or
-   another browser profile: log in as Bruno. The session cookie is per browser, so two customers in two tabs of
-   one window would share it. Zoom both to 125 % for the projector.
+3. Window A, a normal browser window: http://localhost:4200, log in as Ana. Window B, a private window: log in
+   as Bruno. Window C, another browser or another browser profile: log in as the administrator and open Audit
+   log. The session cookie is per browser profile, so two users in two tabs of one window would share it, and
+   so would two private windows. Zoom the three to 125 % for the projector.
 4. Other tabs: the README on GitHub (architecture diagram), http://localhost:8080/scalar (API docs), and the
    IDE with `docs/demo.http` open and its step 0 run (it logs everyone in and keeps the tokens).
 5. Log in before the talk, not during it: logins are limited to 5 a minute per address, and every window on
-   the laptop has the same one.
+   the laptop has the same one. The three windows and step 0 of `demo.http` are five logins: leave a minute
+   between the windows and `demo.http`, so that a mistyped password is not the sixth.
 
 ## The data
 
@@ -44,15 +46,16 @@ Each customer has a month of salary, rent, shopping and transfers between them.
 | Time | Who | What |
 |---|---|---|
 | 0:00 | Hugo | What IronVault is and the architecture diagram: modules by feature, events between them, one database, the web app behind nginx |
-| 1:30 | Hugo | H1 to H6: customers, security, money and the web app |
+| 1:30 | Hugo | H1 to H3: the bank at work in the web app, and a standing order left for the bank to pay. H4 to H6: five ways to cheat it, and what stops each |
 | 7:00 | Nico | N1 to N5: accounts, cards and the course-topic extras |
 | 13:00 | Hugo | How we know it works: the tests with Testcontainers, CI on every PR, the OpenAPI docs |
 | 14:00 | Nico | What a v2 would add, and questions |
 
 ## Hugo
 
-**H1. Ana's bank** (window A). Accounts: two accounts and what each holds. Open the checking account: the
-balance and the recent activity, newest first. *REST resources and JPA relations, pages 11 and 14.*
+**H1. Ana's bank** (window A). Accounts: two accounts, what each holds and their total above them. Open the
+checking account: the balance and the recent activity, newest first. *REST resources and JPA relations, pages
+11 and 14.*
 
 **H2. Finding a movement** (window A). Transactions: type `Withdrawal`, then "Description contains"
 `super`. The filters are a Query by Example and the list comes in pages. *Pages 12 and 13.*
@@ -64,19 +67,38 @@ Both balances, the transfer and its two ledger rows change in one `@Transactiona
 is published, and the notification goes out only after the commit
 (`@TransactionalEventListener(AFTER_COMMIT)`) through an `SseEmitter`. *Pages 23, 24 and 28.*
 
-**H4. When the bank says no** (window A). A transfer of 5,000.00 to Bruno: 422, the account "does not have
-enough money", with its balance; the form keeps what was typed. One to Bruno's dollar account `ES42 9999 0001
-4900 0000 0004`: 409, the currencies differ. Every error is a Problem Details body, the web app shows its
-`detail`. *Pages 17 and 18, Tema 3 status codes.*
+**H3, before moving on** (window A). Still on the checking account, under Standing orders, New standing order:
+to `ES88 9999 0001 4400 0000 0003`, 15.00, "Gym"; the day of the month already is today's. Set it up: the order
+says "Due today". Leave it and go on: nobody touches it again. Within a minute Bruno's bell rings a second time
+in window B, in the middle of H4 or H5: that is the bank paying on its own, and N5 comes back to it.
 
-**H5. Who may see what** (`demo.http`, step H5). Ana reads Bruno's account: 403. No token: 401. Ana lists
-all customers: 403; the administrator: 200. The JWT carries the customer id and the roles, and
+### Five ways to cheat a bank
+
+H4 to H6 are one story: someone tries to cheat the bank, and each time the API refuses with the right status
+code and a Problem Details body. The fifth attempt closes the whole demo, in N5.
+
+| # | The attempt | The answer | What stops it |
+|---|---|---|---|
+| 1 | Spend money the account does not have (H4) | `422`, with the balance | The funds check inside the transfer's transaction. *Pages 17, 18 and 23* |
+| 2 | Read or list what belongs to someone else (H5) | `403`, and `401` without a token | `@PreAuthorize` on the services, with the customer id and the roles of the JWT. *Page 26* |
+| 3 | Send the same transfer twice (H6) | The same transfer again, and the money moves once | The `Idempotency-Key`, stored with a `UNIQUE` constraint |
+| 4 | Change one balance from two requests at the same time (H6) | `409` instead of a lost update | `@Version` on the account. *Page 23* |
+| 5 | Guess a password (N5, always last) | `429` with `Retry-After` at the sixth login in a minute | Bucket4j token buckets. *Page 30* |
+
+**H4. Spending money that is not there** (window A). A transfer of 5,000.00 to Bruno: 422, the account "does
+not have enough money", with its balance; the form keeps what was typed. One to Bruno's dollar account `ES42
+9999 0001 4900 0000 0004`: 409, the currencies differ. Every error is a Problem Details body, the web app shows
+its `detail`. *Pages 17 and 18, Tema 3 status codes.*
+
+**H5. Reading what is not yours** (`demo.http`, step H5). Ana reads Bruno's account: 403. No token: 401. Ana
+lists all customers: 403; the administrator: 200. The JWT carries the customer id and the roles, and
 `@PreAuthorize` on the services decides. *Page 26.*
 
-**H6. Sending the same transfer twice** (`demo.http`, step H6). The same `Idempotency-Key` twice: the same
-transfer comes back and the money moves once. The same key with another amount: 422. Under concurrency
-`@Version` on the account turns a lost update into a 409; `TransferApiTest` sends ten transfers at the same
-time and checks that no money appears or disappears.
+**H6. The same transfer twice, and two at once** (`demo.http`, step H6). The same `Idempotency-Key` twice:
+the same transfer comes back and the money moves once. The same key with another amount: 422. Two requests
+that change one balance at the same time cannot be shown by hand: `@Version` on the account turns the lost
+update into a 409, and `TransferApiTest` sends ten transfers at the same time and checks that no money appears
+or disappears.
 
 ## Nico
 
@@ -93,23 +115,34 @@ account, the detail of one has seven: the same record, two `@JsonView` views. *P
 **N4. Closing** (window A, then `demo.http` step N4). Close the new, empty account: 204. Ana's checking
 account still has money: 409. Ana herself still has open accounts, so closing her profile is 409 too.
 
-**N5. The course-topic extras** (`demo.http`, steps N5). Each one only if it is merged by the freeze:
+**N5. The course-topic extras** (windows A and C, and `demo.http`, steps N5). Each one only if it is merged
+by the freeze:
 
 - exchange rates (#63, in window A): Exchange, EUR. The first read can take a second or two: the provider
   is a mock that fails 30 % of the time, and `@Retryable` tries again. Refresh: the rates come back at
   once with the same provider time, from the Caffeine cache. *Pages 22 and 29.*
+- total balance (#131, in window A): Accounts. Above the list, what Ana holds in all her open accounts,
+  added up by the bank. Choose USD: the bank converts with the same cached rates, and the line says their
+  time. Nothing is added or converted in the browser. *Pages 22 and 29.*
 - monthly statements (#52, in window A): Ana's checking account, Monthly statement, November, Get
   statement. "Building the statement in the background" shows for a second or two, then the figures. The
   API answered 202 with a `Location`, and the page reads that address until the job, run with `@Async`,
   is READY; `demo.http` shows the raw 202. *Pages 18 and 20.*
-- audit log (#50): the administrator sees the transfer of H3, written after its commit. *Page 24.*
+- standing orders (#51, in window A): Ana's checking account again. The order set up after H3 now says
+  "Paid on" today and "Next payment" a month from now, "Gym" is in the recent activity, the balance is
+  €836.45 (the 15.00 of the order and the 10.00 of H6 left it), and Bruno's bell rang a second time. Nobody
+  sent that transfer: `@Scheduled` did, as Ana, with a key made from the order and its date, so a second
+  run of the job cannot pay twice. *Page 20.*
+- audit log (#50, in window C): the administrator's Audit log has the transfer of H3, the payment of the
+  standing order and the transfer of H6 at the top, and nobody reloaded it: the page reads its first page
+  again every five seconds. Each line was written after its transfer committed, on another thread. *Pages
+  20 and 24.*
 - API versions (#64): the same account with `API-Version: 1.0` and `2.0`, and the deprecation headers of
   1.0. *Page 21.*
-- standing orders (#51): an order for today is paid by `@Scheduled` within a minute, and Bruno's bell
-  rings. *Page 20.*
 - MCP server (#54): `tools/call get_balance` with Ana's token. *Page 28.*
-- rate limiting (#65), always last: six wrong logins and the sixth is 429 with `Retry-After`. It blocks
-  logins from the laptop for up to a minute, which is why it goes at the end. *Page 30.*
+- rate limiting (#65), always last: the fifth way to cheat the bank, guessing a password. Six wrong logins
+  and the sixth is 429 with `Retry-After`. It blocks logins from the laptop for up to a minute, which is why
+  it goes at the end. *Page 30.*
 
 ## Plan B
 
@@ -121,6 +154,8 @@ account still has money: 409. Ana herself still has open accounts, so closing he
 | `Demo data not loaded` in the API log | `docker compose --profile app down -v`, then `up --build -d` again: one minute |
 | 8080 or 4200 are taken | `API_PORT` or `WEB_PORT` in a `.env` next to `compose.yaml`; `docs/demo.http` then needs the new API port |
 | Bruno's bell does not ring in H3 | Reload Bruno's accounts: the 25.00 is there, because the transfer committed. Then say why the stream is live: the notification is sent after the commit |
+| The standing order still says "Due today" in N5 | The job runs once a minute: stay on the account, which reads the order again by itself for two minutes. If it stays due, `demo.http` step N5 lists the order as the API has it |
+| Window C is back on the login page | It shares its browser profile with window A or B, and the last login took the session. Open it in another browser and log in again: one more of the five logins a minute |
 | A login takes seconds | Other containers are running: stop them. Argon2id is slow on purpose, against password guessing |
 | A login answers 429 | Six logins in a minute from the laptop: wait the `Retry-After` seconds. Open sessions keep working, refreshing is not limited |
 | A token expired in `demo.http` (401) | Run step 0c: new tokens without logging in again |
