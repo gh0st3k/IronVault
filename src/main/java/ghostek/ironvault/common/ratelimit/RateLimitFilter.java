@@ -35,7 +35,7 @@ import java.util.concurrent.TimeUnit;
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
 
-    // The three limited routes, matched the way Spring Security and Spring MVC match a path: decoded first.
+    // The four limited routes, matched the way Spring Security and Spring MVC match a path: decoded first.
     // Comparing getRequestURI() with a literal is not enough: it is the path as the client wrote it, and
     // "/api/auth/%6Cogin" still reaches the login ("%6C" is "l") while looking like another route
     private static final RequestMatcher LOGIN =
@@ -45,6 +45,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
     // Only POST registers: listing customers (GET) is not limited
     private static final RequestMatcher REGISTER =
             PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/customers");
+    // Only POST asks for a statement and starts its job; the list, reading one and deleting one are not limited
+    private static final RequestMatcher STATEMENT =
+            PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/accounts/{iban}/statements");
 
     // One token bucket per client and route. The buckets live in this instance's memory: with several
     // instances of the API each would count on its own, and a shared store (Redis, for example) would be needed.
@@ -56,29 +59,35 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final long loginPerMinute;
     private final long transfersPerMinute;
     private final long registrationsPerMinute;
+    private final long statementsPerMinute;
     private final JsonMapper jsonMapper;
 
     // @Value reads the limits from application.properties, so tests and the demo can change them
     public RateLimitFilter(@Value("${app.rate-limit.login-per-minute}") long loginPerMinute,
                            @Value("${app.rate-limit.transfers-per-minute}") long transfersPerMinute,
                            @Value("${app.rate-limit.registrations-per-minute}") long registrationsPerMinute,
+                           @Value("${app.rate-limit.statements-per-minute}") long statementsPerMinute,
                            JsonMapper jsonMapper) {
         this.loginPerMinute = loginPerMinute;
         this.transfersPerMinute = transfersPerMinute;
         this.registrationsPerMinute = registrationsPerMinute;
+        this.statementsPerMinute = statementsPerMinute;
         this.jsonMapper = jsonMapper;
     }
 
-    // Only the login, new transfers and registrations are limited; every other request skips the filter
+    // Only the login, new transfers, registrations and statement requests are limited; every other request skips
+    // the filter
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !isLogin(request) && !isTransfer(request) && !isRegister(request);
+        return !isLogin(request) && !isTransfer(request) && !isRegister(request) && !isStatement(request);
     }
 
     // The login is keyed by the client's IP: nobody is logged in yet. getRemoteAddr and not X-Forwarded-For,
     // which any client can write to get a fresh bucket. A transfer is keyed by the token's subject, so one
     // customer cannot use up the limit of others behind the same address. A registration has no caller either,
-    // so it is keyed by the IP like the login, in a bucket of its own: each one costs an Argon2id hash
+    // so it is keyed by the IP like the login, in a bucket of its own: each one costs an Argon2id hash. A statement
+    // request starts a job on another thread; it is keyed by the caller like a transfer, one bucket for all their
+    // accounts, and never shares tokens with the other three
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
@@ -87,6 +96,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             bucket = bucket("login:" + request.getRemoteAddr(), loginPerMinute);
         } else if (isRegister(request)) {
             bucket = bucket("register:" + request.getRemoteAddr(), registrationsPerMinute);
+        } else if (isStatement(request)) {
+            bucket = bucket("statement:" + caller(request), statementsPerMinute);
         } else {
             bucket = bucket("transfer:" + caller(request), transfersPerMinute);
         }
@@ -124,8 +135,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
         jsonMapper.writeValue(response.getOutputStream(), problem);
     }
 
-    // Spring Security already refused a transfer without a valid token, so there is always a caller here; the IP
-    // is only a fallback
+    // Spring Security already refused a transfer or a statement request without a valid token, so there is always
+    // a caller here; the IP is only a fallback
     private static String caller(HttpServletRequest request) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         return authentication != null ? "sub:" + authentication.getName() : "ip:" + request.getRemoteAddr();
@@ -141,5 +152,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private static boolean isRegister(HttpServletRequest request) {
         return REGISTER.matches(request);
+    }
+
+    private static boolean isStatement(HttpServletRequest request) {
+        return STATEMENT.matches(request);
     }
 }

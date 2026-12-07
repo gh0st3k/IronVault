@@ -27,11 +27,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // (src/test/resources/config/application.properties); this class sets the ones of the spec. Each test uses its
 // own client IPs and callers, so the buckets of one test never affect another
 @SpringBootTest(properties = {"app.rate-limit.login-per-minute=5", "app.rate-limit.transfers-per-minute=2",
-        "app.rate-limit.registrations-per-minute=3"})
+        "app.rate-limit.registrations-per-minute=3", "app.rate-limit.statements-per-minute=2"})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class RateLimitApiTest {
 
+    // An IBAN no test customer owns: asking for its statement is 403 after the limit has counted
+    private static final String NOT_THEIR_IBAN = "ES8099990001459999999999";
+    private static final String STATEMENTS = "/api/accounts/" + NOT_THEIR_IBAN + "/statements";
     private static final String WRONG_LOGIN = "{\"email\": \"nobody@example.com\", \"password\": \"Wrong-password-1\"}";
 
     @Autowired
@@ -133,6 +136,68 @@ class RateLimitApiTest {
             mockMvc.perform(post("/api/auth/refresh").with(fromIp("10.0.0.3")))
                     .andExpect(status().isUnauthorized());
         }
+    }
+
+    // Each statement request starts a job on another thread. The limit counts attempts before any check, so a
+    // request for an account that is not the caller's (403) is enough. Keyed by the caller, like the transfers
+    @Test
+    void statement_thirdRequestWithALimitOfTwo_returns429_whileAnotherCallerGetsThrough() throws Exception {
+        statement(900011L).andExpect(status().isForbidden());
+        statement(900011L).andExpect(status().isForbidden());
+
+        statement(900011L)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", not("0")))
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Too many requests"))
+                .andExpect(jsonPath("$.instance").value(STATEMENTS));
+        statement(900012L).andExpect(status().isForbidden());
+    }
+
+    // "%73" is "s"
+    @Test
+    void statement_withAPercentEncodedPath_isLimitedLikeThePlainOne() throws Exception {
+        encodedStatement(900013L).andExpect(status().isForbidden());
+        encodedStatement(900013L).andExpect(status().isForbidden());
+
+        encodedStatement(900013L).andExpect(status().isTooManyRequests());
+        statement(900013L).andExpect(status().isTooManyRequests());
+    }
+
+    // One bucket per route: using up the statements leaves the transfers alone, and the other way round
+    @Test
+    void statementsAndTransfers_haveSeparateBuckets() throws Exception {
+        statement(900014L).andExpect(status().isForbidden());
+        statement(900014L).andExpect(status().isForbidden());
+        statement(900014L).andExpect(status().isTooManyRequests());
+        transfer(900014L).andExpect(status().isBadRequest());
+
+        transfer(900015L).andExpect(status().isBadRequest());
+        transfer(900015L).andExpect(status().isBadRequest());
+        transfer(900015L).andExpect(status().isTooManyRequests());
+        statement(900015L).andExpect(status().isForbidden());
+    }
+
+    // Only POST starts a job: the list, reading one and deleting one are not limited
+    @Test
+    void listStatements_manyRequests_isNeverLimited() throws Exception {
+        for (int i = 0; i < 8; i++) {
+            mockMvc.perform(get(STATEMENTS).with(asCustomer(900016L)).with(fromIp("10.0.0.11")))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    private ResultActions statement(long customerId) throws Exception {
+        return mockMvc.perform(post(STATEMENTS)
+                .param("month", "2026-01")
+                .with(asCustomer(customerId))
+                .with(fromIp("10.0.0.12")));
+    }
+
+    private ResultActions encodedStatement(long customerId) throws Exception {
+        return mockMvc.perform(post(URI.create("/api/accounts/" + NOT_THEIR_IBAN + "/%73tatements?month=2026-01"))
+                .with(asCustomer(customerId))
+                .with(fromIp("10.0.0.13")));
     }
 
     private ResultActions login(String ip) throws Exception {
