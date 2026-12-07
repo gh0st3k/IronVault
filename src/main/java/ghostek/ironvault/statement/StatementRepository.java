@@ -5,6 +5,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -18,4 +20,7 @@ public interface StatementRepository extends JpaRepository<Statement, Long> {
     @EntityGraph(attributePaths = "account")
     Optional<Statement> findFirstByAccountIdAndMonthAndStatusOrderByIdDesc(Long accountId, LocalDate month,
                                                                            StatementStatus status);
+
+    // The statements in one status created before a moment: "where status = ? and created_at < ?"
+    List<Statement> findByStatusAndCreatedAtBefore(StatementStatus status, OffsetDateTime before);
 }
