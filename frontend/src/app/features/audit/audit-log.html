@@ -1,15 +1,21 @@
 <h1>Audit log</h1>
 <p class="iv-lead">
-  Every transfer the bank has made, written down a moment after it was committed. Newest first.
+  Every transfer the bank has made, written down a moment after it was committed. Newest first; the
+  first page keeps itself up to date.
 </p>
 
-@if (entries.isLoading() && !entries.hasValue()) {
+<!-- For the first read and for another page. The reads the page makes by itself show no bar, not
+     even the ones that follow a problem -->
+@if (entries.isLoading() && !entries.hasValue() && !entries.error()) {
   <mat-progress-bar mode="indeterminate" aria-label="Loading the audit log" />
 }
 
 @if (entries.error(); as error) {
   <iv-load-error [error]="error" (retry)="entries.reload()" />
-} @else if (shown(); as found) {
+}
+
+<!-- The last page stays under a problem: one failed read does not take the log off the screen -->
+@if (shown(); as found) {
   @if (found.page.totalElements === 0) {
     <section class="empty iv-panel">
       <h2>No transfers yet</h2>

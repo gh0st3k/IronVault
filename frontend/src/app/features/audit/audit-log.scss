@@ -4,7 +4,8 @@
   max-width: 64rem;
 }
 
-mat-progress-bar {
+mat-progress-bar,
+iv-load-error {
   margin-bottom: var(--iv-space-4);
 }
 
