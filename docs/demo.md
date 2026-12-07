@@ -137,6 +137,12 @@ by the freeze:
   standing order and the transfer of H6 at the top, and nobody reloaded it: the page reads its first page
   again every five seconds. Each line was written after its transfer committed, on another thread. *Pages
   20 and 24.*
+- freezing an account (#128, in windows C and A): in window C, Accounts, "Show accounts" of Ana, open her
+  savings account and press Freeze account; the page asks first and says what the account will refuse. In
+  window A, open Ana's savings account: it says "Frozen", and Deposit, Withdraw and Transfer are disabled.
+  Only an administrator may freeze, not even the owner (`@PreAuthorize("hasRole('ADMIN')")`), and nothing
+  new was written for the refusals: every money movement already refused an account that is not active.
+  Unfreeze it in window C. *Page 26.*
 - API versions (#64): the same account with `API-Version: 1.0` and `2.0`, and the deprecation headers of
   1.0. *Page 21.*
 - MCP server (#54): `tools/call get_balance` with Ana's token. *Page 28.*
@@ -156,6 +162,7 @@ by the freeze:
 | Bruno's bell does not ring in H3 | Reload Bruno's accounts: the 25.00 is there, because the transfer committed. Then say why the stream is live: the notification is sent after the commit |
 | The standing order still says "Due today" in N5 | The job runs once a minute: stay on the account, which reads the order again by itself for two minutes. If it stays due, `demo.http` step N5 lists the order as the API has it |
 | Window C is back on the login page | It shares its browser profile with window A or B, and the last login took the session. Open it in another browser and log in again: one more of the five logins a minute |
+| The freeze button shows a problem in N5 | `demo.http` step N5 has the same request: send it as the administrator, then open the account in window A |
 | A login takes seconds | Other containers are running: stop them. Argon2id is slow on purpose, against password guessing |
 | A login answers 429 | Six logins in a minute from the laptop: wait the `Retry-After` seconds. Open sessions keep working, refreshing is not limited |
 | A token expired in `demo.http` (401) | Run step 0c: new tokens without logging in again |

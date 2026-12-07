@@ -1,6 +1,7 @@
 package ghostek.ironvault.standingorder;
 
 import ghostek.ironvault.account.Account;
+import ghostek.ironvault.account.AccountClosed;
 import ghostek.ironvault.account.AccountService;
 import ghostek.ironvault.account.AccountStatus;
 import ghostek.ironvault.account.Iban;
@@ -10,6 +11,7 @@ import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.standingorder.dto.StandingOrderRequest;
 import ghostek.ironvault.standingorder.dto.StandingOrderResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,6 +80,17 @@ public class StandingOrderService {
             // No save(): the order is managed, so Hibernate writes the change when the transaction commits
             order.setCancelledAt(OffsetDateTime.now(ZoneOffset.UTC));
         }
+    }
+
+    // @EventListener: Spring calls this when an AccountClosed is published. It is synchronous, so it runs
+    // inside the transaction that closes the account (course page 24): both commit or neither does. Only the
+    // orders that pay from the account are cancelled; the query skips those already cancelled, so they keep
+    // their date. An order paying into it may come from any bank and is left alone
+    @EventListener
+    public void cancelOrdersOfClosedAccount(AccountClosed event) {
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        standingOrderRepository.findByAccountIdAndCancelledAtIsNullOrderByIdAsc(event.accountId())
+                .forEach(order -> order.setCancelledAt(now));
     }
 
     // The two methods below are for StandingOrderJob only. No @PreAuthorize: the job runs on the scheduler's
