@@ -107,7 +107,7 @@ public class AccountController {
     // GET /api/accounts/{iban}: 200 with the account, or 404 as ProblemDetail.
     // version = "1.0": Spring calls this method only for version 1.0 of the API-Version header, which is also
     // the default when the header is missing (common.config.ApiVersionConfig, course page 21)
-    @Operation(summary = "Get an account by IBAN",
+    @Operation(summary = "Get an account by IBAN, version 1.0",
             description = "The owner or an admin. Two versions, chosen with the API-Version header: 1.0 (the default, deprecated) with balance and currency apart, 2.0 with balance as {amount, currency}.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Account found",
