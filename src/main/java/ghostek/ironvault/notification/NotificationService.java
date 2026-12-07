@@ -36,7 +36,12 @@ public class NotificationService {
         // The stream lives as long as the token that opened it, not forever as on page 28: the token was
         // only checked when the stream opened, so after it expires the client must reconnect with a valid one
         long lifetime = Math.max(1, Duration.between(Instant.now(), tokenExpiresAt).toMillis());
-        SseEmitter emitter = new SseEmitter(lifetime);
+        return register(customerId, new SseEmitter(lifetime));
+    }
+
+    // Package-private: a test registers a stream whose writes fail when it says so, which a real connection
+    // cannot do on demand
+    SseEmitter register(Long customerId, SseEmitter emitter) {
         // compute: the cap and the add run atomically with remove() on the list that is in the map, so a
         // stream closing at the same moment can neither orphan this one nor empty the list under the cap
         List<SseEmitter> evicted = new ArrayList<>();
