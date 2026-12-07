@@ -27,8 +27,12 @@ public class BankMcpTools {
     private final AccountService accountService;
     private final TransactionService transactionService;
 
-    // In MCP the description is part of the contract: the agent reads it to decide when to call the tool
+    // In MCP the description is part of the contract: the agent reads it to decide when to call the tool.
+    // The hints tell the client that the tool only reads, so it need not ask the user before calling it;
+    // left out, the annotation says the opposite (readOnlyHint false, destructiveHint true)
     @McpTool(name = "get_balance",
+            annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false,
+                    idempotentHint = true, openWorldHint = false),
             description = "Get the current balance of one bank account of the signed-in customer, with its "
                     + "currency, type and status. Use it when the user asks how much money is in an account. "
                     + "Needs the account's IBAN.")
@@ -38,7 +42,10 @@ public class BankMcpTools {
         return Balance.from(accountService.getByIban(iban));
     }
 
+    // Only reads too: the same hints as get_balance
     @McpTool(name = "list_recent_transactions",
+            annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false,
+                    idempotentHint = true, openWorldHint = false),
             description = "List the most recent movements of one bank account of the signed-in customer, newest "
                     + "first: deposits, withdrawals and transfers in and out, each with its amount and the "
                     + "balance right after it. Use it when the user asks what happened in an account lately.")

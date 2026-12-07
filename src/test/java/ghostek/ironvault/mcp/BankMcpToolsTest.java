@@ -21,6 +21,7 @@ import java.util.UUID;
 
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -62,7 +63,9 @@ class BankMcpToolsTest {
                 .andExpect(jsonPath("$.result.tools[?(@.name == 'get_balance')].inputSchema.properties.iban")
                         .exists())
                 .andExpect(jsonPath("$.result.tools[?(@.name == 'list_recent_transactions')]"
-                        + ".inputSchema.properties.limit").exists());
+                        + ".inputSchema.properties.limit").exists())
+                .andExpect(jsonPath("$.result.tools[*].annotations.readOnlyHint").value(contains(true, true)))
+                .andExpect(jsonPath("$.result.tools[*].annotations.destructiveHint").value(contains(false, false)));
     }
 
     @Test
