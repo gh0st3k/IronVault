@@ -16,12 +16,15 @@ import java.math.BigDecimal;
 import java.util.Map;
 
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -104,6 +107,58 @@ class ExchangeRateApiTest {
         verify(provider, times(1)).fetchRates(AccountCurrency.EUR);
     }
 
+    // HTTP's own cache (course page 22): the answer carries a version, and Spring Security would write no-store
+    // on it if the controller set no Cache-Control of its own, so this also checks ours reaches the client
+    @Test
+    void getRates_firstRequest_returnsAnETagAndAPrivateNoCacheControl() throws Exception {
+        when(provider.fetchRates(AccountCurrency.EUR)).thenReturn(EUR_RATES);
+
+        mockMvc.perform(get("/api/exchange-rates").param("base", "EUR").with(asCustomer(ANY_CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(header().exists("ETag"))
+                .andExpect(header().string("Cache-Control", containsString("no-cache")))
+                .andExpect(header().string("Cache-Control", containsString("private")));
+    }
+
+    @Test
+    void getRates_withTheCurrentETag_returns304WithoutBody() throws Exception {
+        when(provider.fetchRates(AccountCurrency.EUR)).thenReturn(EUR_RATES);
+        String etag = currentETag();
+
+        mockMvc.perform(get("/api/exchange-rates").param("base", "EUR").header("If-None-Match", etag)
+                        .with(asCustomer(ANY_CUSTOMER)))
+                .andExpect(status().isNotModified())
+                .andExpect(content().string(""));
+    }
+
+    @Test
+    void getRates_withAnotherETag_returns200WithTheRates() throws Exception {
+        when(provider.fetchRates(AccountCurrency.EUR)).thenReturn(EUR_RATES);
+
+        mockMvc.perform(get("/api/exchange-rates").param("base", "EUR").header("If-None-Match", "\"1\"")
+                        .with(asCustomer(ANY_CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rates.USD").value(1.0812));
+    }
+
+    // New rates in the server's cache are a new version: the old ETag no longer matches
+    @Test
+    void getRates_afterTheCacheIsEmptied_hasAnotherETag() throws Exception {
+        when(provider.fetchRates(AccountCurrency.EUR)).thenReturn(EUR_RATES);
+        String first = currentETag();
+
+        // The version is the fetch time in milliseconds: wait so the next fetch cannot fall in the same one
+        Thread.sleep(5);
+        emptyTheCache();
+        String second = currentETag();
+
+        assertThat(second).isNotEqualTo(first);
+        mockMvc.perform(get("/api/exchange-rates").param("base", "EUR").header("If-None-Match", first)
+                        .with(asCustomer(ANY_CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", second));
+    }
+
     @Test
     void getRates_unknownBase_returns400() throws Exception {
         mockMvc.perform(get("/api/exchange-rates").param("base", "JPY").with(asCustomer(ANY_CUSTOMER)))
@@ -117,6 +172,12 @@ class ExchangeRateApiTest {
         mockMvc.perform(get("/api/exchange-rates").with(asCustomer(ANY_CUSTOMER)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
+    }
+
+    private String currentETag() throws Exception {
+        return mockMvc.perform(get("/api/exchange-rates").param("base", "EUR").with(asCustomer(ANY_CUSTOMER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getHeader("ETag");
     }
 
     @Test
