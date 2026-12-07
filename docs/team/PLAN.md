@@ -145,11 +145,12 @@ Hugo
 - [ ] ~~Stretch: `keycloak` profile (#67)~~ dropped on 5 Dec
 - [x] Web app: register (#68), profile (#69)
 - [x] Follow-up: a notification stream that failed no longer breaks the others (#170)
-- [ ] Web app: set up a standing order (#179) and see the orders of an account being paid (#180)
-- [ ] Web app for the administrator: the audit log (#181), freezing an account (#182, once #128 is merged)
-- [ ] Web app: the total balance on the accounts page (#183)
-- [ ] Demo script: the attacks on the bank as one story (#185), the web app steps (#184), the MCP step (#186,
-  once #54 is merged)
+- [x] Web app: set up a standing order (#179) and see the orders of an account being paid (#180)
+- [x] Web app for the administrator: the audit log (#181)
+- [ ] Web app for the administrator: freezing an account (#182, once #128 is merged)
+- [x] Web app: the total balance on the accounts page (#183)
+- [x] Demo script: the attacks on the bank as one story (#185), the web app steps (#184)
+- [ ] Demo script: the MCP step (#186, once #54 is merged)
 
 Nico
 - [x] Audit log with `@TransactionalEventListener(AFTER_COMMIT)` (#50)
