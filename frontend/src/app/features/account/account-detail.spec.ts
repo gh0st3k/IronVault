@@ -13,11 +13,13 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { NOTIFICATION_FETCH, NOTIFICATION_WAIT } from '../../core/notifications/notifications';
 import { eventually, FakeStreams, transferEvent } from '../../../testing/fake-stream';
 import { logInAs } from '../../../testing/log-in';
+import { AccountStandingOrders } from '../standing-order/account-standing-orders';
 import { AccountDetail } from './account-detail';
 import { AccountResponse } from './models';
 
@@ -75,9 +77,9 @@ describe('AccountDetail', () => {
     TestBed.tick();
   }
 
-  // The recent activity and the cards have their own specs: here the feed is answered with no
-  // movements and the cards with the given ones, and the feed requests are returned for the tests that
-  // check when the page reads it
+  // The recent activity, the cards and the standing orders have their own specs: here the feed is
+  // answered with no movements, the cards with the given ones and the orders with none, and the feed
+  // requests are returned for the tests that check when the page reads it
   async function answer(
     body: object,
     init?: { status: number; statusText: string },
@@ -89,14 +91,18 @@ describe('AccountDetail', () => {
     const feeds = backend.match((r) => r.url === `/api/accounts/${IBAN}/transactions/feed`);
     feeds.forEach((feed) => feed.flush({ data: [], nextCursor: null }));
     await settle();
-    answerCards(cards);
+    answerSections(cards);
     await harness.fixture.whenStable();
     return feeds;
   }
 
-  // The section of the cards is made again whenever the account is read again, so it asks again
-  function answerCards(cards: object[] = [], iban = IBAN): void {
+  // The sections of the cards and of the standing orders are made again whenever the account is
+  // read again, so they ask again. The standing orders have their own spec: here there are none
+  function answerSections(cards: object[] = [], iban = IBAN): void {
     backend.match(`/api/accounts/${iban}/cards`).forEach((request) => request.flush(cards));
+    backend
+      .match(`/api/accounts/${iban}/standing-orders`)
+      .forEach((request) => request.flush([]));
   }
 
   it('shows the account in the address with its IBAN, balance and status', async () => {
@@ -138,6 +144,24 @@ describe('AccountDetail', () => {
       // The daily limit is in the currency of the account
       expect(page().querySelector('iv-card-tile .limit')?.textContent).toContain('$600.00');
     });
+
+    it('shows the standing orders of the account after its cards', async () => {
+      await answer(account());
+
+      const orders = page().querySelector('iv-account-standing-orders');
+      expect(orders?.querySelector('h2')?.textContent).toContain('Standing orders');
+      expect(page().querySelector('iv-account-cards ~ iv-account-standing-orders')).toBe(orders);
+    });
+
+    it('reads the account again once the bank has dealt with a standing order', async () => {
+      await answer(account());
+      const orders = harness.fixture.debugElement.query(By.directive(AccountStandingOrders));
+
+      orders.componentInstance.settled.emit();
+      await answer(account({ balance: 105.5 }));
+
+      expect(page().querySelector('.summary .balance')?.textContent).toContain('105.50');
+    });
   });
 
   describe('statement', () => {
@@ -165,7 +189,7 @@ describe('AccountDetail', () => {
       expect(feeds.length).toBe(1);
       feeds[0].flush({ data: [], nextCursor: null });
       await settle();
-      answerCards();
+      answerSections();
       await harness.fixture.whenStable();
       expect(page().querySelector('.summary .iv-amount')?.textContent?.trim()).toBe('$2,525.00');
     });
@@ -184,7 +208,7 @@ describe('AccountDetail', () => {
         .match((r) => r.url === `/api/accounts/${IBAN}/transactions/feed`)
         .forEach((feed) => feed.flush({ data: [], nextCursor: null }));
       await settle();
-      answerCards();
+      answerSections();
     });
   });
 
@@ -356,7 +380,7 @@ describe('AccountDetail', () => {
         .expectOne((r) => r.url === `/api/accounts/${other}/transactions/feed`)
         .flush({ data: [], nextCursor: null });
       await settle();
-      answerCards([], other);
+      answerSections([], other);
       await harness.fixture.whenStable();
 
       expect(page().querySelector('h1')?.textContent?.trim()).toBe('ES53 9999 0001 4500 0000 0002');
@@ -377,7 +401,7 @@ describe('AccountDetail', () => {
           .expectOne((r) => r.url === `/api/accounts/${other}/transactions/feed`)
           .flush({ data: [], nextCursor: null });
         await settle();
-        answerCards([], other);
+        answerSections([], other);
         await harness.fixture.whenStable();
       }
 
