@@ -16,6 +16,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -108,6 +109,15 @@ public class StatementService {
             throw new BusinessRuleException("Statement " + id + " is still being built and cannot be deleted");
         }
         statementRepository.delete(statement);
+    }
+
+    // Removes the FAILED statements created more than 7 days ago (UTC) and says how many. READY and PENDING ones are
+    // never touched, whatever their age. No @PreAuthorize: only the nightly StatementPurgeJob calls it, with no
+    // caller, and no endpoint reaches it
+    @Transactional
+    public long purgeFailed() {
+        OffsetDateTime weekAgo = OffsetDateTime.now(ZoneOffset.UTC).minusDays(7);
+        return statementRepository.deleteByStatusAndCreatedAtBefore(StatementStatus.FAILED, weekAgo);
     }
 
     // The client's sort is ignored, as in the audit log
