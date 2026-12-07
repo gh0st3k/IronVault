@@ -27,6 +27,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -141,6 +142,18 @@ public class CardService {
     public void cancelCardsOfClosedAccount(AccountClosed event) {
         cardRepository.findByAccountIdOrderByIdAsc(event.accountId())
                 .forEach(card -> card.setStatus(CardStatus.CANCELLED));
+    }
+
+    // For CardExpiryJob only. No @PreAuthorize: the job runs on the scheduler's thread with no logged-in user, and
+    // no controller calls it. A card is valid until the last day of its expiry month, so one whose expiryDate is
+    // today still works; from tomorrow it is cancelled, blocked or not. Today in UTC, the clock issue uses. The
+    // cards are managed, so changing their status is enough. Returns how many were cancelled
+    @Transactional
+    public int cancelExpiredCards() {
+        List<Card> expired = cardRepository.findByStatusNotAndExpiryDateBefore(CardStatus.CANCELLED,
+                LocalDate.now(ZoneOffset.UTC));
+        expired.forEach(card -> card.setStatus(CardStatus.CANCELLED));
+        return expired.size();
     }
 
     // PATCH with a JSON Patch on the daily limit (course page 15), the way the standing orders do it: the paths are
