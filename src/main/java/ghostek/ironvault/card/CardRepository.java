@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Repository
@@ -20,6 +21,10 @@ public interface CardRepository extends JpaRepository<Card, Long> {
 
     // AccountId: Spring follows the account relation and compares its id
     List<Card> findByAccountIdOrderByIdAsc(Long accountId);
+
+    // StatusNot and ExpiryDateBefore: "where status <> ? and expiry_date < ?". The cards still in use whose last
+    // valid day is over, for the nightly expiry job
+    List<Card> findByStatusNotAndExpiryDateBefore(CardStatus status, LocalDate date);
 
     // The Query by Example search JpaRepository already has, declared again only to add @EntityGraph: the response
     // reads the IBAN of each card's LAZY account, which would cost one more query per card (N+1, course page 11).
