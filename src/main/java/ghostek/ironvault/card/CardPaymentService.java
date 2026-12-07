@@ -1,5 +1,6 @@
 package ghostek.ironvault.card;
 
+import ghostek.ironvault.card.dto.CardPaymentFeed;
 import ghostek.ironvault.card.dto.CardPaymentRequest;
 import ghostek.ironvault.card.dto.CardPaymentResponse;
 import ghostek.ironvault.card.dto.DailyLimitResponse;
@@ -9,6 +10,7 @@ import ghostek.ironvault.transaction.TransactionService;
 import ghostek.ironvault.transaction.dto.MovementRequest;
 import ghostek.ironvault.transaction.dto.TransactionResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -21,6 +23,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -89,6 +92,24 @@ public class CardPaymentService {
         Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by(Sort.Direction.DESC, "id"));
         return cardPaymentRepository.findByCardId(id, newestFirst).map(CardPaymentResponse::from);
+    }
+
+    // Cursor feed (course page 13), as the audit log has: newest first, then older than the cursor. A page number
+    // moves when new payments arrive at the top; "older than this id" does not. One extra payment is read to know
+    // whether there is a next page, so no count query runs and nextCursor is null exactly on the last one. The rule
+    // of the list, with the card looked up first for the same 404
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or @cardAccess.isOwner(#id, authentication)")
+    public CardPaymentFeed feed(Long id, Long cursor, int limit) {
+        findCard(id);
+        List<CardPayment> rows = cursor == null
+                ? cardPaymentRepository.findByCardIdOrderByIdDesc(id, Limit.of(limit + 1))
+                : cardPaymentRepository.findByCardIdAndIdLessThanOrderByIdDesc(id, cursor, Limit.of(limit + 1));
+
+        boolean more = rows.size() > limit;
+        List<CardPayment> page = more ? rows.subList(0, limit) : rows;
+        Long nextCursor = more ? page.getLast().getId() : null;
+        return new CardPaymentFeed(page.stream().map(CardPaymentResponse::from).toList(), nextCursor);
     }
 
     private Card findCard(Long id) {
