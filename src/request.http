@@ -316,6 +316,21 @@ GET http://localhost:8080/api/notifications/stream
 Authorization: Bearer {{token}}
 Accept: text/event-stream
 
+### Freeze Ana's first account as the administrator: 200 with the account, status FROZEN. While frozen, deposits,
+### withdrawals, transfers in and out and new cards are 409. Ana's own token: 403. "CLOSED" or an unknown value: 400
+PUT http://localhost:8080/api/accounts/ES8099990001450000000001/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"status": "FROZEN"}
+
+### Unfreeze it: 200, status ACTIVE, and money moves again. The same status twice is 200 with no change
+PUT http://localhost:8080/api/accounts/ES8099990001450000000001/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"status": "ACTIVE"}
+
 ### Close Ana's first account: 204, and again 204 (DELETE is idempotent). 409 while the balance is not zero.
 # The account stays with status CLOSED (GET still answers) and its cards are cancelled
 DELETE http://localhost:8080/api/accounts/ES8099990001450000000001

@@ -3,6 +3,7 @@ package ghostek.ironvault.account;
 import com.fasterxml.jackson.annotation.JsonView;
 import ghostek.ironvault.account.dto.AccountRequest;
 import ghostek.ironvault.account.dto.AccountResponse;
+import ghostek.ironvault.account.dto.AccountStatusRequest;
 import ghostek.ironvault.account.dto.AccountV2Response;
 import ghostek.ironvault.account.dto.AccountViews;
 import jakarta.validation.Valid;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -73,6 +75,14 @@ public class AccountController {
     @GetMapping(path = "/accounts/{iban}", version = "2.0")
     public AccountV2Response getByIbanV2(@PathVariable String iban) {
         return AccountV2Response.from(accountService.getByIban(iban));
+    }
+
+    // PUT /api/accounts/{iban}/status: an admin freezes or unfreezes the account. 200 with the detail view.
+    // @Valid answers 400 if status is missing, and Jackson answers 400 for a value that is not an AccountStatus
+    @PutMapping("/accounts/{iban}/status")
+    @JsonView(AccountViews.Detail.class)
+    public AccountResponse changeStatus(@PathVariable String iban, @Valid @RequestBody AccountStatusRequest request) {
+        return accountService.changeStatus(iban, request.status());
     }
 
     // DELETE /api/accounts/{iban}: closes the account and keeps the record. 204 also when it was already
