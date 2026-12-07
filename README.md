@@ -5,7 +5,8 @@ Enxeñaría de Servizos (Universidade de Santiago de Compostela, 2026/27).
 
 Customers register, log in, open accounts, get debit cards, deposit, withdraw and transfer money, set up
 standing orders that the bank pays every month, read their history page by page and see a transfer arrive the
-moment it happens. An administrator can see every customer and the audit log of completed transfers.
+moment it happens. An administrator can see every customer, freeze an account and read the audit log of
+completed transfers.
 
 ## Stack
 
@@ -64,8 +65,8 @@ are looser links:
 - `customer` refuses to close a customer who still has open accounts, but it cannot depend on `account`,
   which already depends on it. So `customer` declares the interface `CustomerAccounts` and `account`
   implements it (`OpenAccountsCheck`).
-- Closing an account publishes `AccountClosed`. `card` listens with `@EventListener` and cancels the
-  account's cards in the same transaction (course page 24).
+- Closing an account publishes `AccountClosed`. `card` and `standingorder` listen with `@EventListener` and
+  cancel the account's cards and its standing orders in the same transaction (course page 24).
 - A transfer publishes `TransferCompleted`. `notification` listens with
   `@TransactionalEventListener(AFTER_COMMIT)`, so a transfer that rolls back is never announced, and sends it
   down the open `SseEmitter` streams of both customers (pages 24 and 28).
@@ -348,7 +349,7 @@ compose.yaml, Dockerfile, frontend/Dockerfile   everything with one command
 | | Modules |
 |---|---|
 | Hugo ([@gh0st3k](https://github.com/gh0st3k)) | customers, authentication, notifications, money movements (deposits, withdrawals, transfers, history), the web app, shared configuration |
-| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras: account views, exchange rates, rate limiting, statements, the audit log, API versions and standing orders; in progress: the MCP server |
+| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras: account views, exchange rates, rate limiting, statements, the audit log, API versions, standing orders and freezing accounts; in progress: the MCP server |
 
 Every change reaches `main` through a pull request with a green build. The plan, with its sprints, is in
 `docs/team/PLAN.md`, and each task is a GitHub issue.
