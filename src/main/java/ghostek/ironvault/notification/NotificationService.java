@@ -54,7 +54,7 @@ public class NotificationService {
             return list;
         });
         // Completed outside compute: completing runs callbacks that call remove() on the same map
-        evicted.forEach(SseEmitter::complete);
+        evicted.forEach(this::completeQuietly);
 
         emitter.onCompletion(() -> remove(customerId, emitter));
         // Completing on timeout ends the stream cleanly; otherwise Spring would try to write an error response
@@ -100,7 +100,17 @@ public class NotificationService {
         } catch (IOException | RuntimeException gone) {
             log.debug("Dropping a notification stream of customer {}: {}", customerId, gone.getMessage());
             remove(customerId, emitter);
+            completeQuietly(emitter);
+        }
+    }
+
+    // After a failed write the server closes the stream on its own, and completing it once more then throws
+    // IllegalStateException. The stream is gone either way, so that exception says nothing new and stops here
+    private void completeQuietly(SseEmitter emitter) {
+        try {
             emitter.complete();
+        } catch (RuntimeException alreadyClosed) {
+            log.debug("A notification stream was already closed: {}", alreadyClosed.getMessage());
         }
     }
 
