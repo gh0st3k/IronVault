@@ -238,6 +238,18 @@ class StandingOrderPatchTest {
                 .satisfies(transfer -> assertThat(transfer.getAmount()).isEqualByComparingTo("20.00"));
     }
 
+    // Fourteen digits before the point: a double no longer holds the cents, so the value of the operation must
+    // reach the order without ever being one. Read from the repository: a JSON reader in the test would round too
+    @Test
+    void replaceAmount_fourteenDigitsBeforeThePoint_isStoredToTheCent() throws Exception {
+        patchOrder(asCustomer(ana), """
+                [{"op": "replace", "path": "/amount", "value": 99999999999999.99}]
+                """).andExpect(status().isNoContent());
+
+        assertThat(standingOrderRepository.findById(orderId).orElseThrow().getAmount())
+                .isEqualByComparingTo("99999999999999.99");
+    }
+
     private ResultActions patchOrder(RequestPostProcessor caller, String body) throws Exception {
         return mockMvc.perform(patch("/api/standing-orders/{id}", orderId)
                 .with(caller)

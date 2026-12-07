@@ -23,6 +23,7 @@ import java.util.UUID;
 
 import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -110,6 +111,83 @@ class AuditApiTest {
     void list_withoutToken_returns401() throws Exception {
         mockMvc.perform(get("/api/audit-log"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    // Three accounts and one line each way round the circle: A to B, B to C, C to A
+    @Test
+    void list_byIban_returnsTheLinesThatAccountSentOrReceived() throws Exception {
+        long ana = registerCustomer();
+        String a = openAccount(ana);
+        String b = openAccount(ana);
+        String c = openAccount(ana);
+        AuditEntry aToB = auditEntry(a, b, "10.00");
+        AuditEntry bToC = auditEntry(b, c, "20.00");
+        AuditEntry cToA = auditEntry(c, a, "30.00");
+
+        mockMvc.perform(get("/api/audit-log").param("iban", a).with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id").value(contains(cToA.getId().intValue(), aToB.getId().intValue())))
+                .andExpect(jsonPath("$.page.totalElements").value(2));
+        mockMvc.perform(get("/api/audit-log").param("iban", b).with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id").value(contains(bToC.getId().intValue(), aToB.getId().intValue())));
+    }
+
+    @Test
+    void list_byIbanPageOfOne_returnsOneLineAndTheTotals() throws Exception {
+        long ana = registerCustomer();
+        String a = openAccount(ana);
+        String b = openAccount(ana);
+        String c = openAccount(ana);
+        auditEntry(a, b, "10.00");
+        auditEntry(b, c, "20.00");
+        auditEntry(c, a, "30.00");
+
+        mockMvc.perform(get("/api/audit-log").param("iban", a).param("size", "1").with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.page.totalPages").value(2));
+    }
+
+    // The account is not looked up: an IBAN no line has is an empty page, not a 404
+    @Test
+    void list_byIbanInNoLine_returnsAnEmptyPage() throws Exception {
+        long ana = registerCustomer();
+        auditEntry(openAccount(ana), openAccount(ana), "10.00");
+
+        mockMvc.perform(get("/api/audit-log").param("iban", "ES0000000000000000000000").with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty());
+    }
+
+    // What the web app sends: no iban, or an empty one, gives every line as before
+    @Test
+    void list_withoutOrWithABlankIban_returnsEveryLine() throws Exception {
+        long ana = registerCustomer();
+        String a = openAccount(ana);
+        String b = openAccount(ana);
+        String c = openAccount(ana);
+        auditEntry(a, b, "10.00");
+        auditEntry(b, c, "20.00");
+        auditEntry(c, a, "30.00");
+
+        mockMvc.perform(get("/api/audit-log").with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(3));
+        mockMvc.perform(get("/api/audit-log").param("iban", "").with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(3));
+    }
+
+    // Owning the account does not open the log: it stays for administrators
+    @Test
+    void list_byIbanAsItsOwner_returns403() throws Exception {
+        long ana = registerCustomer();
+        String a = openAccount(ana);
+
+        mockMvc.perform(get("/api/audit-log").param("iban", a).with(asCustomer(ana)))
+                .andExpect(status().isForbidden());
     }
 
     // transfer_id has no foreign key, so any unused id will do
