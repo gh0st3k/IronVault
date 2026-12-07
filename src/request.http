@@ -348,6 +348,12 @@ Authorization: Bearer {{adminToken}}
 GET http://localhost:8080/api/customers/1/total-balance?currency=EUR
 Authorization: Bearer {{token}}
 
+### The same total in version 2.0: 200 {"total": {"amount", "currency"}, "accounts", "fetchedAt"}, no "currency" at
+# the top and no Deprecation header. API-Version 3.0: 400
+GET http://localhost:8080/api/customers/1/total-balance?currency=USD
+Authorization: Bearer {{token}}
+API-Version: 2.0
+
 ### Live notifications (Server-Sent Events): the connection stays open. First "connected", then "transfer-received"
 # and "transfer-sent" for the customer's own transfers, and a ":heartbeat" comment every 20 s. Customers only (admin 403)
 GET http://localhost:8080/api/notifications/stream
