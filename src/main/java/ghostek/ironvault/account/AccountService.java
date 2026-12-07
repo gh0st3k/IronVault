@@ -9,6 +9,8 @@ import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.customer.Customer;
 import ghostek.ironvault.customer.CustomerService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Example;
 import org.springframework.data.domain.ExampleMatcher;
@@ -40,8 +42,11 @@ public class AccountService {
     // @PreAuthorize: only the customer themselves (the token's sub is the customer id) or an admin. Anyone else
     // gets 403 before the method runs, even for an id that does not exist, so the answer does not tell which
     // ids exist. #customerId is the parameter, authentication the caller
+    // @CacheEvict (course page 22): a new account changes the count and the totals at once, so the cached totals
+    // are dropped when it is saved. allEntries because totals() has no parameters: the cache holds one entry
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or #customerId.toString() == authentication.name")
+    @CacheEvict(cacheNames = "accountTotals", allEntries = true)
     public AccountResponse open(Long customerId, AccountRequest request) {
         // Locked until the account is saved: a close of this customer at the same moment cannot pass its check
         // for open accounts in between
@@ -64,9 +69,15 @@ public class AccountService {
     }
 
     // How much money the bank holds per currency, for an administrator: the active and frozen accounts, the rule of
-    // a customer's total balance. A currency without such an account is not in the list
+    // a customer's total balance. A currency without such an account is not in the list.
+    // @Cacheable (course page 22): an overview no payment depends on, so it is kept in the "accountTotals" cache
+    // and the grouped query runs at most once a minute (the 60 s of spring.cache.caffeine.spec). Opening, closing
+    // and freezing accounts empty it; deposits, withdrawals and transfers live in the transaction module and do
+    // not, so a total can be up to a minute old after one. @PreAuthorize is checked before the cache: a customer
+    // gets 403 even when the totals are stored
     @Transactional(readOnly = true)
     @PreAuthorize("hasRole('ADMIN')")
+    @Cacheable("accountTotals")
     public List<AccountTotal> totals() {
         return accountRepository.totalsPerCurrencyExcept(AccountStatus.CLOSED);
     }
@@ -117,8 +128,10 @@ public class AccountService {
     // Only the owner or an admin, the same rule as reading.
     // @EventListener methods run synchronously, inside this transaction: if cancelling a card fails, the
     // account is not closed either
+    // A closed account leaves the totals, so they are dropped from the cache as in open
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or @accountAccess.isOwner(#iban, authentication)")
+    @CacheEvict(cacheNames = "accountTotals", allEntries = true)
     public void close(String iban) {
         // FOR UPDATE from the first read: a card issued at the same moment waits for this close and then finds
         // the account CLOSED (409). Same normalization and 404 as getEntityByIban
@@ -148,8 +161,10 @@ public class AccountService {
     // already refuse any account that is not ACTIVE (409), so nothing else has to change. Admins only, not even
     // the owner (course page 26). The same status again changes nothing and answers 200, so repeating the PUT is
     // safe. CLOSED is final (409), and CLOSED in the body is 400: closing has its own endpoint, DELETE
+    // The status decides which accounts the totals count, so a change of status drops the cached totals too
     @Transactional
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(cacheNames = "accountTotals", allEntries = true)
     public AccountResponse changeStatus(String iban, AccountStatus newStatus) {
         if (newStatus == AccountStatus.CLOSED) {
             throw new InvalidInputException("An account is closed with DELETE /api/accounts/{iban}, not with a status");
