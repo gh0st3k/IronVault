@@ -1,0 +1,88 @@
+.orders {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-4);
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--iv-space-3);
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.iv-message {
+  margin: 0;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-1);
+  margin: 0;
+  color: var(--iv-color-slate);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// What is paid, when, and the way out, side by side; they wrap under each other on a narrow screen
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--iv-space-3) var(--iv-space-5);
+}
+
+.what,
+.when {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--iv-space-1);
+  min-inline-size: min(100%, 14rem);
+}
+
+.amount {
+  font-size: var(--iv-font-size-lg);
+  font-weight: var(--iv-font-weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.quiet {
+  color: var(--iv-color-slate);
+  font-size: var(--iv-font-size-sm);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--iv-space-2);
+}
+
+// Waiting for the bank is information, like a frozen account; a payment the bank could not make is
+// a warning, so it is the one place of the section with the error colors
+.iv-status[data-status='DUE'] {
+  border-color: transparent;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+.iv-status[data-status='FAILED'] {
+  border-color: transparent;
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}

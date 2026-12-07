@@ -1,0 +1,74 @@
+<h2 mat-dialog-title>New standing order</h2>
+<form [formRoot]="orderForm">
+  <mat-dialog-content>
+    <p class="iv-lead">
+      From <span class="iv-figures">{{ iban }}</span>, in {{ data.currency }}. The bank pays it on
+      its own every month until you cancel it.
+    </p>
+
+    @if (problem()) {
+      <p class="iv-message iv-message--problem" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <span>{{ problem() }}</span>
+      </p>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>To IBAN</mat-label>
+      <input
+        matInput
+        class="to-iban iv-figures"
+        autocomplete="off"
+        spellcheck="false"
+        [formField]="orderForm.toIban"
+      />
+      <mat-error>{{ orderForm.toIban().errors()[0]?.message }}</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Amount</mat-label>
+      <input
+        matInput
+        class="amount"
+        inputmode="decimal"
+        autocomplete="off"
+        [formField]="orderForm.amount"
+      />
+      <span matTextSuffix>&nbsp;{{ data.currency }}</span>
+      <mat-error>{{ orderForm.amount().errors()[0]?.message }}</mat-error>
+    </mat-form-field>
+
+    <!-- dynamic: on a narrow screen the hint takes two lines, and the field grows with it instead
+         of letting it run over the next field -->
+    <mat-form-field appearance="outline" class="day" subscriptSizing="dynamic">
+      <mat-label>Day of the month</mat-label>
+      <mat-select [formField]="orderForm.dayOfMonth">
+        @for (day of days; track day) {
+          <mat-option [value]="day">{{ day }}</mat-option>
+        }
+      </mat-select>
+      <mat-hint>
+        @if (paysToday()) {
+          That is today: the bank makes the first payment within a minute.
+        } @else {
+          The bank pays it on that day, every month.
+        }
+      </mat-hint>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Description (optional)</mat-label>
+      <input matInput class="description" autocomplete="off" [formField]="orderForm.description" />
+      <mat-error>{{ orderForm.description().errors()[0]?.message }}</mat-error>
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button matButton type="button" mat-dialog-close [disabled]="orderForm().submitting()">
+      Cancel
+    </button>
+    <button matButton="filled" type="submit" [disabled]="orderForm().submitting()">
+      Set up
+    </button>
+  </mat-dialog-actions>
+</form>

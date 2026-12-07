@@ -71,6 +71,7 @@ public class TransferService {
         if (from.getBalance().compareTo(amount) < 0) {
             throw new InsufficientFundsException(fromIban, from.getBalance());
         }
+        TransactionService.requireRoomFor(to, amount);
 
         // Managed entities: Hibernate writes both balances at commit, each checked against its @Version
         from.setBalance(from.getBalance().subtract(amount));

@@ -85,7 +85,11 @@ public class AccountService {
     @Transactional
     @PreAuthorize("hasRole('ADMIN') or @accountAccess.isOwner(#iban, authentication)")
     public void close(String iban) {
-        Account account = getEntityByIban(iban);
+        // FOR UPDATE from the first read: a card issued at the same moment waits for this close and then finds
+        // the account CLOSED (409). Same normalization and 404 as getEntityByIban
+        String normalized = Iban.normalize(iban);
+        Account account = accountRepository.findByIbanForUpdate(normalized)
+                .orElseThrow(() -> new ResourceNotFoundException("Account " + normalized + " not found"));
         if (account.getStatus() == AccountStatus.CLOSED) {
             return;
         }
@@ -118,6 +122,14 @@ public class AccountService {
         // No save(): the account is managed, so Hibernate writes the change when the transaction commits
         account.setStatus(newStatus);
         return AccountResponse.from(account);
+    }
+
+    // Like getEntityByIban, with FOR SHARE: for CardService.issue. A close at the same moment waits for the
+    // card to be inserted, and then its AccountClosed listener cancels that card too
+    public Account getEntityByIbanForShare(String iban) {
+        String normalized = Iban.normalize(iban);
+        return accountRepository.findByIbanForShare(normalized)
+                .orElseThrow(() -> new ResourceNotFoundException("Account " + normalized + " not found"));
     }
 
     // Returns the entity for the other services of our modules (cards, transactions), which change it inside

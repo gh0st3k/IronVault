@@ -7,3 +7,13 @@ export interface ExchangeRatesResponse {
   readonly rates: Readonly<Partial<Record<AccountCurrency, number>>>;
   readonly fetchedAt: string;
 }
+
+// GET /api/customers/{id}/total-balance?currency=EUR: the open accounts of a customer added up in one
+// currency by the bank. accounts is how many it added up; fetchedAt is the time of the oldest rate it
+// used, null when every account was already in that currency
+export interface TotalBalanceResponse {
+  readonly currency: AccountCurrency;
+  readonly total: number;
+  readonly accounts: number;
+  readonly fetchedAt: string | null;
+}

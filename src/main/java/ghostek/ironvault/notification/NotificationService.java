@@ -36,7 +36,12 @@ public class NotificationService {
         // The stream lives as long as the token that opened it, not forever as on page 28: the token was
         // only checked when the stream opened, so after it expires the client must reconnect with a valid one
         long lifetime = Math.max(1, Duration.between(Instant.now(), tokenExpiresAt).toMillis());
-        SseEmitter emitter = new SseEmitter(lifetime);
+        return register(customerId, new SseEmitter(lifetime));
+    }
+
+    // Package-private: a test registers a stream whose writes fail when it says so, which a real connection
+    // cannot do on demand
+    SseEmitter register(Long customerId, SseEmitter emitter) {
         // compute: the cap and the add run atomically with remove() on the list that is in the map, so a
         // stream closing at the same moment can neither orphan this one nor empty the list under the cap
         List<SseEmitter> evicted = new ArrayList<>();
@@ -49,7 +54,7 @@ public class NotificationService {
             return list;
         });
         // Completed outside compute: completing runs callbacks that call remove() on the same map
-        evicted.forEach(SseEmitter::complete);
+        evicted.forEach(this::completeQuietly);
 
         emitter.onCompletion(() -> remove(customerId, emitter));
         // Completing on timeout ends the stream cleanly; otherwise Spring would try to write an error response
@@ -95,7 +100,17 @@ public class NotificationService {
         } catch (IOException | RuntimeException gone) {
             log.debug("Dropping a notification stream of customer {}: {}", customerId, gone.getMessage());
             remove(customerId, emitter);
+            completeQuietly(emitter);
+        }
+    }
+
+    // After a failed write the server closes the stream on its own, and completing it once more then throws
+    // IllegalStateException. The stream is gone either way, so that exception says nothing new and stops here
+    private void completeQuietly(SseEmitter emitter) {
+        try {
             emitter.complete();
+        } catch (RuntimeException alreadyClosed) {
+            log.debug("A notification stream was already closed: {}", alreadyClosed.getMessage());
         }
     }
 

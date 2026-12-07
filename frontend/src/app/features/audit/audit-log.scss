@@ -1,0 +1,34 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  max-width: 64rem;
+}
+
+mat-progress-bar,
+iv-load-error {
+  margin-bottom: var(--iv-space-4);
+}
+
+// The table fills its panel edge to edge, and scrolls sideways on a phone instead of squeezing
+.log {
+  padding: 0;
+  overflow-x: auto;
+}
+
+.when {
+  color: var(--iv-color-slate);
+  white-space: nowrap;
+}
+
+.figure {
+  text-align: end;
+}
+
+.empty h2 {
+  font-size: var(--iv-font-size-lg);
+}
+
+.empty p {
+  margin: var(--iv-space-2) 0 0;
+  color: var(--iv-color-slate);
+}

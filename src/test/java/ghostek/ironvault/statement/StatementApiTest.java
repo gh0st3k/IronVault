@@ -130,6 +130,66 @@ class StatementApiTest {
                 .andExpect(jsonPath("$.readyAt").isNotEmpty());
     }
 
+    // A repeated request (a double click, a retry) while the statement is being built gets that same statement.
+    // The PENDING one is saved here directly, so no job turns it READY during the test
+    @Test
+    void request_whilePending_returnsTheSameStatementAndSavesNoOther() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        Statement pending = savePending(iban, YearMonth.now(ZoneOffset.UTC));
+        String expectedLocation = "/api/statements/" + pending.getId();
+
+        for (int i = 0; i < 2; i++) {
+            MvcResult result = mockMvc.perform(post("/api/accounts/{iban}/statements", iban)
+                            .param("month", THIS_MONTH)
+                            .with(asCustomer(ana)))
+                    .andExpect(status().isAccepted())
+                    .andExpect(jsonPath("$.id").value(pending.getId()))
+                    .andExpect(jsonPath("$.status").value("PENDING"))
+                    .andReturn();
+            assertThat(result.getResponse().getHeader("Location")).endsWith(expectedLocation);
+        }
+        assertThat(statementRepository.count()).isEqualTo(1);
+    }
+
+    // A READY statement is not reused: the month so far keeps growing, so asking again builds a new one
+    @Test
+    void request_afterReady_buildsANewStatement() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        String first = requestStatement(ana, iban);
+        pollUntilDone(ana, first);
+
+        String second = requestStatement(ana, iban);
+        pollUntilDone(ana, second);
+
+        assertThat(second).isNotEqualTo(first);
+        assertThat(statementRepository.count()).isEqualTo(2);
+    }
+
+    @Test
+    void request_anotherMonthOrAnotherAccount_isNotReused() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        String otherIban = openAccount(ana);
+        Statement pending = savePending(iban, YearMonth.now(ZoneOffset.UTC));
+        String lastMonth = YearMonth.now(ZoneOffset.UTC).minusMonths(1).toString();
+
+        MvcResult otherMonth = mockMvc.perform(post("/api/accounts/{iban}/statements", iban)
+                        .param("month", lastMonth)
+                        .with(asCustomer(ana)))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        String otherAccount = requestStatement(ana, otherIban);
+
+        assertThat(otherMonth.getResponse().getHeader("Location")).doesNotEndWith("/" + pending.getId());
+        assertThat(otherAccount).doesNotEndWith("/" + pending.getId());
+        // Wait for both jobs, so they do not write after the cleanup
+        pollUntilDone(ana, otherMonth.getResponse().getHeader("Location"));
+        pollUntilDone(ana, otherAccount);
+        assertThat(statementRepository.count()).isEqualTo(3);
+    }
+
     @Test
     void request_malformedMonth_returns400() throws Exception {
         long ana = registerCustomer();
@@ -200,6 +260,14 @@ class StatementApiTest {
     void read_unknownStatement_asAdmin_returns404() throws Exception {
         mockMvc.perform(get("/api/statements/{id}", Long.MAX_VALUE).with(asAdmin()))
                 .andExpect(status().isNotFound());
+    }
+
+    private Statement savePending(String iban, YearMonth month) {
+        Statement statement = new Statement();
+        statement.setAccount(accountRepository.findByIban(iban).orElseThrow());
+        statement.setMonth(month.atDay(1));
+        statement.setStatus(StatementStatus.PENDING);
+        return statementRepository.save(statement);
     }
 
     private String requestStatement(long customerId, String iban) throws Exception {
