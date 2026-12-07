@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +33,16 @@ public class StatementService {
             throw new InvalidInputException("Month " + month + " has not started yet");
         }
         Account account = accountService.getEntityByIban(iban);
+
+        // The same statement still being built: answer with it, same 202 and Location, and start no other job.
+        // Only PENDING is reused: a READY one is built again because the month so far keeps growing, and a
+        // FAILED one must be retried. Two requests at the very same instant may still both create a row: there is
+        // no unique constraint or lock, and a spare statement is harmless
+        Optional<Statement> pending = statementRepository.findFirstByAccountIdAndMonthAndStatusOrderByIdDesc(
+                account.getId(), month.atDay(1), StatementStatus.PENDING);
+        if (pending.isPresent()) {
+            return StatementResponse.from(pending.get());
+        }
 
         Statement statement = new Statement();
         statement.setAccount(account);
