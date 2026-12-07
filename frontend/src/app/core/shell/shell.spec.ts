@@ -1,5 +1,7 @@
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
@@ -7,6 +9,7 @@ import { MatSidenavHarness } from '@angular/material/sidenav/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { BehaviorSubject, of } from 'rxjs';
+import { logInAs } from '../../../testing/log-in';
 import { Shell } from './shell';
 
 @Component({ template: '' })
@@ -45,6 +48,22 @@ describe('Shell', () => {
       ['Cards', '/cards'],
       ['Transactions', '/transactions'],
       ['Exchange', '/exchange'],
+    ]);
+  });
+
+  it('adds the audit log for the administrator, after the sections everyone has', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    await logInAs(['ADMIN']);
+    const harness = await RouterTestingHarness.create('/');
+
+    const links = mainLinks(harness.fixture.nativeElement);
+
+    expect(links.map((link) => [label(link), link.getAttribute('href')])).toEqual([
+      ['Accounts', '/accounts'],
+      ['Cards', '/cards'],
+      ['Transactions', '/transactions'],
+      ['Exchange', '/exchange'],
+      ['Audit log', '/audit-log'],
     ]);
   });
 
