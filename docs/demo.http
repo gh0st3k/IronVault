@@ -130,6 +130,34 @@ Authorization: Bearer {{ana}}
 GET http://localhost:8080/api/audit-log?page=0&size=5
 Authorization: Bearer {{admin}}
 
+### N5. Freezing an account (#128): the administrator freezes Ana's savings account. 200 with "status": "FROZEN".
+### The web app does this in window C: these three are the same requests, for Plan B
+PUT http://localhost:8080/api/accounts/ES1099990001410000000002/status
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "status": "FROZEN"
+}
+
+### N5. Ana tries to unfreeze her own account: 403, only an administrator may
+PUT http://localhost:8080/api/accounts/ES1099990001410000000002/status
+Authorization: Bearer {{ana}}
+Content-Type: application/json
+
+{
+  "status": "ACTIVE"
+}
+
+### N5. The administrator unfreezes it: 200 with "status": "ACTIVE"
+PUT http://localhost:8080/api/accounts/ES1099990001410000000002/status
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "status": "ACTIVE"
+}
+
 ### N5. API versions (#64). Ana's checking account in version 1.0: "balance" is a number, and the Deprecation,
 ### Sunset and Link headers say when 1.0 ends
 GET http://localhost:8080/api/accounts/ES8099990001450000000001
