@@ -6,6 +6,7 @@ import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.statement.dto.StatementResponse;
+import ghostek.ironvault.statement.dto.StatementV2Response;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -23,7 +24,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class StatementService {
 
-    // The access rules, written once for every method that uses them
+    // The access rules, written once and shared by both versions of each read, so 2.0 can never be weaker
     private static final String OWNER_OF_ACCOUNT_OR_ADMIN =
             "hasRole('ADMIN') or @accountAccess.isOwner(#iban, authentication)";
     private static final String OWNER_OF_STATEMENT_OR_ADMIN =
@@ -75,11 +76,24 @@ public class StatementService {
         return newestFirst(iban, pageable).map(StatementResponse::from);
     }
 
+    // The same page in version 2.0, built inside the transaction because it reads the account's currency
+    @Transactional(readOnly = true)
+    @PreAuthorize(OWNER_OF_ACCOUNT_OR_ADMIN)
+    public Page<StatementV2Response> listV2(String iban, Pageable pageable) {
+        return newestFirst(iban, pageable).map(StatementV2Response::from);
+    }
+
     // readOnly: no dirty checking. The transaction keeps the session open to read the LAZY account's IBAN
     @Transactional(readOnly = true)
     @PreAuthorize(OWNER_OF_STATEMENT_OR_ADMIN)
     public StatementResponse getById(Long id) {
         return StatementResponse.from(find(id));
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize(OWNER_OF_STATEMENT_OR_ADMIN)
+    public StatementV2Response getByIdV2(Long id) {
+        return StatementV2Response.from(find(id));
     }
 
     // A statement is a report the bank can build again at any time, so its owner may delete it, and the row really
