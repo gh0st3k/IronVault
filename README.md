@@ -5,7 +5,8 @@ Enxeñaría de Servizos (Universidade de Santiago de Compostela, 2026/27).
 
 Customers register, log in, open accounts, get debit cards, deposit, withdraw and transfer money, set up
 standing orders that the bank pays every month, read their history page by page and see a transfer arrive the
-moment it happens. An administrator can see every customer and the audit log of completed transfers.
+moment it happens. An administrator can see every customer, freeze an account and read the audit log of
+completed transfers.
 
 ## Stack
 
@@ -64,8 +65,8 @@ are looser links:
 - `customer` refuses to close a customer who still has open accounts, but it cannot depend on `account`,
   which already depends on it. So `customer` declares the interface `CustomerAccounts` and `account`
   implements it (`OpenAccountsCheck`).
-- Closing an account publishes `AccountClosed`. `card` listens with `@EventListener` and cancels the
-  account's cards in the same transaction (course page 24).
+- Closing an account publishes `AccountClosed`. `card` and `standingorder` listen with `@EventListener` and
+  cancel the account's cards and its standing orders in the same transaction (course page 24).
 - A transfer publishes `TransferCompleted`. `notification` listens with
   `@TransactionalEventListener(AFTER_COMMIT)`, so a transfer that rolls back is never announced, and sends it
   down the open `SseEmitter` streams of both customers (pages 24 and 28).
@@ -217,7 +218,8 @@ its body, and `src/request.http` has a request for each.
 | `POST` | `/api/customers/{id}/accounts` | The customer themselves or an admin. `{type, currency}` (`CHECKING` or `SAVINGS`; `EUR`, `USD` or `GBP`) → `201` + `Location` `/api/accounts/{iban}`, with a new IBAN and a zero balance; `400` missing field; `409` closed customer; `404` unknown customer for an admin |
 | `GET` | `/api/customers/{id}/accounts` | The customer themselves or an admin. `200` with the list, `[]` when there is none |
 | `GET` | `/api/accounts/{iban}` | The owner or an admin. `200`; another customer gets `403`, also for an IBAN that does not exist; an admin gets `404`. The one endpoint with two versions: see [API versions](#api-versions) |
-| `DELETE` | `/api/accounts/{iban}` | The owner or an admin. `204`, also when already closed; `409` while the balance is not zero. The account stays as `CLOSED` and its cards are cancelled |
+| `DELETE` | `/api/accounts/{iban}` | The owner or an admin. `204`, also when already closed; `409` while the balance is not zero. The account stays as `CLOSED`, and its cards and its standing orders are cancelled |
+| `PUT` | `/api/accounts/{iban}/status` | Admin only (the owner gets `403` too). `{status}`: `FROZEN` or `ACTIVE` → `200` with the account, also for the same status again. A frozen account keeps its balance and refuses deposits, withdrawals, transfers in and out and new cards with `409` until it is active again. `400` for `CLOSED` (closing is the `DELETE`) or an unknown status; `404` unknown IBAN; `409` on a closed account |
 | `POST` | `/api/accounts/{iban}/cards` | The owner or an admin. No body: `201` + `Location` with a debit card that shows only the last four digits of its number; `409` account not active |
 | `GET` | `/api/accounts/{iban}/cards` | The owner or an admin. `200` with the list, `[]` when there is none |
 | `GET` | `/api/cards/{id}` | The owner of its account or an admin. `200`; another customer gets `403`, an admin `404` for an unknown id |
@@ -234,8 +236,8 @@ its body, and `src/request.http` has a request for each.
 | `GET` | `/api/accounts/{iban}/transactions?page=0&size=20&type=DEPOSIT&description=rent` | The owner or an admin. `200` with one page, newest first, 20 by default and 100 at most. `type` must match and `description` must contain the text, whatever the case (Query by Example) |
 | `GET` | `/api/accounts/{iban}/transactions/feed?cursor=&limit=20` | The same history as a cursor feed for infinite scrolling: `200` with `{data, nextCursor}`; send `nextCursor` back as `cursor` for the older ones. `limit` from 1 to 100, `400` outside |
 | `POST` | `/api/accounts/{iban}/statements?month=2026-11` | The owner or an admin. `202 Accepted` + `Location` `/api/statements/{id}`, with the statement `PENDING`: it is built in the background. Asking again while it is still `PENDING` answers with that same statement and starts no second job. `400` missing, malformed or future month |
-| `GET` | `/api/statements/{id}` | The owner of its account or an admin. `200`: `PENDING`, then `READY` with the opening and closing balance, total in, total out and number of movements, or `FAILED`. Until it is `READY` the figures are left out of the JSON, not sent as null |
-| `GET` | `/api/exchange-rates?base=EUR` | Any logged-in user. `200` with `{base, rates, fetchedAt}`: what one unit of `base` buys of the other two currencies, with four decimals; the same answer for a minute. `400` missing or unknown base; `503` with `Retry-After: 30` when the provider keeps failing |
+| `GET` | `/api/statements/{id}` | The owner of its account or an admin. `200`: `PENDING`, then `READY` with the opening and closing balance, total in, total out and number of movements, or `FAILED`. Until it is `READY` the figures are left out of the JSON, not sent as null. A statement still `PENDING` five minutes after it was asked for has lost its job (the application stopped before running it): a cleanup that runs every minute marks it `FAILED`, and asking again builds a new one |
+| `GET` | `/api/exchange-rates?base=EUR` | Any logged-in user. `200` with `{base, rates, fetchedAt}`: what one unit of `base` buys of the other two currencies, with four decimals; the same answer for a minute. It carries an `ETag` and `Cache-Control: no-cache, private`: a client that sends the `ETag` back in `If-None-Match` gets `304 Not Modified` with no body while the rates are the same. `400` missing or unknown base; `503` with `Retry-After: 30` when the provider keeps failing |
 | `GET` | `/api/customers/{id}/total-balance?currency=EUR` | The customer themselves or an admin. `200` with `{currency, total, accounts, fetchedAt}`: the open and frozen accounts added up in one currency. Those in another currency are converted with the cached rates, and the total is rounded once at the end, half to even. `fetchedAt` is the oldest rate used, null when nothing was converted. `400` missing or unknown currency; `503` with `Retry-After` when the provider keeps failing |
 | `GET` | `/api/notifications/stream` | Customers only (an admin gets `403`). `text/event-stream`: `connected`, then `transfer-received` and `transfer-sent` for the customer's own transfers, and a heartbeat comment every 20 seconds. The stream ends when the access token expires |
 
@@ -347,7 +349,7 @@ compose.yaml, Dockerfile, frontend/Dockerfile   everything with one command
 | | Modules |
 |---|---|
 | Hugo ([@gh0st3k](https://github.com/gh0st3k)) | customers, authentication, notifications, money movements (deposits, withdrawals, transfers, history), the web app, shared configuration |
-| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras: account views, exchange rates, rate limiting, statements, the audit log, API versions and standing orders; in progress: the MCP server |
+| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras: account views, exchange rates, rate limiting, statements, the audit log, API versions, standing orders and freezing accounts; in progress: the MCP server |
 
 Every change reaches `main` through a pull request with a green build. The plan, with its sprints, is in
 `docs/team/PLAN.md`, and each task is a GitHub issue.
