@@ -2,6 +2,7 @@ package ghostek.ironvault.audit;
 
 import ghostek.ironvault.audit.dto.AuditEntryResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -15,6 +16,7 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -31,7 +33,7 @@ public class AuditController {
     // GET /api/audit-log?page=0&size=20: Spring builds the Pageable from page and size (course page 13).
     // PagedModel is Spring Data's stable JSON for a page: the lines under "content", the totals under "page"
     @Operation(summary = "Page through the audit log",
-            description = "One line per completed transfer, written right after it committed. Newest first, 20 per page by default. Admin only.")
+            description = "One line per completed transfer, written right after it committed. With iban, only the lines where that account sent or received the money; an IBAN no line has gives an empty page. Newest first, 20 per page by default. Admin only.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "One page of the log",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = PagedModel.class))),
@@ -41,7 +43,10 @@ public class AuditController {
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
     @GetMapping
-    public PagedModel<AuditEntryResponse> list(@ParameterObject @PageableDefault(size = 20) Pageable pageable) {
-        return new PagedModel<>(auditService.list(pageable));
+    public PagedModel<AuditEntryResponse> list(
+            @Parameter(description = "Only the lines this account sent or received", example = "ES8099990001450000000001")
+            @RequestParam(required = false) String iban,
+            @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
+        return new PagedModel<>(auditService.list(iban, pageable));
     }
 }
