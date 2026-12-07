@@ -13,8 +13,10 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.net.URI;
 
+import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -24,7 +26,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // The real limits through the whole application. The rest of the test suite runs with high limits
 // (src/test/resources/config/application.properties); this class sets the ones of the spec. Each test uses its
 // own client IPs and callers, so the buckets of one test never affect another
-@SpringBootTest(properties = {"app.rate-limit.login-per-minute=5", "app.rate-limit.transfers-per-minute=2"})
+@SpringBootTest(properties = {"app.rate-limit.login-per-minute=5", "app.rate-limit.transfers-per-minute=2",
+        "app.rate-limit.registrations-per-minute=3"})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class RateLimitApiTest {
@@ -87,6 +90,43 @@ class RateLimitApiTest {
         encodedTransfer(900003L).andExpect(status().isTooManyRequests());
     }
 
+    // Each registration costs an Argon2id hash, so it is limited per address like the login. The limit counts
+    // before any check, so an empty body (400) is enough
+    @Test
+    void register_fourthAttemptWithALimitOfThree_returns429_whileAnotherIpGetsThrough() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            register("10.0.0.7").andExpect(status().isBadRequest());
+        }
+
+        register("10.0.0.7")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", not("0")))
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Too many requests"))
+                .andExpect(jsonPath("$.instance").value("/api/customers"));
+        register("10.0.0.8").andExpect(status().isBadRequest());
+    }
+
+    // "%63" is "c"
+    @Test
+    void register_withAPercentEncodedPath_isLimitedLikeThePlainOne() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            encodedRegister("10.0.0.9").andExpect(status().isBadRequest());
+        }
+
+        encodedRegister("10.0.0.9").andExpect(status().isTooManyRequests());
+        register("10.0.0.9").andExpect(status().isTooManyRequests());
+    }
+
+    // Only POST creates a customer: listing them is not limited
+    @Test
+    void listCustomers_manyRequests_isNeverLimited() throws Exception {
+        for (int i = 0; i < 8; i++) {
+            mockMvc.perform(get("/api/customers").with(asAdmin()).with(fromIp("10.0.0.10")))
+                    .andExpect(status().isOk());
+        }
+    }
+
     @Test
     void otherRoutes_manyRequests_areNeverLimited() throws Exception {
         for (int i = 0; i < 8; i++) {
@@ -106,6 +146,20 @@ class RateLimitApiTest {
         return mockMvc.perform(post("/api/transfers")
                 .with(asCustomer(customerId))
                 .with(fromIp("10.0.0.4"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"));
+    }
+
+    private ResultActions register(String ip) throws Exception {
+        return mockMvc.perform(post("/api/customers")
+                .with(fromIp(ip))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"));
+    }
+
+    private ResultActions encodedRegister(String ip) throws Exception {
+        return mockMvc.perform(post(URI.create("/api/%63ustomers"))
+                .with(fromIp(ip))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"));
     }
