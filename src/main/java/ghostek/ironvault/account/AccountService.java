@@ -9,6 +9,12 @@ import ghostek.ironvault.customer.Customer;
 import ghostek.ironvault.customer.CustomerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Example;
+import org.springframework.data.domain.ExampleMatcher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +60,26 @@ public class AccountService {
         // createdAt is set by @CreationTimestamp, version by Hibernate
 
         return AccountResponse.from(accountRepository.save(account));
+    }
+
+    // Every account of the bank for an administrator, with optional filters (Query by Example, course page 12): a
+    // probe account holds the given status, type and currency, and withIgnoreNullValues leaves the null ones out of
+    // the query, so no filter means every account, the closed ones too. Account has no primitive field and no
+    // default value (version and balance are objects and stay null in a new probe): a primitive or a default would
+    // become a filter nobody asked for. Always by id, whatever sort the client sends, as the card search.
+    // AccountResponse reads only the owner's id, which Hibernate knows without loading the customer: a page is two
+    // queries, the page and its count
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
+    public Page<AccountResponse> search(AccountStatus status, AccountType type, AccountCurrency currency,
+                                        Pageable pageable) {
+        Account probe = new Account();
+        probe.setStatus(status);
+        probe.setType(type);
+        probe.setCurrency(currency);
+        ExampleMatcher matcher = ExampleMatcher.matching().withIgnoreNullValues();
+        Pageable byId = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id"));
+        return accountRepository.findAll(Example.of(probe, matcher), byId).map(AccountResponse::from);
     }
 
     // readOnly: no dirty checking, Hibernate does not keep copies of the loaded entities to compare on exit.
