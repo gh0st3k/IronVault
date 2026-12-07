@@ -52,6 +52,7 @@ describe('AccountDetail', () => {
         provideRouter([
           { path: 'accounts', component: List },
           { path: 'accounts/:iban', component: AccountDetail },
+          { path: 'transactions', component: List },
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -481,6 +482,45 @@ describe('AccountDetail', () => {
         await settle();
 
         expect(TestBed.inject(Router).url).toBe(`/accounts/${other}`);
+      });
+    });
+
+    // Leaving for the list or any other page takes the account page away; the request goes on
+    describe('when the user leaves the page while the account is closing', () => {
+      async function closeThenLeaveFor(url: string): Promise<TestRequest> {
+        await answer(account({ balance: 0 }));
+        await choose(await pressClose(), 'Close account');
+        void TestBed.inject(Router).navigateByUrl(url);
+        await settle();
+        return backend.expectOne({ method: 'DELETE', url: `/api/accounts/${IBAN}` });
+      }
+
+      it('says in the snack bar that it was not closed when it is refused', async () => {
+        const closing = await closeThenLeaveFor('/accounts');
+
+        closing.flush(
+          { title: 'Conflict', status: 409, detail: 'The balance must be zero to close' },
+          { status: 409, statusText: 'Conflict' },
+        );
+        await settle();
+
+        expect(TestBed.inject(Router).url).toBe('/accounts');
+        const snackBar = await screen.getHarness(MatSnackBarHarness);
+        expect(await snackBar.getMessage()).toBe(
+          'Account ES80 9999 0001 4500 0000 0001 was not closed. The balance must be zero to close',
+        );
+      });
+
+      it('leaves the user where they went when it is closed', async () => {
+        const closing = await closeThenLeaveFor('/transactions');
+
+        closing.flush(null, { status: 204, statusText: 'No Content' });
+        await settle();
+        await harness.fixture.whenStable();
+
+        expect(TestBed.inject(Router).url).toBe('/transactions');
+        const snackBar = await screen.getHarness(MatSnackBarHarness);
+        expect(await snackBar.getMessage()).toBe('Account ES80 9999 0001 4500 0000 0001 is closed.');
       });
     });
 

@@ -1,5 +1,13 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, effect, inject, linkedSignal, LOCALE_ID, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  effect,
+  inject,
+  linkedSignal,
+  LOCALE_ID,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -74,8 +82,11 @@ export class AccountDetail {
   protected readonly closing = linkedSignal({ source: this.iban, computation: () => false });
   // True while one more read of the account is owed: see readAgain
   private readonly readOwed = linkedSignal({ source: this.iban, computation: () => false });
+  // True once the user has left for another page and this one is gone: see close
+  private gone = false;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.gone = true));
     // A transfer on this account changes its balance and adds a movement: read both again
     reloadOnTransfer(
       () => {
@@ -141,11 +152,12 @@ export class AccountDetail {
       });
   }
 
-  // The answer may come after the page has moved on to another account. Then only the snack bar
-  // reports it, a refusal too; the problem, the busy button and the way back to the list belong to
-  // the account now on the page
+  // The answer may come after the page has moved on to another account, or after the user has left
+  // it altogether. Then only the snack bar reports it, a refusal too; the problem, the busy button
+  // and the way back to the list belong to the account on the page, if there still is one. The IBAN
+  // alone does not tell: a page that is gone keeps the last one it showed
   private async close(account: AccountResponse): Promise<void> {
-    const stillShown = () => this.iban() === account.iban;
+    const stillShown = () => !this.gone && this.iban() === account.iban;
     this.problem.set('');
     this.closing.set(true);
     try {
