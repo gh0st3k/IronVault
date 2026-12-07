@@ -82,9 +82,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return !isLogin(request) && !isTransfer(request) && !isRegister(request) && !isStatement(request);
     }
 
-    // The login is keyed by the client's IP: nobody is logged in yet. getRemoteAddr and not X-Forwarded-For,
-    // which any client can write to get a fresh bucket. A transfer is keyed by the token's subject, so one
-    // customer cannot use up the limit of others behind the same address. A registration has no caller either,
+    // The login is keyed by the client's IP: nobody is logged in yet. getRemoteAddr and not the
+    // X-Forwarded-For header, which any client can write to get a fresh bucket. When a trusted proxy forwarded
+    // the request, Tomcat's RemoteIpValve (server.forward-headers-strategy=native) has already put the client's
+    // address in getRemoteAddr, and X-Forwarded-Proto and X-Forwarded-Host in the scheme and host that build
+    // the Location headers. A transfer is keyed by the token's subject, so
+    // one customer cannot use up the limit of others behind the same address. A registration has no caller either,
     // so it is keyed by the IP like the login, in a bucket of its own: each one costs an Argon2id hash. A statement
     // request starts a job on another thread; it is keyed by the caller like a transfer, one bucket for all their
     // accounts, and never shares tokens with the other three
