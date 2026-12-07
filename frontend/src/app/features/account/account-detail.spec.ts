@@ -162,6 +162,23 @@ describe('AccountDetail', () => {
 
       expect(page().querySelector('.summary .balance')?.textContent).toContain('105.50');
     });
+
+    it('reads the account once more when a change comes while a read is on its way', async () => {
+      await answer(account());
+      const orders = harness.fixture.debugElement.query(By.directive(AccountStandingOrders));
+
+      orders.componentInstance.settled.emit();
+      await settle();
+      const onItsWay = backend.expectOne(`/api/accounts/${IBAN}`);
+      orders.componentInstance.settled.emit();
+      await settle();
+      onItsWay.flush(account({ balance: 105.5 }));
+      await settle();
+      answerSections();
+      await answer(account({ balance: 120.5 }));
+
+      expect(page().querySelector('.summary .balance')?.textContent).toContain('120.50');
+    });
   });
 
   describe('statement', () => {
@@ -330,6 +347,20 @@ describe('AccountDetail', () => {
       expect(await snackBar.getMessage()).toContain('ES80 9999 0001 4500 0000 0001');
     });
 
+    it('goes back to the list too when the address has the IBAN in lowercase and with spaces', async () => {
+      void TestBed.inject(Router).navigateByUrl('/accounts/es80%209999%200001%204500%200000%200001');
+      await answer(account({ balance: 0 }));
+
+      await choose(await pressClose(), 'Close account');
+      backend
+        .expectOne({ method: 'DELETE', url: `/api/accounts/${IBAN}` })
+        .flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+      await harness.fixture.whenStable();
+
+      expect(TestBed.inject(Router).url).toBe('/accounts');
+    });
+
     it('keeps the account when the user cancels', async () => {
       await answer(account({ balance: 0 }));
 
@@ -424,6 +455,23 @@ describe('AccountDetail', () => {
         expect(page().querySelector<HTMLButtonElement>('button.close')?.disabled).toBe(true);
         second.flush(null, { status: 204, statusText: 'No Content' });
         await settle();
+      });
+
+      it('says in the snack bar that the first one was not closed when it is refused', async () => {
+        await closeFirstThenOpenOther();
+
+        firstClosing().flush(
+          { title: 'Conflict', status: 409, detail: 'The balance must be zero to close' },
+          { status: 409, statusText: 'Conflict' },
+        );
+        await settle();
+
+        const snackBar = await screen.getHarness(MatSnackBarHarness);
+        expect(await snackBar.getMessage()).toBe(
+          'Account ES80 9999 0001 4500 0000 0001 was not closed. The balance must be zero to close',
+        );
+        expect(page().querySelector('[role="alert"]')).toBeNull();
+        expect(page().querySelector('h1')?.textContent?.trim()).toBe('ES53 9999 0001 4500 0000 0002');
       });
 
       it('stays on the other account when the first one is closed', async () => {

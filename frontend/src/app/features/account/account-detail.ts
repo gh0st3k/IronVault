@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, inject, linkedSignal, LOCALE_ID, viewChild } from '@angular/core';
+import { Component, effect, inject, linkedSignal, LOCALE_ID, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -12,7 +12,7 @@ import { Session } from '../../core/auth/session';
 import { reloadOnTransfer } from '../../core/notifications/reload-on-transfer';
 import { problemMessage } from '../../core/problem-detail';
 import { ConfirmData, ConfirmDialog } from '../../shared/confirm-dialog';
-import { formatIban, IbanPipe } from '../../shared/iban-pipe';
+import { compactIban, formatIban, IbanPipe } from '../../shared/iban-pipe';
 import { LoadError } from '../../shared/load-error';
 import { formatMoney } from '../../shared/money';
 import { AccountCards } from '../card/account-cards';
@@ -51,8 +51,16 @@ export class AccountDetail {
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
 
+  // The API accepts an IBAN in lowercase or with spaces, so an address may carry one. The page keeps
+  // it in the one form the API answers with: the page compares it with the IBANs of accounts and
+  // transfers, and those would never match the text of such an address
   protected readonly iban = toSignal(
-    inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('iban') ?? undefined)),
+    inject(ActivatedRoute).paramMap.pipe(
+      map((params) => {
+        const iban = params.get('iban');
+        return iban === null ? undefined : compactIban(iban);
+      }),
+    ),
   );
   protected readonly account = this.api.account(this.iban);
   protected readonly isAdmin = inject(Session).isAdmin;
@@ -64,6 +72,8 @@ export class AccountDetail {
   // The router reuses this page from one IBAN to the next, so both start again with each account
   protected readonly problem = linkedSignal({ source: this.iban, computation: () => '' });
   protected readonly closing = linkedSignal({ source: this.iban, computation: () => false });
+  // True while one more read of the account is owed: see readAgain
+  private readonly readOwed = linkedSignal({ source: this.iban, computation: () => false });
 
   constructor() {
     // A transfer on this account changes its balance and adds a movement: read both again
@@ -73,10 +83,25 @@ export class AccountDetail {
         return iban === undefined ? [] : [iban];
       },
       () => {
-        this.account.reload();
+        this.readAgain();
         this.activity()?.refresh();
       },
     );
+    effect(() => {
+      if (this.readOwed() && !this.account.isLoading()) {
+        this.readOwed.set(false);
+        this.account.reload();
+      }
+    });
+  }
+
+  // Reads the account again after something changed it. reload() does nothing while a read is
+  // already on its way, and that read may have left before the change: then one more follows as soon
+  // as it lands
+  protected readAgain(): void {
+    if (!this.account.reload()) {
+      this.readOwed.set(true);
+    }
   }
 
   protected move(account: AccountResponse, kind: MovementData['kind']): void {
@@ -89,7 +114,7 @@ export class AccountDetail {
       .subscribe((movement) => {
         if (movement) {
           // The page reads the account and its activity again; the snack bar quotes the balance the API computed
-          this.account.reload();
+          this.readAgain();
           this.activity()?.refresh();
           const balance = formatMoney(movement.balanceAfter, movement.currency, this.locale);
           const done = kind === 'deposit' ? 'Deposit done' : 'Withdrawal done';
@@ -116,8 +141,9 @@ export class AccountDetail {
       });
   }
 
-  // The answer may come after the page has moved on to another account. Only the snack bar still
-  // reports it; the problem, the busy button and the way back to the list belong to that account
+  // The answer may come after the page has moved on to another account. Then only the snack bar
+  // reports it, a refusal too; the problem, the busy button and the way back to the list belong to
+  // the account now on the page
   private async close(account: AccountResponse): Promise<void> {
     const stillShown = () => this.iban() === account.iban;
     this.problem.set('');
@@ -133,6 +159,12 @@ export class AccountDetail {
     } catch (error) {
       if (stillShown()) {
         this.problem.set(problemMessage(error));
+      } else {
+        this.snackBar.open(
+          `Account ${formatIban(account.iban)} was not closed. ${problemMessage(error)}`,
+          'Dismiss',
+          { duration: 8000 },
+        );
       }
     } finally {
       if (stillShown()) {

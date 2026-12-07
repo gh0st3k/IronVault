@@ -88,7 +88,7 @@
 
   <!-- settled: the bank paid an order, or could not. The balance and the movements are read again
        here too, for when no notification arrives: the administrator gets none -->
-  <iv-account-standing-orders [account]="current" (settled)="account.reload()" />
+  <iv-account-standing-orders [account]="current" (settled)="readAgain()" />
 
   <iv-recent-activity [iban]="current.iban" />
 
