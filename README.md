@@ -16,6 +16,7 @@ completed transfers.
 - Argon2id password hashing (Bouncy Castle)
 - OpenAPI description with springdoc, shown in Swagger UI and Scalar
 - MCP server with Spring AI: two read-only tools for agents
+- gRPC server with Spring gRPC: the balance of an account, with the same token and rules as REST
 - Web app: Angular 22 with Angular Material, tested with Vitest
 - Tests with JUnit 5, MockMvc and Testcontainers
 - Docker Compose runs everything; GitHub Actions builds and tests every pull request
@@ -30,6 +31,7 @@ flowchart LR
     subgraph clients["Clients"]
         direction TB
         agent["MCP client<br/>an agent"]
+        grpcclient["gRPC client<br/>another service"]
         web["Web app<br/>Angular, behind nginx"]
     end
     subgraph api["Spring Boot API"]
@@ -44,6 +46,7 @@ flowchart LR
         audit["audit<br/>log of transfers"]
         standingorder["standingorder<br/>monthly payments,<br/>on a schedule"]
         mcp["mcp<br/>tools for agents"]
+        grpc["grpc<br/>binary calls"]
     end
     db[("PostgreSQL")]
     provider["Rate provider<br/>(a mock for now)"]
@@ -52,6 +55,8 @@ flowchart LR
     agent -->|JSON-RPC + Bearer token| mcp
     mcp -->|AccountService| account
     mcp -->|TransactionService| transaction
+    grpcclient -->|Protobuf + Bearer token| grpc
+    grpc -->|AccountService| account
     auth -->|CustomerService| customer
     account -->|CustomerService| customer
     customer -.->|CustomerAccounts| account
@@ -109,6 +114,18 @@ are looser links:
   decide when to call the tool. The tools call `AccountService` and `TransactionService` as the controllers
   do, and `/mcp` goes through the same security filter chain, so the caller's token and `@PreAuthorize`
   decide what an agent may read. Both tools only read: nothing an agent can call moves money.
+- `grpc` is one more way in, for another service that wants binary calls instead of JSON (page 28). The contract
+  is `src/main/proto/bank.proto`, written first: one call, `BankService/GetBalance`, which answers the IBAN,
+  the balance as a string with two decimals (Protobuf has no decimal type, and a double would lose cents) and
+  the currency. `protoc` makes the Java classes at build time, and they are never committed. `BankGrpcService`
+  is an adapter over `AccountService.getByIban`, like the controllers and the MCP tools. The server listens on
+  port 9090, in plain text like the REST API. The client sends the same access token as for REST, as
+  `authorization: Bearer <token>` in the metadata of the call. Spring gRPC's `GrpcSecurity` decodes it with the
+  application's own `JwtDecoder` and roles converter and fills the `SecurityContextHolder`, so `@PreAuthorize`
+  decides for a gRPC client as for a browser. The errors become status codes: no token or a bad one is
+  `UNAUTHENTICATED`, another customer's account `PERMISSION_DENIED`, an unknown IBAN `NOT_FOUND` and anything
+  else `INTERNAL` without details. Reflection and health answer without a token, so a client such as `grpcurl`
+  can find the contract by itself.
 
 `common` holds what every module shares: error handling, the security configuration, the OpenAPI setup, the
 JSON Patch utility and the rate limiting filter. `demo` fills a demo database through the same services the API uses.
@@ -141,8 +158,8 @@ docker compose --profile app up --build
 This starts PostgreSQL, the API with the demo data (see below) and the web app. Open http://localhost:4200
 and log in as a demo customer, or as the admin `admin@ironvault.example` / `IronVault-Admin-26`. The API
 itself answers on http://localhost:8080. These secrets are demo defaults for one machine; anywhere else, set
-`JWT_SECRET`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in a `.env` file next to `compose.yaml`. If 8080 or 4200
-are taken, set `API_PORT` or `WEB_PORT` there too. `docker compose --profile app down -v` stops everything
+`JWT_SECRET`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in a `.env` file next to `compose.yaml`. If 8080, 9090 or 4200
+are taken, set `API_PORT`, `GRPC_PORT` or `WEB_PORT` there too. `docker compose --profile app down -v` stops everything
 and deletes the data.
 
 ### For development
