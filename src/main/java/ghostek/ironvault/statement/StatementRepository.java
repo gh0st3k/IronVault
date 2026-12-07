@@ -26,6 +26,10 @@ public interface StatementRepository extends JpaRepository<Statement, Long> {
     // The statements in one status created before a moment: "where status = ? and created_at < ?"
     List<Statement> findByStatusAndCreatedAtBefore(StatementStatus status, OffsetDateTime before);
 
+    // A derived delete: Spring Data selects the statements in one status created before a moment, deletes them
+    // and returns how many there were. It needs a transaction, which the service opens
+    long deleteByStatusAndCreatedAtBefore(StatementStatus status, OffsetDateTime before);
+
     // One page of an account's statements, in the order the Pageable asks for. The account comes in the same
     // query, because the response reads its IBAN
     @EntityGraph(attributePaths = "account")
