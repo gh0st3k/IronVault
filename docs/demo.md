@@ -44,7 +44,7 @@ Each customer has a month of salary, rent, shopping and transfers between them.
 | Time | Who | What |
 |---|---|---|
 | 0:00 | Hugo | What IronVault is and the architecture diagram: modules by feature, events between them, one database, the web app behind nginx |
-| 1:30 | Hugo | H1 to H6: customers, security, money and the web app |
+| 1:30 | Hugo | H1 to H3: the bank at work in the web app. H4 to H6: five ways to cheat it, and what stops each |
 | 7:00 | Nico | N1 to N5: accounts, cards and the course-topic extras |
 | 13:00 | Hugo | How we know it works: the tests with Testcontainers, CI on every PR, the OpenAPI docs |
 | 14:00 | Nico | What a v2 would add, and questions |
@@ -64,19 +64,33 @@ Both balances, the transfer and its two ledger rows change in one `@Transactiona
 is published, and the notification goes out only after the commit
 (`@TransactionalEventListener(AFTER_COMMIT)`) through an `SseEmitter`. *Pages 23, 24 and 28.*
 
-**H4. When the bank says no** (window A). A transfer of 5,000.00 to Bruno: 422, the account "does not have
-enough money", with its balance; the form keeps what was typed. One to Bruno's dollar account `ES42 9999 0001
-4900 0000 0004`: 409, the currencies differ. Every error is a Problem Details body, the web app shows its
-`detail`. *Pages 17 and 18, Tema 3 status codes.*
+### Five ways to cheat a bank
 
-**H5. Who may see what** (`demo.http`, step H5). Ana reads Bruno's account: 403. No token: 401. Ana lists
-all customers: 403; the administrator: 200. The JWT carries the customer id and the roles, and
+H4 to H6 are one story: someone tries to cheat the bank, and each time the API refuses with the right status
+code and a Problem Details body. The fifth attempt closes the whole demo, in N5.
+
+| # | The attempt | The answer | What stops it |
+|---|---|---|---|
+| 1 | Spend money the account does not have (H4) | `422`, with the balance | The funds check inside the transfer's transaction. *Pages 17, 18 and 23* |
+| 2 | Read or list what belongs to someone else (H5) | `403`, and `401` without a token | `@PreAuthorize` on the services, with the customer id and the roles of the JWT. *Page 26* |
+| 3 | Send the same transfer twice (H6) | The same transfer again, and the money moves once | The `Idempotency-Key`, stored with a `UNIQUE` constraint |
+| 4 | Change one balance from two requests at the same time (H6) | `409` instead of a lost update | `@Version` on the account. *Page 23* |
+| 5 | Guess a password (N5, always last) | `429` with `Retry-After` at the sixth login in a minute | Bucket4j token buckets. *Page 30* |
+
+**H4. Spending money that is not there** (window A). A transfer of 5,000.00 to Bruno: 422, the account "does
+not have enough money", with its balance; the form keeps what was typed. One to Bruno's dollar account `ES42
+9999 0001 4900 0000 0004`: 409, the currencies differ. Every error is a Problem Details body, the web app shows
+its `detail`. *Pages 17 and 18, Tema 3 status codes.*
+
+**H5. Reading what is not yours** (`demo.http`, step H5). Ana reads Bruno's account: 403. No token: 401. Ana
+lists all customers: 403; the administrator: 200. The JWT carries the customer id and the roles, and
 `@PreAuthorize` on the services decides. *Page 26.*
 
-**H6. Sending the same transfer twice** (`demo.http`, step H6). The same `Idempotency-Key` twice: the same
-transfer comes back and the money moves once. The same key with another amount: 422. Under concurrency
-`@Version` on the account turns a lost update into a 409; `TransferApiTest` sends ten transfers at the same
-time and checks that no money appears or disappears.
+**H6. The same transfer twice, and two at once** (`demo.http`, step H6). The same `Idempotency-Key` twice:
+the same transfer comes back and the money moves once. The same key with another amount: 422. Two requests
+that change one balance at the same time cannot be shown by hand: `@Version` on the account turns the lost
+update into a 409, and `TransferApiTest` sends ten transfers at the same time and checks that no money appears
+or disappears.
 
 ## Nico
 
@@ -108,8 +122,9 @@ account still has money: 409. Ana herself still has open accounts, so closing he
 - standing orders (#51): an order for today is paid by `@Scheduled` within a minute, and Bruno's bell
   rings. *Page 20.*
 - MCP server (#54): `tools/call get_balance` with Ana's token. *Page 28.*
-- rate limiting (#65), always last: six wrong logins and the sixth is 429 with `Retry-After`. It blocks
-  logins from the laptop for up to a minute, which is why it goes at the end. *Page 30.*
+- rate limiting (#65), always last: the fifth way to cheat the bank, guessing a password. Six wrong logins
+  and the sixth is 429 with `Retry-After`. It blocks logins from the laptop for up to a minute, which is why
+  it goes at the end. *Page 30.*
 
 ## Plan B
 
