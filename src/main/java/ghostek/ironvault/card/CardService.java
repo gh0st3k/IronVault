@@ -11,6 +11,7 @@ import ghostek.ironvault.common.exception.InvalidPatchException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.common.patch.JsonPatch;
 import ghostek.ironvault.common.patch.JsonPatchOperation;
+import ghostek.ironvault.customer.CustomerService;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Example;
@@ -48,6 +49,8 @@ public class CardService {
     private final CardRepository cardRepository;
     // Accounts are looked up through their service, which also normalizes the IBAN and answers 404
     private final AccountService accountService;
+    // Another module is reached through its service: it answers 404 for an unknown customer
+    private final CustomerService customerService;
     // Jackson's mapper turns the limits into a JSON tree for the patch and back; the validator checks the result
     private final JsonMapper jsonMapper;
     private final Validator validator;
@@ -98,6 +101,18 @@ public class CardService {
     public List<CardResponse> listByAccount(String iban) {
         Account account = accountService.getEntityByIban(iban);
         return cardRepository.findByAccountIdOrderByIdAsc(account.getId()).stream()
+                .map(CardResponse::from)
+                .toList();
+    }
+
+    // Every card of every account of the customer, in id order, cancelled ones and those of closed accounts too:
+    // each carries its status and the IBAN of its account. The rule of the customer's account list: the customer
+    // themselves or an admin. An unknown customer is 404, which only an admin reaches; no cards is []
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or #customerId.toString() == authentication.name")
+    public List<CardResponse> listByCustomer(Long customerId) {
+        customerService.getById(customerId);
+        return cardRepository.findByAccountCustomerIdOrderByIdAsc(customerId).stream()
                 .map(CardResponse::from)
                 .toList();
     }

@@ -22,6 +22,12 @@ public interface CardRepository extends JpaRepository<Card, Long> {
     // AccountId: Spring follows the account relation and compares its id
     List<Card> findByAccountIdOrderByIdAsc(Long accountId);
 
+    // AccountCustomerId: Spring follows card.account.customer.id, one join, for every card of a customer.
+    // @EntityGraph loads each card's account in the same query, because the response reads its IBAN: without it
+    // every card would cost one more query (N+1, course page 11)
+    @EntityGraph(attributePaths = "account")
+    List<Card> findByAccountCustomerIdOrderByIdAsc(Long customerId);
+
     // StatusNot and ExpiryDateBefore: "where status <> ? and expiry_date < ?". The cards still in use whose last
     // valid day is over, for the nightly expiry job
     List<Card> findByStatusNotAndExpiryDateBefore(CardStatus status, LocalDate date);

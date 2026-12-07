@@ -81,6 +81,25 @@ public class CardController {
                 .body(created);
     }
 
+    // GET /api/customers/{customerId}/cards: every card of the customer, as the accounts have their own list
+    @Operation(summary = "List every card of a customer",
+            description = "The cards of every account of the customer, in id order, cancelled ones too, each with its status and the IBAN of its account. The customer themselves or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The cards, [] when there are none",
+                    content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = CardResponse.class)))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller is another customer",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No customer with that id (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping("/customers/{customerId}/cards")
+    public List<CardResponse> listByCustomer(
+            @Parameter(description = "Id of the customer", example = "1") @PathVariable Long customerId) {
+        return cardService.listByCustomer(customerId);
+    }
+
     // GET /api/accounts/{iban}/cards: 200 with the list, [] when the account has none
     @Operation(summary = "List the cards of an account",
             description = "The owner of the account or an admin.")
