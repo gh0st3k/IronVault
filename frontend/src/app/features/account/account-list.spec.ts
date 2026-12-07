@@ -20,6 +20,10 @@ import { AccountResponse } from './models';
 @Component({ template: '' })
 class Blank {}
 
+const ACCOUNTS_URL = '/api/customers/42/accounts';
+const TOTAL_URL = '/api/customers/42/total-balance?currency=EUR';
+const TOTAL = { currency: 'EUR', total: 1234.5, accounts: 1, fetchedAt: null };
+
 function account(overrides: Partial<AccountResponse>): AccountResponse {
   return {
     iban: 'ES8099990001450000000001',
@@ -68,17 +72,42 @@ describe('AccountList', () => {
     return Array.from(page().querySelectorAll<HTMLElement>('.account'));
   }
 
-  // Answers the request for the accounts, once the resource has had a tick to send it
-  async function answer(body: object, init?: { status: number; statusText: string }) {
+  // Lets a resource send its request; whenStable would wait for the answer, so it comes only after it
+  async function settle(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve));
     TestBed.tick();
-    backend.expectOne('/api/customers/42/accounts').flush(body, init);
+  }
+
+  // Answers the request for the accounts alone
+  async function answerAccounts(body: object, init?: { status: number; statusText: string }) {
+    await settle();
+    backend.expectOne(ACCOUNTS_URL).flush(body, init);
+    await settle();
+  }
+
+  // Answers the request for the total balance, which the page makes once it has an open account
+  async function answerTotal(body: object = TOTAL, init?: { status: number; statusText: string }) {
+    await settle();
+    backend.expectOne(TOTAL_URL).flush(body, init);
     await harness.fixture.whenStable();
+  }
+
+  // Answers the request for the accounts, and the one for their total when the page makes it
+  async function answer(body: object, init?: { status: number; statusText: string }) {
+    await answerAccounts(body, init);
+    if (Array.isArray(body) && body.some((each: AccountResponse) => each.status !== 'CLOSED')) {
+      await answerTotal();
+    }
+    await harness.fixture.whenStable();
+  }
+
+  function totalLine(): HTMLElement | null {
+    return page().querySelector<HTMLElement>('iv-total-balance');
   }
 
   it('shows a progress bar while the accounts load', () => {
     expect(page().querySelector('mat-progress-bar')).not.toBeNull();
-    backend.expectOne('/api/customers/42/accounts');
+    backend.expectOne(ACCOUNTS_URL);
   });
 
   it('lists the accounts of the customer who is logged in', async () => {
@@ -95,6 +124,50 @@ describe('AccountList', () => {
     expect(page().querySelector('.empty')?.textContent).toContain('No accounts yet');
     expect(page().querySelector('.empty button')?.textContent).toContain('Open an account');
     expect(rows()).toEqual([]);
+  });
+
+  describe('the total balance', () => {
+    it('is the one the bank answers, above the accounts', async () => {
+      await answerAccounts([account({ balance: 1000 }), account({ iban: 'ES0000000000000000000002' })]);
+      await answerTotal({ ...TOTAL, total: 1234.5, accounts: 2 });
+
+      expect(totalLine()?.querySelector('.total')?.textContent?.trim()).toBe('€1,234.50');
+      expect(totalLine()?.textContent).toContain('Across 2 open accounts');
+      expect(page().querySelector('iv-total-balance + iv-account-table')).not.toBeNull();
+    });
+
+    it('is not asked for a customer without accounts', async () => {
+      await answer([]);
+
+      expect(totalLine()).toBeNull();
+    });
+
+    it('is not asked when every account is closed', async () => {
+      await answerAccounts([account({ status: 'CLOSED' })]);
+
+      backend.expectNone(TOTAL_URL);
+      expect(totalLine()).toBeNull();
+      expect(rows().length).toBe(1);
+    });
+
+    it('is asked for a frozen account too: it still holds its money', async () => {
+      await answer([account({ status: 'FROZEN' }), account({ status: 'CLOSED' })]);
+
+      expect(totalLine()?.querySelector('.total')?.textContent?.trim()).toBe('€1,234.50');
+    });
+
+    it('leaves the accounts on screen when the bank cannot answer it', async () => {
+      await answerAccounts([account({ balance: 20 })]);
+      await answerTotal(
+        { title: 'Service Unavailable', status: 503, detail: 'Exchange rates are not available right now' },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+
+      expect(totalLine()?.querySelector('[role="alert"]')?.textContent).toContain(
+        'Exchange rates are not available right now',
+      );
+      expect(rows()[0].querySelector('.iv-amount')?.textContent?.trim()).toBe('€20.00');
+    });
   });
 
   it('shows the problem the API answers and loads again on Try again', async () => {
@@ -121,11 +194,11 @@ describe('AccountList', () => {
 
       streams.last.push(transferEvent('received', FRIEND, 'ES8099990001450000000001'));
 
-      await eventually(() =>
-        backend.expectOne('/api/customers/42/accounts').flush([account({ balance: 25 })]),
-      );
-      await harness.fixture.whenStable();
+      await eventually(() => backend.expectOne(ACCOUNTS_URL).flush([account({ balance: 25 })]));
+      // The new accounts ask for their total again
+      await answerTotal({ ...TOTAL, total: 25 });
       expect(rows()[0].querySelector('.iv-amount')?.textContent?.trim()).toBe('€25.00');
+      expect(totalLine()?.querySelector('.total')?.textContent?.trim()).toBe('€25.00');
     });
 
     it('leaves the accounts alone if it is between other accounts', async () => {
@@ -136,7 +209,8 @@ describe('AccountList', () => {
       streams.last.push(transferEvent('sent', 'ES8099990001450000000001', FRIEND));
 
       // Only the second one reloads: a request for the first one would make expectOne fail
-      await eventually(() => backend.expectOne('/api/customers/42/accounts').flush([account({})]));
+      await eventually(() => backend.expectOne(ACCOUNTS_URL).flush([account({})]));
+      await answerTotal();
     });
   });
 
@@ -166,7 +240,7 @@ describe('AccountList', () => {
       await choose('Currency', /USD/);
       await pressOpen();
 
-      const request = backend.expectOne('/api/customers/42/accounts');
+      const request = backend.expectOne(ACCOUNTS_URL);
       expect(request.request.method).toBe('POST');
       expect(request.request.body).toEqual({ type: 'SAVINGS', currency: 'USD' });
       request.flush(account({ type: 'SAVINGS', currency: 'USD' }), {
@@ -185,7 +259,7 @@ describe('AccountList', () => {
     it('opens a checking account in euros unless the customer chooses otherwise', async () => {
       await pressOpen();
 
-      const request = backend.expectOne('/api/customers/42/accounts');
+      const request = backend.expectOne(ACCOUNTS_URL);
       expect(request.request.body).toEqual({ type: 'CHECKING', currency: 'EUR' });
       request.flush(account({}), { status: 201, statusText: 'Created' });
       await harness.fixture.whenStable();
@@ -196,7 +270,7 @@ describe('AccountList', () => {
       await pressOpen();
 
       backend
-        .expectOne('/api/customers/42/accounts')
+        .expectOne(ACCOUNTS_URL)
         .flush(
           { title: 'Customer closed', status: 409, detail: 'Customer 42 is closed' },
           { status: 409, statusText: 'Conflict' },
