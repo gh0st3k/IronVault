@@ -228,6 +228,11 @@ Content-Type: application/json
 GET http://localhost:8080/api/cards/1/payments?page=0&size=20
 Authorization: Bearer {{token}}
 
+### The payments of card 1 as a feed: 200 {data, nextCursor}, newest first. Send nextCursor back as cursor for the
+### older ones; null on the last page. limit from 1 to 100, otherwise 400
+GET http://localhost:8080/api/cards/1/payments/feed?limit=20
+Authorization: Bearer {{token}}
+
 ### Read payment 1 of card 1, the URL of its Location: 200. Another card's payment or an unknown id: 404
 GET http://localhost:8080/api/cards/1/payments/1
 Authorization: Bearer {{token}}
