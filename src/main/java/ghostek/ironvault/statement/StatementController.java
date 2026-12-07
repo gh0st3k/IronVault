@@ -10,6 +10,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -70,6 +74,28 @@ public class StatementController {
                 .accepted()
                 .location(location)
                 .body(pending);
+    }
+
+    // GET /api/accounts/{iban}/statements?page=0&size=20: the collection the statements are posted to also
+    // answers GET (Tema 3), so a client that lost the Location can find them again. PagedModel puts the
+    // statements under "content" and the totals under "page" (course page 13)
+    @Operation(summary = "List the statements of an account",
+            description = "Newest first, 20 per page by default, every status; the figures only once READY. An empty page when there is none. The owner or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "One page of statements",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = PagedModel.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The account is not the caller's",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No account with that IBAN (admin)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping("/accounts/{iban}/statements")
+    public PagedModel<StatementResponse> list(@Parameter(description = "IBAN of the account", example = "ES8099990001450000000001")
+                                              @PathVariable String iban,
+                                              @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
+        return new PagedModel<>(statementService.list(iban, pageable));
     }
 
     // GET /api/statements/{id}: 200 with its status and, once READY, its figures
