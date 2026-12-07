@@ -17,9 +17,12 @@ public class ApiVersionConfig implements WebMvcConfigurer {
     @Override
     public void configureApiVersioning(ApiVersionConfigurer configurer) {
         // Deprecation (RFC 9745), Sunset (RFC 8594) and a Link to the migration notes on every 1.0 answer.
-        // This Spring version takes ZonedDateTime where the course page shows Instant
+        // This Spring version takes ZonedDateTime where the course page shows Instant.
+        // Only under /api/: Spring MVC also serves the MCP server and the OpenAPI description, which have no
+        // versions, and without the predicate their answers would announce an end too
         StandardApiVersionDeprecationHandler deprecationHandler = new StandardApiVersionDeprecationHandler();
         deprecationHandler.configureVersion("1.0")
+                .setRequestPredicate(request -> request.getRequestURI().startsWith("/api/"))
                 .setDeprecationDate(ZonedDateTime.parse("2026-12-09T00:00:00Z"))
                 .setSunsetDate(ZonedDateTime.parse("2027-06-30T23:59:59Z"))
                 .setSunsetLink(URI.create("https://github.com/gh0st3k/IronVault#api-versions"));

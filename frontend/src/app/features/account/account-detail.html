@@ -36,7 +36,7 @@
   }
 
   <div class="actions">
-    <!-- Money moves only by the owner; the administrator may still close the account -->
+    <!-- Money moves only by the owner. The administrator may freeze the account and close it -->
     @if (!isAdmin()) {
       <button
         matButton="filled"
@@ -73,11 +73,25 @@
         </button>
       }
     }
+    @if (isAdmin() && current.status !== 'CLOSED') {
+      <!-- One button for both ways, so the keyboard focus stays on it when the status changes. While
+           it waits it stays focusable: aria-disabled, not disabled. A closed account stays closed -->
+      <button
+        matButton="outlined"
+        type="button"
+        disabledInteractive
+        [disabled]="statusWaits()"
+        (click)="pressStatus(current)"
+        (keydown)="ignoreHeldEnter($event)"
+      >
+        {{ current.status === 'ACTIVE' ? 'Freeze account' : 'Unfreeze account' }}
+      </button>
+    }
     <button
       matButton="outlined"
       type="button"
       class="close"
-      [disabled]="current.status === 'CLOSED' || closing()"
+      [disabled]="current.status === 'CLOSED' || closing() || changingStatus()"
       (click)="askToClose(current)"
     >
       Close account

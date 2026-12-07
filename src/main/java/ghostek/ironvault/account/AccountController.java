@@ -3,6 +3,7 @@ package ghostek.ironvault.account;
 import com.fasterxml.jackson.annotation.JsonView;
 import ghostek.ironvault.account.dto.AccountRequest;
 import ghostek.ironvault.account.dto.AccountResponse;
+import ghostek.ironvault.account.dto.AccountStatusRequest;
 import ghostek.ironvault.account.dto.AccountV2Response;
 import ghostek.ironvault.account.dto.AccountViews;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -146,6 +148,32 @@ public class AccountController {
     public AccountV2Response getByIbanV2(
             @Parameter(description = "IBAN of the account", example = "ES8099990001450000000001") @PathVariable String iban) {
         return AccountV2Response.from(accountService.getByIban(iban));
+    }
+
+    // PUT /api/accounts/{iban}/status: an admin freezes or unfreezes the account. 200 with the detail view.
+    // @Valid answers 400 if status is missing, and Jackson answers 400 for a value that is not an AccountStatus
+    @Operation(summary = "Freeze or unfreeze an account",
+            description = "Admin only, not even the owner. FROZEN keeps the balance and refuses deposits, withdrawals, transfers in and out and new cards with 409 until it is ACTIVE again. The same status again is 200 and changes nothing.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The account with its new status (detail view)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = AccountResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Missing or unknown status, or CLOSED (closing is the DELETE)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller is not an admin",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No account with that IBAN",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "The account is closed: closing is final",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @PutMapping("/accounts/{iban}/status")
+    @JsonView(AccountViews.Detail.class)
+    public AccountResponse changeStatus(
+            @Parameter(description = "IBAN of the account", example = "ES8099990001450000000001") @PathVariable String iban,
+            @Valid @RequestBody AccountStatusRequest request) {
+        return accountService.changeStatus(iban, request.status());
     }
 
     // DELETE /api/accounts/{iban}: closes the account and keeps the record. 204 also when it was already

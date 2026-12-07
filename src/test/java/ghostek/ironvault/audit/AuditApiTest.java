@@ -5,6 +5,7 @@ import ghostek.ironvault.TestcontainersConfiguration;
 import ghostek.ironvault.account.AccountCurrency;
 import ghostek.ironvault.account.AccountRepository;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -44,6 +45,13 @@ class AuditApiTest {
     private AccountRepository accountRepository;
 
     private long nextTransferId = 1_000_000;
+
+    // Other test classes make transfers, and their audit lines are written a moment later on another thread:
+    // start every test from an empty log too, so the counts below never depend on which class ran before
+    @BeforeEach
+    void startWithAnEmptyLog() {
+        auditEntryRepository.deleteAll();
+    }
 
     @AfterEach
     void deleteAll() {

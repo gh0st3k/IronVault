@@ -54,6 +54,17 @@ describe('app routes', () => {
       expect(mainNavigation(harness)).not.toBeNull();
     });
 
+    it.each([
+      ['/cards', 'Cards'],
+      ['/transactions', 'Transactions'],
+    ])('opens %s inside the shell', async (address, title) => {
+      await harness.navigateByUrl(address);
+
+      expect(TestBed.inject(Router).url).toBe(address);
+      expect(heading(harness)).toBe(title);
+      expect(mainNavigation(harness)).not.toBeNull();
+    });
+
     it('opens a new transfer inside the shell', async () => {
       await harness.navigateByUrl('/transfers/new?from=ES8099990001450000000001');
 
@@ -97,6 +108,16 @@ describe('app routes', () => {
 
       expect(TestBed.inject(Router).url).toBe('/accounts');
     });
+
+    // These pages read the accounts of the customer logged in: the administrator has none
+    it.each(['/cards', '/transactions', '/transfers/new'])(
+      'has no %s of its own: it goes back to the accounts',
+      async (address) => {
+        await harness.navigateByUrl(address);
+
+        expect(TestBed.inject(Router).url).toBe('/accounts');
+      },
+    );
 
     it('reads the audit log inside the shell', async () => {
       await harness.navigateByUrl('/audit-log');

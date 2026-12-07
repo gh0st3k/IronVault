@@ -11,7 +11,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -31,11 +33,21 @@ public class ExchangeRateController {
 
     // GET /api/exchange-rates?base=EUR: any logged-in user. The base is a filter, so it goes in the query.
     // Spring turns the text into the enum: a missing or unknown base answers 400 before this method runs
+    // HTTP's cache on top of ours (course page 22). The ETag is the version of the rates: the moment they were
+    // fetched, which changes exactly when our cache gets new ones. A client that sends it back in If-None-Match
+    // while it still matches gets 304 with no body; Spring checks that on its own when the ResponseEntity carries
+    // an ETag. no-cache and not max-age as in the course: the client may keep the answer, but must ask every time,
+    // or it could show rates older than ours. private: only this user's client keeps it, never a shared proxy
     @Operation(summary = "Get the exchange rates from a currency",
-            description = "What one unit of base buys of each of the other currencies, four decimals. Answered from a cache for a minute; the provider is retried before giving up. Any logged-in user.")
+            description = "What one unit of base buys of each of the other currencies, four decimals. Answered from a cache for a minute; the provider is retried before giving up. Send the ETag back in If-None-Match to get 304 while the rates have not changed. Any logged-in user.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The rates and when they were fetched",
+                    headers = {
+                            @Header(name = "ETag", description = "Version of the rates: the moment they were fetched"),
+                            @Header(name = "Cache-Control", description = "no-cache, private: keep it, but ask every time")
+                    },
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ExchangeRatesResponse.class))),
+            @ApiResponse(responseCode = "304", description = "If-None-Match still matches: the client's copy is current, no body"),
             @ApiResponse(responseCode = "400", description = "Missing or unknown base",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
@@ -45,8 +57,12 @@ public class ExchangeRateController {
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
     @GetMapping
-    public ExchangeRatesResponse getRates(
+    public ResponseEntity<ExchangeRatesResponse> getRates(
             @Parameter(description = "Currency to convert from", example = "EUR") @RequestParam AccountCurrency base) {
-        return exchangeRateService.getRates(base);
+        ExchangeRatesResponse rates = exchangeRateService.getRates(base);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noCache().cachePrivate())
+                .eTag(String.valueOf(rates.fetchedAt().toInstant().toEpochMilli()))
+                .body(rates);
     }
 }

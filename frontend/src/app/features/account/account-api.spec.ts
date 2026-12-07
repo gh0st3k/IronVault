@@ -84,4 +84,14 @@ describe('AccountApi', () => {
     request.flush(null, { status: 204, statusText: 'No Content' });
     await expect(closed).resolves.toBeUndefined();
   });
+
+  it('puts the new status of an account, and answers with the account', async () => {
+    const frozen = api.changeStatus(ACCOUNT.iban, 'FROZEN');
+
+    const request = backend.expectOne(`/api/accounts/${ACCOUNT.iban}/status`);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ status: 'FROZEN' });
+    request.flush({ ...ACCOUNT, status: 'FROZEN' });
+    await expect(frozen).resolves.toEqual({ ...ACCOUNT, status: 'FROZEN' });
+  });
 });

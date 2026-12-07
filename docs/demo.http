@@ -130,6 +130,34 @@ Authorization: Bearer {{ana}}
 GET http://localhost:8080/api/audit-log?page=0&size=5
 Authorization: Bearer {{admin}}
 
+### N5. Freezing an account (#128): the administrator freezes Ana's savings account. 200 with "status": "FROZEN".
+### The web app does this in window C: these three are the same requests, for Plan B
+PUT http://localhost:8080/api/accounts/ES1099990001410000000002/status
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "status": "FROZEN"
+}
+
+### N5. Ana tries to unfreeze her own account: 403, only an administrator may
+PUT http://localhost:8080/api/accounts/ES1099990001410000000002/status
+Authorization: Bearer {{ana}}
+Content-Type: application/json
+
+{
+  "status": "ACTIVE"
+}
+
+### N5. The administrator unfreezes it: 200 with "status": "ACTIVE"
+PUT http://localhost:8080/api/accounts/ES1099990001410000000002/status
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "status": "ACTIVE"
+}
+
 ### N5. API versions (#64). Ana's checking account in version 1.0: "balance" is a number, and the Deprecation,
 ### Sunset and Link headers say when 1.0 ends
 GET http://localhost:8080/api/accounts/ES8099990001450000000001
@@ -167,7 +195,79 @@ Authorization: Bearer {{ana}}
 GET http://localhost:8080/api/customers/1/total-balance?currency=USD
 Authorization: Bearer {{ana}}
 
-### N5. The MCP server gets its requests here when it is merged (#54)
+### N5. MCP server (#54): the bank for an agent. JSON-RPC 2.0 at /mcp, with Ana's token like any REST request
+### (without one: 401). initialize: the server answers with its name, its version and what it offers
+POST http://localhost:8080/mcp
+Authorization: Bearer {{ana}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{
+  "jsonrpc": "2.0",
+  "id": 0,
+  "method": "initialize",
+  "params": {
+    "protocolVersion": "2025-06-18",
+    "capabilities": {},
+    "clientInfo": {"name": "demo", "version": "1.0"}
+  }
+}
+
+### N5. tools/list: what an agent reads to decide what to call. Two tools, each with a description in plain
+### words, the JSON Schema of its arguments and "readOnlyHint": true
+POST http://localhost:8080/mcp
+Authorization: Bearer {{ana}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/list",
+  "params": {}
+}
+
+### N5. tools/call get_balance for Ana's checking account: "isError": false, and the text is the account as
+### JSON, with the balance window A shows
+POST http://localhost:8080/mcp
+Authorization: Bearer {{ana}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {"name": "get_balance", "arguments": {"iban": "ES8099990001450000000001"}}
+}
+
+### N5. tools/call list_recent_transactions: the last three movements, newest first, each with its amount and
+### the balance right after it. These are the transfers of H6, the standing order and H3
+POST http://localhost:8080/mcp
+Authorization: Bearer {{ana}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {"name": "list_recent_transactions", "arguments": {"iban": "ES8099990001450000000001", "limit": 3}}
+}
+
+### N5. get_balance with Bruno's IBAN: HTTP 200 and "isError": true. Access is denied and there is no balance
+### in the answer. The tool calls AccountService, so @PreAuthorize decides for an agent as it does for a browser
+POST http://localhost:8080/mcp
+Authorization: Bearer {{ana}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": {"name": "get_balance", "arguments": {"iban": "ES8899990001440000000003"}}
+}
 
 ### N5. Rate limiting (#65), always last: send this six times. After five attempts in a minute the answer is
 ### 429 with Retry-After, and logins from this laptop wait until then (sessions already open keep working)

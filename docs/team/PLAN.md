@@ -147,23 +147,34 @@ Hugo
 - [x] Follow-up: a notification stream that failed no longer breaks the others (#170)
 - [x] Web app: set up a standing order (#179) and see the orders of an account being paid (#180)
 - [x] Web app for the administrator: the audit log (#181)
-- [ ] Web app for the administrator: freezing an account (#182, once #128 is merged)
+- [x] Web app for the administrator: freezing an account (#182), reached from the list of a customer's
+  accounts (#195)
+- [x] Web app: rare faults of the account page, found by the two reviews of the freeze button (#197, #205)
 - [x] Web app: the total balance on the accounts page (#183)
 - [x] Demo script: the attacks on the bank as one story (#185), the web app steps (#184)
-- [ ] Demo script: the MCP step (#186, once #54 is merged)
+- [x] README: the endpoints and answers merged on 7 Dec (#210)
+- [x] Demo script: the MCP step, with the raw requests and a question through an MCP client (#186)
 
 Nico
 - [x] Audit log with `@TransactionalEventListener(AFTER_COMMIT)` (#50)
 - [x] Standing orders with `@Scheduled` (#51)
 - [x] Monthly statements with `@Async` (#52)
 - [x] `@JsonView` summary/detail for accounts (#53)
-- [ ] MCP server: `get_balance`, `list_recent_transactions` (#54)
+- [x] MCP server: `get_balance`, `list_recent_transactions` (#54). Built by Nico (#159); Hugo's side merged
+  `main` into it and brought it in (#215)
 - [x] Web app: accounts (#72), cards (#73), built by Hugo's side since 5 Dec
 - [x] Total balance of a customer in one currency (#131)
 - [x] Follow-ups: idle rate-limit buckets forgotten and one cold rate call (#129), pending statements without
   empty figures (#130)
 - [x] Follow-ups of 6 Dec: card issue and account close take the same row lock (#153), a pending statement is
   reused (#154), a balance that would not fit is a 409 (#155)
+- [x] Merged on 7 Dec: an administrator freezes an account (#128), closing an account cancels its standing
+  orders (#163), registrations are limited per address (#156), a statement that is never built ends `FAILED`
+  (#171), the exchange rates answer `304` to a client that has them (#172)
+- [ ] API docs for the account, card, statement, exchange, audit and standing order endpoints (#127)
+- [ ] Ready until the freeze, in this order: a frozen account cannot be closed (#173), list the statements of
+  an account (#174), fetch the rates again (#175), change a standing order with JSON Patch (#208), search the
+  cards with Query by Example (#209), a nightly check that every balance matches its ledger (#212)
 
 12 Dec: decide on gRPC.
 

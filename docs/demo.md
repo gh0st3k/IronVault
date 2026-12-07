@@ -23,7 +23,8 @@ does not show are in [`demo.http`](demo.http), numbered like the steps here.
    log. The session cookie is per browser profile, so two users in two tabs of one window would share it, and
    so would two private windows. Zoom the three to 125 % for the projector.
 4. Other tabs: the README on GitHub (architecture diagram), http://localhost:8080/scalar (API docs), and the
-   IDE with `docs/demo.http` open and its step 0 run (it logs everyone in and keeps the tokens).
+   IDE with `docs/demo.http` open and its step 0 run (it logs everyone in and keeps the tokens). For the
+   question to the MCP server, a terminal with an MCP client: N5 says how to point it at the bank.
 5. Log in before the talk, not during it: logins are limited to 5 a minute per address, and every window on
    the laptop has the same one. The three windows and step 0 of `demo.http` are five logins: leave a minute
    between the windows and `demo.http`, so that a mistyped password is not the sixth.
@@ -137,12 +138,49 @@ by the freeze:
   standing order and the transfer of H6 at the top, and nobody reloaded it: the page reads its first page
   again every five seconds. Each line was written after its transfer committed, on another thread. *Pages
   20 and 24.*
+- freezing an account (#128, in windows C and A): in window C, Accounts, "Show accounts" of Ana, open her
+  savings account and press Freeze account; the page asks first and says what the account will refuse. In
+  window A, open Ana's savings account: it says "Frozen", and Deposit, Withdraw and Transfer are disabled.
+  Only an administrator may freeze, not even the owner (`@PreAuthorize("hasRole('ADMIN')")`), and nothing
+  new was written for the refusals: every money movement already refused an account that is not active.
+  Unfreeze it in window C. *Page 26.*
 - API versions (#64): the same account with `API-Version: 1.0` and `2.0`, and the deprecation headers of
   1.0. *Page 21.*
-- MCP server (#54): `tools/call get_balance` with Ana's token. *Page 28.*
+- MCP server (#54, `demo.http`): the same bank for a client that nobody programmed against it: an agent,
+  which finds out at run time what it can call. `tools/list`: two tools, `get_balance` and
+  `list_recent_transactions`, each with a description in plain words, the JSON Schema of its arguments and
+  `readOnlyHint`. In MCP the description is part of the contract: it is what the agent reads to decide
+  when to call a tool. `get_balance` with Ana's token: €836.45, the balance window A shows. The same call
+  with Bruno's IBAN: HTTP 200 with `"isError": true`, access is denied and no balance comes back. Nothing
+  was written for that refusal: the tools are one more adapter in front of `AccountService` and
+  `TransactionService`, like the controllers, so `@PreAuthorize` decides for an agent as it does for a
+  browser. Both tools only read: nothing an agent can call moves money. *Page 28.*
 - rate limiting (#65), always last: the fifth way to cheat the bank, guessing a password. Six wrong logins
   and the sixth is 429 with `Retry-After`. It blocks logins from the laptop for up to a minute, which is why
   it goes at the end. *Page 30.*
+
+**N5, only with network: asking the bank in plain words** (a terminal with an MCP client). The requests of
+the MCP step are what a client sends by itself. Any client that speaks MCP over HTTP needs two things: the
+address `http://localhost:8080/mcp` and the header `Authorization: Bearer` with Ana's access token. For a
+client that reads a JSON configuration:
+
+```json
+{
+  "mcpServers": {
+    "ironvault": {
+      "type": "http",
+      "url": "http://localhost:8080/mcp",
+      "headers": {"Authorization": "Bearer <Ana's access token>"}
+    }
+  }
+}
+```
+
+The token is the `accessToken` in the answer of step 0a or 0c of `demo.http`. It lasts 15 minutes: take it
+right before this step. Ask "How much money is in my account ES80 9999 0001 4500 0000 0001, and what were
+its last three movements?": the client calls both tools and answers in words, in a few seconds. Then ask
+for the balance of `ES88 9999 0001 4400 0000 0003`: the bank refuses, and all the client can say is that
+access was denied. Go on to the rate limiting after it, which stays last.
 
 ## Plan B
 
@@ -156,9 +194,11 @@ by the freeze:
 | Bruno's bell does not ring in H3 | Reload Bruno's accounts: the 25.00 is there, because the transfer committed. Then say why the stream is live: the notification is sent after the commit |
 | The standing order still says "Due today" in N5 | The job runs once a minute: stay on the account, which reads the order again by itself for two minutes. If it stays due, `demo.http` step N5 lists the order as the API has it |
 | Window C is back on the login page | It shares its browser profile with window A or B, and the last login took the session. Open it in another browser and log in again: one more of the five logins a minute |
+| The freeze button shows a problem in N5 | `demo.http` step N5 has the same request: send it as the administrator, then open the account in window A |
 | A login takes seconds | Other containers are running: stop them. Argon2id is slow on purpose, against password guessing |
 | A login answers 429 | Six logins in a minute from the laptop: wait the `Retry-After` seconds. Open sessions keep working, refreshing is not limited |
 | A token expired in `demo.http` (401) | Run step 0c: new tokens without logging in again |
+| The MCP client does not answer, or cannot connect | No network, or its token is older than 15 minutes. The requests of `demo.http` step N5 are the step: they need neither |
 
 ## Rehearsal (Tue 8 Dec, after the 18:00 freeze)
 

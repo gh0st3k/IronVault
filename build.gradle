@@ -72,6 +72,11 @@ dependencies {
     // Argon2 Hashing via Bouncy Castle
     implementation 'org.bouncycastle:bcprov-jdk18on:1.86'
 
+    // MCP server (course page 28): AI agents call the bank's tools over HTTP at /mcp, through the same security
+    // chain as REST. The BOM fixes the versions of every Spring AI module; 2.0.3 is the line for Boot 4.1
+    implementation platform('org.springframework.ai:spring-ai-bom:2.0.3')
+    implementation 'org.springframework.ai:spring-ai-starter-mcp-server-webmvc'
+
     // @Cacheable with Caffeine as the cache: entries that expire on their own (course page 22)
     implementation 'org.springframework.boot:spring-boot-starter-cache'
     implementation 'com.github.ben-manes.caffeine:caffeine'
