@@ -1,0 +1,26 @@
+// The contract of the bank over gRPC (course page 28, access layer 3). The .proto file is written first and
+// protoc makes the Java classes from it at build time. The numbers after each field are the tags that travel
+// on the wire, so they never change once a client uses them
+syntax = "proto3";
+
+package ironvault.bank;
+
+// One class per message and per service, instead of one big outer class
+option java_multiple_files = true;
+option java_package = "ghostek.ironvault.grpc.proto";
+
+service BankService {
+  // The balance of one account. The caller sends its access token in the "authorization" metadata
+  rpc GetBalance(GetBalanceRequest) returns (Balance);
+}
+
+message GetBalanceRequest {
+  string iban = 1;
+}
+
+message Balance {
+  string iban = 1;
+  // A string with two decimals, "120.50": Protobuf has no decimal type, and a double would lose cents
+  string balance = 2;
+  string currency = 3;
+}

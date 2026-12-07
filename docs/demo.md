@@ -155,6 +155,12 @@ by the freeze:
   was written for that refusal: the tools are one more adapter in front of `AccountService` and
   `TransactionService`, like the controllers, so `@PreAuthorize` decides for an agent as it does for a
   browser. Both tools only read: nothing an agent can call moves money. *Page 28.*
+- gRPC (#265, terminal with `grpcurl`): the same balance for a client that wants binary calls. Reflection
+  answers without a token and lists `ironvault.bank.BankService`, so the contract is found at run time. The call
+  with Ana's token returns her IBAN, her balance as text with two decimals and the currency. Bruno's IBAN with
+  her token: `PermissionDenied`, and no balance. No token: `Unauthenticated`. Nothing was written for these
+  refusals: `BankGrpcService` is one more adapter in front of `AccountService`, so `@PreAuthorize` decides for
+  gRPC as for REST, with the same login token in the `authorization` metadata. *Page 28.*
 - rate limiting (#65), always last: the fifth way to cheat the bank, guessing a password. Six wrong logins
   and the sixth is 429 with `Retry-After`. It blocks logins from the laptop for up to a minute, which is why
   it goes at the end. *Page 30.*
@@ -181,6 +187,25 @@ right before this step. Ask "How much money is in my account ES80 9999 0001 4500
 its last three movements?": the client calls both tools and answers in words, in a few seconds. Then ask
 for the balance of `ES88 9999 0001 4400 0000 0003`: the bank refuses, and all the client can say is that
 access was denied. Go on to the rate limiting after it, which stays last.
+
+**N6, gRPC with `grpcurl`** (a terminal; the server listens on port 9090, `GRPC_PORT` moves it). The token is
+the `accessToken` of step 0a or 0c of `demo.http`, and it lasts 15 minutes. Put it in a variable first, with
+the `accessToken` of Ana (the line below has the placeholder):
+
+```
+TOKEN='<access token of Ana>'
+grpcurl -plaintext localhost:9090 list
+grpcurl -plaintext -H "authorization: Bearer $TOKEN" \
+  -d '{"iban": "ES8099990001450000000001"}' localhost:9090 ironvault.bank.BankService/GetBalance
+grpcurl -plaintext -H "authorization: Bearer $TOKEN" \
+  -d '{"iban": "ES8899990001440000000003"}' localhost:9090 ironvault.bank.BankService/GetBalance
+grpcurl -plaintext \
+  -d '{"iban": "ES8099990001450000000001"}' localhost:9090 ironvault.bank.BankService/GetBalance
+```
+
+The first line lists the services without a token: health, reflection and the bank. The second answers Ana's
+IBAN, the balance with two decimals and `EUR`. The third, Bruno's IBAN with Ana's token, ends with
+`Code: PermissionDenied`. The last one, with no token, ends with `Code: Unauthenticated`.
 
 ## Plan B
 
