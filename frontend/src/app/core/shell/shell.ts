@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -8,6 +8,7 @@ import { MatToolbar } from '@angular/material/toolbar';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { Brand } from '../../shared/brand';
+import { Session } from '../auth/session';
 import { NotificationBell } from './notification-bell';
 import { UserMenu } from './user-menu';
 
@@ -15,6 +16,9 @@ interface NavItem {
   readonly label: string;
   readonly path: string;
   readonly icon: string;
+  // An entry for the administrator alone. Its route has adminGuard as well: hiding the link only
+  // keeps a customer from seeing a page they cannot open
+  readonly adminOnly?: boolean;
 }
 
 // One entry per section of the bank; each path is the lazy route of a feature folder in app.routes.ts
@@ -23,6 +27,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Cards', path: '/cards', icon: 'credit_card' },
   { label: 'Transactions', path: '/transactions', icon: 'swap_horiz' },
   { label: 'Exchange', path: '/exchange', icon: 'currency_exchange' },
+  { label: 'Audit log', path: '/audit-log', icon: 'fact_check', adminOnly: true },
 ];
 
 // Below this width the rail folds away behind a menu button (README, "Layout")
@@ -51,7 +56,11 @@ const NARROW_VIEWPORT = '(max-width: 959.98px)';
   host: { '[class.narrow]': 'narrow()' },
 })
 export class Shell {
-  protected readonly navItems = NAV_ITEMS;
+  private readonly session = inject(Session);
+
+  protected readonly navItems = computed(() =>
+    NAV_ITEMS.filter((item) => !item.adminOnly || this.session.isAdmin()),
+  );
 
   protected readonly narrow = toSignal(
     inject(BreakpointObserver)
