@@ -1,7 +1,9 @@
 <section aria-labelledby="activity-title">
   <header>
     <h2 id="activity-title">Recent activity</h2>
-    <a class="all" routerLink="/transactions" [queryParams]="{ iban: iban() }">All movements</a>
+    @if (!isAdmin()) {
+      <a class="all" routerLink="/transactions" [queryParams]="{ iban: iban() }">All movements</a>
+    }
   </header>
 
   @if (movements().length > 0) {
