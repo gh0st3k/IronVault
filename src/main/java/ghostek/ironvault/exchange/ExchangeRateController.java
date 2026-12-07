@@ -2,8 +2,14 @@ package ghostek.ironvault.exchange;
 
 import ghostek.ironvault.account.AccountCurrency;
 import ghostek.ironvault.exchange.dto.ExchangeRatesResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,6 +43,15 @@ public class ExchangeRateController {
 
     // DELETE /api/exchange-rates: an administrator makes the bank forget the stored rates, for example when the
     // provider published a wrong one. 204 with no body, and again 204 when there was nothing to forget
+    @Operation(summary = "Make the bank fetch the exchange rates again",
+            description = "Empties the stored rates of every base, so the next request asks the provider. Repeating it is safe. Admin only.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "The stored rates are gone, or there were none"),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller is not an admin",
+                    content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @DeleteMapping
     public ResponseEntity<Void> forgetRates() {
         exchangeRateService.forgetRates();
