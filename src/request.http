@@ -179,6 +179,11 @@ Authorization: Bearer {{token}}
 GET http://localhost:8080/api/cards/1
 Authorization: Bearer {{token}}
 
+### Every card of customer 1, of all their accounts: 200 in id order, cancelled ones too, each with its accountIban.
+# [] without cards. Another customer gets 403; an admin 404 for an unknown customer
+GET http://localhost:8080/api/customers/1/cards
+Authorization: Bearer {{token}}
+
 ### List the cards of Ana's first account: 200, [] if it has none. Another customer gets 403, an admin 404 for an unknown IBAN
 GET http://localhost:8080/api/accounts/ES8099990001450000000001/cards
 Authorization: Bearer {{token}}
