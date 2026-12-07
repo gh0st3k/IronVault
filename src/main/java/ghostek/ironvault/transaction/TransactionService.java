@@ -151,8 +151,6 @@ public class TransactionService {
         }
     }
 
-    // Always two decimals, like NUMERIC(19,2): the answer to the POST reads the same as a later GET. setScale
-    // without rounding is safe because @Digits already refused a third decimal
     // Money that leaves an account by itself: a withdrawal or a card payment. Not enough money is a 422 that says
     // how much there is, and nothing is written
     private TransactionResponse debit(String iban, MovementRequest request, TransactionType type) {
@@ -167,6 +165,8 @@ public class TransactionService {
         return TransactionResponse.from(record(account, type, request));
     }
 
+    // Always two decimals, like NUMERIC(19,2): the answer to the POST reads the same as a later GET. setScale
+    // without rounding is safe because @Digits already refused a third decimal
     private static BigDecimal amountOf(MovementRequest request) {
         return request.amount().setScale(2);
     }
