@@ -177,9 +177,9 @@ public class AccountController {
     }
 
     // DELETE /api/accounts/{iban}: closes the account and keeps the record. 204 also when it was already
-    // closed (DELETE is idempotent); 409 if it still has money; 404 for an unknown IBAN
+    // closed (DELETE is idempotent); 409 if it still has money or is frozen; 404 for an unknown IBAN
     @Operation(summary = "Close an account",
-            description = "The account stays as a CLOSED record and its cards are cancelled. Only an empty account can close. The owner or an admin.")
+            description = "The account stays as a CLOSED record and its cards are cancelled. Only an empty account that is not frozen can close. The owner or an admin.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Closed, also when it already was"),
             @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
@@ -188,7 +188,7 @@ public class AccountController {
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404", description = "No account with that IBAN (admin only sees this)",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "409", description = "The balance is not zero",
+            @ApiResponse(responseCode = "409", description = "The balance is not zero, or the account is frozen",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
     @DeleteMapping("/accounts/{iban}")
