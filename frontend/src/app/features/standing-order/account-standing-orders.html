@@ -1,0 +1,99 @@
+<section class="orders" aria-labelledby="orders-heading">
+  <header class="heading">
+    <h2 id="orders-heading">Standing orders</h2>
+    @if (!isAdmin() && account().status === 'ACTIVE') {
+      <button matButton="outlined" type="button" (click)="setUp()">
+        <mat-icon aria-hidden="true">event_repeat</mat-icon>
+        New standing order
+      </button>
+    }
+  </header>
+
+  <!-- Only the first load shows the bar: the reads that follow keep the list on screen, and the
+       bar would flash at each of them -->
+  @if (orders.isLoading() && !orders.hasValue()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading the standing orders" />
+  }
+
+  @if (problem()) {
+    <p class="iv-message iv-message--problem" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      <span>{{ problem() }}</span>
+    </p>
+  }
+
+  @if (orders.error(); as error) {
+    <iv-load-error [error]="error" (retry)="orders.reload()" />
+  } @else if (orders.hasValue()) {
+    @if (orders.value().length === 0) {
+      <p class="empty iv-panel">
+        <strong>No standing orders</strong>
+        @if (isAdmin()) {
+          This account pays nothing on a schedule.
+        } @else if (account().status === 'ACTIVE') {
+          Set one up and the bank pays it for you every month.
+        } @else {
+          Standing orders can only be set up on an active account.
+        }
+      </p>
+    } @else {
+      <!-- aria-live: a screen reader hears an order go from due to paid -->
+      <ul class="list" aria-live="polite">
+        @for (order of orders.value(); track order.id) {
+          <li class="item iv-panel">
+            <div class="what">
+              <span class="amount">{{ order.amount | currency: account().currency }}</span>
+              <span class="quiet">
+                to <span class="iv-figures">{{ order.toIban | iban }}</span>
+              </span>
+              @if (order.description) {
+                <span class="quiet">{{ order.description }}</span>
+              }
+            </div>
+
+            <div class="when">
+              <span>Every month on day {{ order.dayOfMonth }}</span>
+              @if (isDue(order)) {
+                <span class="row">
+                  <span class="iv-status" data-status="DUE">Due today</span>
+                  @if (waiting()) {
+                    <span class="quiet">The bank pays it within a minute</span>
+                  } @else {
+                    <!-- The section stopped reading by itself: no promise it cannot keep -->
+                    <span class="quiet">The bank has not paid it yet</span>
+                  }
+                </span>
+                @if (waiting()) {
+                  <mat-progress-bar mode="indeterminate" aria-label="Waiting for the bank to pay" />
+                }
+              } @else {
+                <span class="quiet">Next payment {{ order.nextRunOn | date: 'mediumDate' }}</span>
+              }
+              @if (order.lastStatus; as last) {
+                <span class="row quiet">
+                  <span class="iv-status" [attr.data-status]="last">{{ statusLabels[last] }}</span>
+                  on {{ order.lastRunOn | date: 'mediumDate' }}
+                </span>
+              }
+            </div>
+
+            <button
+              matButton
+              type="button"
+              [attr.aria-label]="
+                'Cancel order of ' +
+                (order.amount | currency: account().currency) +
+                ' to ' +
+                (order.toIban | iban)
+              "
+              [disabled]="busyId() !== undefined"
+              (click)="askToCancel(order)"
+            >
+              Cancel order
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>
