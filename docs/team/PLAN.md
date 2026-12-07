@@ -152,6 +152,7 @@ Hugo
 - [x] Web app: rare faults of the account page, found by the two reviews of the freeze button (#197, #205)
 - [x] Web app: the total balance on the accounts page (#183)
 - [x] Demo script: the attacks on the bank as one story (#185), the web app steps (#184)
+- [x] README: the endpoints and answers merged on 7 Dec (#210)
 - [ ] Demo script: the MCP step (#186, once #54 is merged)
 
 Nico
@@ -166,6 +167,13 @@ Nico
   empty figures (#130)
 - [x] Follow-ups of 6 Dec: card issue and account close take the same row lock (#153), a pending statement is
   reused (#154), a balance that would not fit is a 409 (#155)
+- [x] Merged on 7 Dec: an administrator freezes an account (#128), closing an account cancels its standing
+  orders (#163), registrations are limited per address (#156), a statement that is never built ends `FAILED`
+  (#171), the exchange rates answer `304` to a client that has them (#172)
+- [ ] API docs for the account, card, statement, exchange, audit and standing order endpoints (#127)
+- [ ] Ready until the freeze, in this order: a frozen account cannot be closed (#173), list the statements of
+  an account (#174), fetch the rates again (#175), change a standing order with JSON Patch (#208), search the
+  cards with Query by Example (#209), a nightly check that every balance matches its ledger (#212)
 
 12 Dec: decide on gRPC.
 
