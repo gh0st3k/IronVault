@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonView;
 import ghostek.ironvault.account.dto.AccountRequest;
 import ghostek.ironvault.account.dto.AccountResponse;
 import ghostek.ironvault.account.dto.AccountStatusRequest;
+import ghostek.ironvault.account.dto.AccountTotal;
 import ghostek.ironvault.account.dto.AccountV2Response;
 import ghostek.ironvault.account.dto.AccountViews;
 import io.swagger.v3.oas.annotations.Operation;
@@ -133,6 +134,23 @@ public class AccountController {
             @Parameter(description = "Only accounts in this currency", example = "EUR") @RequestParam(required = false) AccountCurrency currency,
             @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
         return new PagedModel<>(accountService.search(status, type, currency, pageable));
+    }
+
+    // GET /api/account-totals: one element per currency. No version: each element already carries its currency
+    // next to its number, so it answers the same in 1.0 and 2.0
+    @Operation(summary = "Get the money the bank holds per currency",
+            description = "One element per currency with at least one active or frozen account: how many and their balances added up, in currency order. [] when there is none. Admin only.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The totals, in currency order",
+                    content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = AccountTotal.class)))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller is not an admin",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping("/account-totals")
+    public List<AccountTotal> totals() {
+        return accountService.totals();
     }
 
     // GET /api/accounts/{iban}: 200 with the account, or 404 as ProblemDetail.
