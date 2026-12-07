@@ -252,6 +252,71 @@ class StandingOrderApiTest {
         cancel(asAdmin(), Long.MAX_VALUE).andExpect(status().isNotFound());
     }
 
+    // The Location of the 201 is a URL the client can fetch, with the same order in it
+    @Test
+    void read_location_returnsTheSameOrder() throws Exception {
+        long ana = registerCustomer();
+        String from = openAccount(ana);
+        String to = openAccount(registerCustomer());
+        MvcResult created = create(ana, from, body(to, "750.00", "Rent", 1))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String location = created.getResponse().getHeader("Location");
+        String createdBody = created.getResponse().getContentAsString();
+
+        mockMvc.perform(get(location).with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(((Number) JsonPath.read(createdBody, "$.id")).longValue()))
+                .andExpect(jsonPath("$.fromIban").value(from))
+                .andExpect(jsonPath("$.toIban").value(to))
+                .andExpect(jsonPath("$.amount").value(750.00))
+                .andExpect(jsonPath("$.dayOfMonth").value(1))
+                .andExpect(jsonPath("$.nextRunOn").value((String) JsonPath.read(createdBody, "$.nextRunOn")));
+    }
+
+    @Test
+    void read_asAdmin_returns200() throws Exception {
+        long ana = registerCustomer();
+        long id = createdId(ana, openAccount(ana), body(openAccount(registerCustomer()), "10.00", null, 5));
+
+        read(asAdmin(), id).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+    }
+
+    // The row stays when the order is cancelled, so its URL keeps answering, while the list shows active ones only
+    @Test
+    void read_cancelledOrder_returns200WithCancelledAt() throws Exception {
+        long ana = registerCustomer();
+        String from = openAccount(ana);
+        long id = createdId(ana, from, body(openAccount(registerCustomer()), "10.00", null, 5));
+        cancel(asCustomer(ana), id).andExpect(status().isNoContent());
+
+        read(asCustomer(ana), id)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelledAt").isNotEmpty());
+        list(asCustomer(ana), from)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void read_anotherCustomerOrNoToken_returns403Or401() throws Exception {
+        long ana = registerCustomer();
+        long id = createdId(ana, openAccount(ana), body(openAccount(registerCustomer()), "10.00", null, 5));
+
+        read(asCustomer(registerCustomer()), id).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/standing-orders/{id}", id)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void read_unknownId_returns404ForAnAdminAnd403ForACustomer() throws Exception {
+        read(asAdmin(), Long.MAX_VALUE).andExpect(status().isNotFound());
+        read(asCustomer(registerCustomer()), Long.MAX_VALUE).andExpect(status().isForbidden());
+    }
+
+    private ResultActions read(RequestPostProcessor caller, long id) throws Exception {
+        return mockMvc.perform(get("/api/standing-orders/{id}", id).with(caller));
+    }
+
     // The first date on or after today whose day is dayOfMonth, the rule the spec gives
     private static LocalDate expectedNextRun(int dayOfMonth) {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
