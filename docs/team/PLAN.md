@@ -147,7 +147,9 @@ Hugo
 - [x] Follow-up: a notification stream that failed no longer breaks the others (#170)
 - [x] Web app: set up a standing order (#179) and see the orders of an account being paid (#180)
 - [x] Web app for the administrator: the audit log (#181)
-- [ ] Web app for the administrator: freezing an account (#182, once #128 is merged)
+- [x] Web app for the administrator: freezing an account (#182), reached from the list of a customer's
+  accounts (#195)
+- [x] Web app: rare faults of the account page, found by the two reviews of the freeze button (#197, #205)
 - [x] Web app: the total balance on the accounts page (#183)
 - [x] Demo script: the attacks on the bank as one story (#185), the web app steps (#184)
 - [ ] Demo script: the MCP step (#186, once #54 is merged)

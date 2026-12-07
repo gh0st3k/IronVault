@@ -2,7 +2,12 @@ import { HttpClient, httpResource } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { PageRequest, Paged } from '../../shared/paged';
-import { AccountRequest, AccountResponse, CustomerSummary } from './models';
+import {
+  AccountRequest,
+  AccountResponse,
+  AccountStatusRequest,
+  CustomerSummary,
+} from './models';
 
 // The only place of the web app that knows the URLs of the accounts. Reads are httpResources, so a
 // page gets loading, error and value as signals and reloads when its parameters change; they must be
@@ -46,5 +51,14 @@ export class AccountApi {
   // 204 when closed; a balance that is not zero is a 409 with the reason in its detail
   async close(iban: string): Promise<void> {
     await firstValueFrom(this.http.delete<void>(`/api/accounts/${encodeURIComponent(iban)}`));
+  }
+
+  // For the administrator only: freezes an account or makes it active again. PUT of the whole new
+  // status, so sending it twice changes nothing. A closed account is a 409: closing is final
+  changeStatus(iban: string, status: AccountStatusRequest['status']): Promise<AccountResponse> {
+    const body: AccountStatusRequest = { status };
+    return firstValueFrom(
+      this.http.put<AccountResponse>(`/api/accounts/${encodeURIComponent(iban)}/status`, body),
+    );
   }
 }

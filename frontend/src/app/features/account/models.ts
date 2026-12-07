@@ -23,6 +23,12 @@ export interface AccountRequest {
   readonly currency: AccountCurrency;
 }
 
+// The body of PUT /api/accounts/{iban}/status, the whole new status: an administrator freezes an
+// account or makes it active again. Closing is not a status to send: it is DELETE
+export interface AccountStatusRequest {
+  readonly status: Exclude<AccountStatus, 'CLOSED'>;
+}
+
 // How the screens name the values of the API, in sentence case
 export const ACCOUNT_TYPE_LABELS: Readonly<Record<AccountType, string>> = {
   CHECKING: 'Checking',
