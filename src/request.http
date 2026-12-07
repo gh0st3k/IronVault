@@ -192,6 +192,17 @@ Content-Type: application/json
 GET http://localhost:8080/api/cards?status=BLOCKED&page=0&size=20
 Authorization: Bearer {{adminToken}}
 
+### Lower the daily limit of card 1 to 250.00 if it is still 1000.00: 204, no body. Only /dailyLimit, from 1.00 to
+# 5000.00. A failed test or a cancelled card: 409. Another path, a value in quotes or out of range: 422
+PATCH http://localhost:8080/api/cards/1
+Authorization: Bearer {{token}}
+Content-Type: application/json-patch+json
+
+[
+  {"op": "test", "path": "/dailyLimit", "value": 1000.00},
+  {"op": "replace", "path": "/dailyLimit", "value": 250.00}
+]
+
 ### Cancel card 1: 200. CANCELLED is final: any other status afterwards is 409, an unknown value is 400
 PUT http://localhost:8080/api/cards/1/status
 Authorization: Bearer {{token}}
