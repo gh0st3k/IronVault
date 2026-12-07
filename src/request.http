@@ -255,6 +255,11 @@ Authorization: Bearer {{token}}
 GET http://localhost:8080/api/audit-log?page=0&size=20
 Authorization: Bearer {{adminToken}}
 
+### The administrator checks that every balance matches its ledger: 200 {"checkedAt", "consistent": true, "mismatches": []}.
+# The same check runs every night at 03:00 and logs its result. A customer gets 403
+GET http://localhost:8080/api/ledger-check
+Authorization: Bearer {{adminToken}}
+
 ### Ask for the statement of this month of Ana's first account: 202 Accepted + Location /api/statements/{id},
 ### with the statement PENDING. It is built in the background (about 2 s). Owner or admin; another customer gets 403.
 # A malformed month (2026-13), a missing one or a month that has not started: 400
@@ -264,6 +269,11 @@ Authorization: Bearer {{token}}
 ### Poll the statement: PENDING at first, then READY with openingBalance, closingBalance, totalIn, totalOut,
 ### movementCount and readyAt (FAILED if the job could not finish). Another customer gets 403, an admin 404 for an unknown id
 GET http://localhost:8080/api/statements/1
+Authorization: Bearer {{token}}
+
+### The statements of Ana's first account, newest first, 20 per page: every status, the figures only once READY.
+# An account without statements gives an empty content. Owner or admin; another customer gets 403
+GET http://localhost:8080/api/accounts/ES8099990001450000000001/statements?page=0&size=20
 Authorization: Bearer {{token}}
 
 ### History of Ana's first account, page by page: newest first, 20 per page by default (100 at most).

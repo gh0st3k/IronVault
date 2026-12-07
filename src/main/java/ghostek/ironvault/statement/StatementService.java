@@ -6,6 +6,10 @@ import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.statement.dto.StatementResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +58,17 @@ public class StatementService {
         // Returns at once: the figures are worked out on another thread
         statementGenerator.generate(saved.getId());
         return StatementResponse.from(saved);
+    }
+
+    // The statements of an account, newest first, whatever their status; an empty page when there is none.
+    // The same access rule as asking for one. The client's sort is ignored, as in the audit log
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or @accountAccess.isOwner(#iban, authentication)")
+    public Page<StatementResponse> list(String iban, Pageable pageable) {
+        Account account = accountService.getEntityByIban(iban);
+        Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by(Sort.Direction.DESC, "id"));
+        return statementRepository.findByAccountId(account.getId(), newestFirst).map(StatementResponse::from);
     }
 
     // readOnly: no dirty checking. The transaction keeps the session open to read the LAZY account's IBAN

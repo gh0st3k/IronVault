@@ -1,7 +1,20 @@
 package ghostek.ironvault.statement;
 
 import ghostek.ironvault.statement.dto.StatementResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,15 +32,36 @@ import java.time.YearMonth;
 // "/api" only: statements are asked for under their account but read by id, two different paths
 @RequestMapping("/api")
 @RequiredArgsConstructor
+// @Tag groups the endpoints of the class under one heading in the API docs (course page 25)
+@Tag(name = "Statements", description = "Monthly statements, built in the background")
 public class StatementController {
+
+    private static final String PROBLEM = "application/problem+json";
 
     private final StatementService statementService;
 
     // POST /api/accounts/{iban}/statements?month=2026-12. Spring turns "2026-12" into a YearMonth: a missing or
     // malformed month answers 400 before this method runs.
     // 202 Accepted, not 201: the statement exists but is not built yet. Location says where to poll for it
+    @Operation(summary = "Ask for a monthly statement",
+            description = "Answers at once with the statement PENDING and builds it in the background; poll its Location until it is READY (or FAILED). The current month gives the month so far. The owner of the account or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "202", description = "Statement accepted, PENDING. Location is where to poll",
+                    headers = @Header(name = "Location", description = "URL of the statement, /api/statements/{id}"),
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = StatementResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Missing or malformed month, or a month that has not started",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the account (also for an IBAN that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No account with that IBAN (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @PostMapping("/accounts/{iban}/statements")
-    public ResponseEntity<StatementResponse> request(@PathVariable String iban, @RequestParam YearMonth month) {
+    public ResponseEntity<StatementResponse> request(
+            @Parameter(description = "IBAN of the account", example = "ES8099990001450000000001") @PathVariable String iban,
+            @Parameter(description = "Month of the statement, yyyy-MM", example = "2026-11") @RequestParam YearMonth month) {
         StatementResponse pending = statementService.request(iban, month);
 
         URI location = ServletUriComponentsBuilder
@@ -42,9 +76,44 @@ public class StatementController {
                 .body(pending);
     }
 
+    // GET /api/accounts/{iban}/statements?page=0&size=20: the collection the statements are posted to also
+    // answers GET (Tema 3), so a client that lost the Location can find them again. PagedModel puts the
+    // statements under "content" and the totals under "page" (course page 13)
+    @Operation(summary = "List the statements of an account",
+            description = "Newest first, 20 per page by default, every status; the figures only once READY. An empty page when there is none. The owner or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "One page of statements",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = PagedModel.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The account is not the caller's",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No account with that IBAN (admin)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping("/accounts/{iban}/statements")
+    public PagedModel<StatementResponse> list(@Parameter(description = "IBAN of the account", example = "ES8099990001450000000001")
+                                              @PathVariable String iban,
+                                              @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
+        return new PagedModel<>(statementService.list(iban, pageable));
+    }
+
     // GET /api/statements/{id}: 200 with its status and, once READY, its figures
+    @Operation(summary = "Get a statement by id",
+            description = "PENDING while it is built, then READY with its figures, or FAILED. The owner of its account or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Statement found",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = StatementResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the statement (also for an id that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No statement with that id (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @GetMapping("/statements/{id}")
-    public StatementResponse getById(@PathVariable Long id) {
+    public StatementResponse getById(
+            @Parameter(description = "Id of the statement", example = "1") @PathVariable Long id) {
         return statementService.getById(id);
     }
 }

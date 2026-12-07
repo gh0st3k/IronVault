@@ -262,6 +262,89 @@ class StatementApiTest {
                 .andExpect(status().isNotFound());
     }
 
+    // GET on the collection the statements are posted to (#174): newest first, page by page
+    @Test
+    void list_threeStatements_pagesNewestFirst() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        YearMonth month = YearMonth.now(ZoneOffset.UTC);
+        long oldest = savePending(iban, month.minusMonths(2)).getId();
+        long middle = savePending(iban, month.minusMonths(1)).getId();
+        long newest = savePending(iban, month).getId();
+
+        mockMvc.perform(get("/api/accounts/{iban}/statements", iban).param("size", "2").with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(newest))
+                .andExpect(jsonPath("$.content[1].id").value(middle))
+                .andExpect(jsonPath("$.content[0].iban").value(iban))
+                .andExpect(jsonPath("$.content[0].status").value("PENDING"))
+                .andExpect(jsonPath("$.page.totalElements").value(3));
+        mockMvc.perform(get("/api/accounts/{iban}/statements", iban).param("size", "2").param("page", "1")
+                        .with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(oldest));
+    }
+
+    @Test
+    void list_statementsOfAnotherAccount_areNotListed() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        String other = openAccount(ana);
+        long mine = savePending(iban, YearMonth.now(ZoneOffset.UTC)).getId();
+        savePending(other, YearMonth.now(ZoneOffset.UTC));
+
+        mockMvc.perform(get("/api/accounts/{iban}/statements", iban).with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(mine))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
+    }
+
+    @Test
+    void list_noStatements_returns200WithAnEmptyPage() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+
+        mockMvc.perform(get("/api/accounts/{iban}/statements", iban).with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.page.totalElements").value(0));
+    }
+
+    @Test
+    void list_anotherCustomersAccount_returns403() throws Exception {
+        String iban = openAccount(registerCustomer());
+
+        mockMvc.perform(get("/api/accounts/{iban}/statements", iban).with(asCustomer(registerCustomer())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void list_withoutToken_returns401() throws Exception {
+        String iban = openAccount(registerCustomer());
+
+        mockMvc.perform(get("/api/accounts/{iban}/statements", iban))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void list_asAdmin_returns200() throws Exception {
+        String iban = openAccount(registerCustomer());
+        long id = savePending(iban, YearMonth.now(ZoneOffset.UTC)).getId();
+
+        mockMvc.perform(get("/api/accounts/{iban}/statements", iban).with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(id));
+    }
+
+    @Test
+    void list_unknownIban_asAdmin_returns404() throws Exception {
+        mockMvc.perform(get("/api/accounts/{iban}/statements", "ES0000000000000000000000").with(asAdmin()))
+                .andExpect(status().isNotFound());
+    }
+
     private Statement savePending(String iban, YearMonth month) {
         Statement statement = new Statement();
         statement.setAccount(accountRepository.findByIban(iban).orElseThrow());
