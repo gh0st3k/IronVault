@@ -91,8 +91,9 @@ public class CardService {
     // Only the card's owner or an admin: @cardAccess follows card -> account -> customer
     @Transactional(readOnly = true)
     @PreAuthorize("hasRole('ADMIN') or @cardAccess.isOwner(#id, authentication)")
-    public CardResponse getById(Long id) {
-        return CardResponse.from(findCard(id));
+    public VersionedCard getById(Long id) {
+        Card card = findCard(id);
+        return new VersionedCard(CardResponse.from(card), card.getVersion());
     }
 
     // An unknown account is a 404; an account without cards is an empty list, not an error

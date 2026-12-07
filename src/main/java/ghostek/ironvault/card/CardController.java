@@ -3,6 +3,7 @@ package ghostek.ironvault.card;
 import ghostek.ironvault.card.dto.CardResponse;
 import ghostek.ironvault.common.patch.JsonPatchOperation;
 import ghostek.ironvault.card.dto.CardStatusRequest;
+import ghostek.ironvault.card.dto.DailyLimitResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -18,6 +19,7 @@ import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -46,6 +48,8 @@ public class CardController {
     private static final String PROBLEM = "application/problem+json";
 
     private final CardService cardService;
+    // What is left of the daily limit is worked out where the payments are, so the two never disagree
+    private final CardPaymentService cardPaymentService;
 
     // POST /api/accounts/{iban}/cards: no body, the server decides number, expiry and limit
     @Operation(summary = "Issue a debit card",
@@ -142,12 +146,14 @@ public class CardController {
         return new PagedModel<>(cardService.search(status, type, pageable));
     }
 
-    // GET /api/cards/{id}: 200 with the card, or 404 as ProblemDetail
+    // GET /api/cards/{id}: 200 with the card and its ETag, 304 when If-None-Match is that ETag, or 404 as ProblemDetail
     @Operation(summary = "Get a card by id",
-            description = "The owner of its account or an admin.")
+            description = "The owner of its account or an admin. The answer carries the card's version as an ETag; sent back in If-None-Match, the answer is 304 with no body while the card has not changed.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Card found",
+            @ApiResponse(responseCode = "200", description = "Card found. ETag is its version, to send back in If-None-Match",
+                    headers = @Header(name = "ETag", description = "Version of the card, for example \"3\""),
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = CardResponse.class))),
+            @ApiResponse(responseCode = "304", description = "The card has not changed since that ETag", content = @Content),
             @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "The caller does not own the card (also for an id that does not exist)",
@@ -156,9 +162,17 @@ public class CardController {
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
     @GetMapping("/cards/{id}")
-    public CardResponse getById(
+    public ResponseEntity<CardResponse> getById(
             @Parameter(description = "Id of the card", example = "1") @PathVariable Long id) {
-        return cardService.getById(id);
+        VersionedCard card = cardService.getById(id);
+        // HTTP caching, the explicit way of course page 22: the ETag is the card's version. When the request's
+        // If-None-Match is the same, Spring answers 304 with no body by itself. private + no-cache, not the
+        // course's public max-age: a browser may keep the bank data of one customer but must ask before using it,
+        // and no shared cache keeps it
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noCache().cachePrivate())
+                .eTag(String.valueOf(card.version()))
+                .body(card.card());
     }
 
     // PUT /api/cards/{id}/status: 200 with the card. @Valid answers 400 if status is missing, and Jackson
@@ -211,5 +225,23 @@ public class CardController {
                                       @RequestBody List<JsonPatchOperation> operations) {
         cardService.patch(id, operations);
         return ResponseEntity.noContent().build();
+    }
+
+    // GET /api/cards/{id}/daily-limit: what the card can still pay today, without trying a payment that fails
+    @Operation(summary = "Get what a card can still pay today",
+            description = "The daily limit, what the card paid since the start of today in UTC, and what is left (0.00 when the limit was lowered under what was paid). The same numbers a payment checks. Any status answers. The owner of its account or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The limit, what was paid today and what is left",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = DailyLimitResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the card (also for an id that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No card with that id (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping("/cards/{id}/daily-limit")
+    public DailyLimitResponse dailyLimit(@Parameter(description = "Id of the card", example = "5") @PathVariable Long id) {
+        return cardPaymentService.getDailyLimit(id);
     }
 }

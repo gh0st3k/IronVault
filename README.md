@@ -261,9 +261,10 @@ its body, and `src/request.http` has a request for each.
 | `GET` | `/api/accounts/{iban}/cards` | The owner or an admin. `200` with the list, `[]` when there is none |
 | `GET` | `/api/customers/{customerId}/cards` | The customer themselves or an admin. `200` with every card of every account of the customer, in `id` order, cancelled ones too, each with its `status` and `accountIban`; numbers masked; `[]` without cards. Another customer `403`; an admin `404` for an unknown customer |
 | `GET` | `/api/cards?status=&type=&page=0&size=20` | Admin only (a customer gets `403`). Every card of the bank, filtered by `status` and `type` when given (Query by Example), by `id`, 20 per page: `200` with `{content, page}`; numbers masked. `400` for a status or type that does not exist |
-| `GET` | `/api/cards/{id}` | The owner of its account or an admin. `200`; another customer gets `403`, an admin `404` for an unknown id |
+| `GET` | `/api/cards/{id}` | The owner of its account or an admin. `200`; another customer gets `403`, an admin `404` for an unknown id. The answer carries an `ETag` (the card's version) and `Cache-Control: private, no-cache`; sent back in `If-None-Match`, the answer is `304` with no body while the card has not changed |
 | `PUT` | `/api/cards/{id}/status` | The owner or an admin. `{status}`: `ACTIVE` and `BLOCKED` go back and forth, `CANCELLED` is final. `200`, also for the same status again; `409` to leave `CANCELLED`; `400` unknown status. Every night at 03:30 a job cancels the cards whose expiry date has passed, blocked ones too |
 | `PATCH` | `/api/cards/{id}` | The owner or an admin. JSON Patch (`application/json-patch+json`, otherwise `415`) on `/dailyLimit` only, from `1.00` to `5000.00` with two decimals at most: `204`. `422` for another path (the status has its own endpoint), a value in quotes, a removed limit or one out of range; `409` for a failed `test` or a cancelled card; another customer `403`, an admin `404` for an unknown id |
+| `GET` | `/api/cards/{id}/daily-limit` | The owner of its account or an admin. `200` with `{cardId, dailyLimit, paidToday, left, currency, day}`: what the card paid since the start of today in UTC and what it can still pay, the same numbers a payment checks; `left` is `0.00` when the limit was lowered under what was paid. Any status answers. Unknown card: `403` for a customer, `404` for an admin |
 | `POST` | `/api/cards/{id}/payments` | The owner only (an admin gets `403`). `{amount, merchant}` → `201` + `Location` `/api/cards/{id}/payments/{paymentId}` with `{id, cardId, amount, currency, merchant, transactionId, createdAt}`; the money leaves the account as a `CARD_PAYMENT` movement with the merchant as its description. `409` card not `ACTIVE` or expired, the daily limit would be passed (the detail says what is left), or the account is not active; `422` not enough money; `400` invalid amount or blank merchant |
 | `GET` | `/api/cards/{id}/payments?page=0&size=20` | The owner of the card or an admin. `200` with `{content, page}`, newest first whatever `sort` says, 20 per page by default; an empty page when there is none. A cancelled or expired card keeps its list. Unknown card: `403` for a customer, `404` for an admin |
 | `GET` | `/api/cards/{id}/payments/{paymentId}` | The owner of the card or an admin. `200` with the payment; `404` for one that does not exist or belongs to another card |
@@ -283,8 +284,8 @@ its body, and `src/request.http` has a request for each.
 | `GET` | `/api/accounts/{iban}/transactions?page=0&size=20&type=DEPOSIT&description=rent` | The owner or an admin. `200` with one page, newest first, 20 by default and 100 at most. `type` must match and `description` must contain the text, whatever the case (Query by Example) |
 | `GET` | `/api/accounts/{iban}/transactions/feed?cursor=&limit=20` | The same history as a cursor feed for infinite scrolling: `200` with `{data, nextCursor}`; send `nextCursor` back as `cursor` for the older ones. `limit` from 1 to 100, `400` outside |
 | `POST` | `/api/accounts/{iban}/statements?month=2026-11` | The owner or an admin. `202 Accepted` + `Location` `/api/statements/{id}`, with the statement `PENDING`: it is built in the background. Asking again while it is still `PENDING` answers with that same statement and starts no second job. `400` missing, malformed or future month |
-| `GET` | `/api/accounts/{iban}/statements?page=0&size=20` | The owner or an admin. `200` with one page of the account's statements, newest first, whatever their status; the figures only on those that are `READY`. An account without statements gives an empty `content` |
-| `GET` | `/api/statements/{id}` | The owner of its account or an admin. `200`: `PENDING`, then `READY` with the opening and closing balance, total in, total out and number of movements, or `FAILED`. Until it is `READY` the figures are left out of the JSON, not sent as null. A statement still `PENDING` five minutes after it was asked for has lost its job (the application stopped before running it): a cleanup that runs every minute marks it `FAILED`, and asking again builds a new one |
+| `GET` | `/api/accounts/{iban}/statements?page=0&size=20` | The owner or an admin. `200` with one page of the account's statements, newest first, whatever their status; the figures only on those that are `READY`. An account without statements gives an empty `content`. Two versions: see [API versions](#api-versions) |
+| `GET` | `/api/statements/{id}` | The owner of its account or an admin. `200`: `PENDING`, then `READY` with the opening and closing balance, total in, total out and number of movements, or `FAILED`. Until it is `READY` the figures are left out of the JSON, not sent as null. A statement still `PENDING` five minutes after it was asked for has lost its job (the application stopped before running it): a cleanup that runs every minute marks it `FAILED`, and asking again builds a new one. Two versions: see [API versions](#api-versions) |
 | `DELETE` | `/api/statements/{id}` | The owner of its account or an admin. `204`: a `READY` or `FAILED` statement is removed for good, so afterwards its id answers like one that never was (`404` for an admin, `403` for a customer), a second `DELETE` too. `409` while it is `PENDING` |
 | `GET` | `/api/exchange-rates?base=EUR` | Any logged-in user. `200` with `{base, rates, fetchedAt}`: what one unit of `base` buys of the other two currencies, with four decimals; the same answer for a minute. It carries an `ETag` and `Cache-Control: no-cache, private`: a client that sends the `ETag` back in `If-None-Match` gets `304 Not Modified` with no body while the rates are the same. `400` missing or unknown base; `503` with `Retry-After: 30` when the provider keeps failing |
 | `DELETE` | `/api/exchange-rates` | Admin only (`403` for a customer). `204`: the bank forgets the stored rates of every base, so the next request asks the provider again. `204` too when there was nothing to forget |
@@ -322,13 +323,18 @@ The API has two versions, and the client names the one it wants in the `API-Vers
 (Spring 7's own versioning, course page 21). Without the header the answer is version `1.0`, so clients
 written before the header existed, the web app among them, keep working.
 
-Two endpoints differ, `GET /api/accounts/{iban}` and `GET /api/customers/{id}/total-balance`. In `2.0` an
-amount never travels without its currency:
+Four endpoints differ: `GET /api/accounts/{iban}`, `GET /api/customers/{id}/total-balance`, and the statements,
+`GET /api/statements/{id}` and `GET /api/accounts/{iban}/statements`. In `2.0` an amount never travels without its
+currency:
 
 | `API-Version` | The account's balance | The total balance |
 |---|---|---|
 | `1.0`, or no header | `"balance": 886.45, "currency": "EUR"` | `"currency": "USD", "total": 1730.45` |
 | `2.0` | `"balance": {"amount": 886.45, "currency": "EUR"}` | `"total": {"amount": 1730.45, "currency": "USD"}` |
+
+A statement in `2.0` sends its four figures (`openingBalance`, `closingBalance`, `totalIn`, `totalOut`) the same
+way, as `{"amount": 250.00, "currency": "EUR"}` in the currency of its account; until it is `READY` they are left
+out, as in `1.0`. Asking for a statement (`POST`) has no version: its answer is always `PENDING`, with no figures.
 
 Every other endpoint answers the same in both versions. A version that does not exist (`3.0`, `abc`) is a
 `400` problem.
