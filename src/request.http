@@ -224,6 +224,10 @@ Content-Type: application/json
   "merchant": "Cafe Central"
 }
 
+### The payments of card 1, newest first, 20 per page: 200 {content, page}. The owner or an admin
+GET http://localhost:8080/api/cards/1/payments?page=0&size=20
+Authorization: Bearer {{token}}
+
 ### Read payment 1 of card 1, the URL of its Location: 200. Another card's payment or an unknown id: 404
 GET http://localhost:8080/api/cards/1/payments/1
 Authorization: Bearer {{token}}

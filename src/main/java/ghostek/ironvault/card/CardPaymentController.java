@@ -12,6 +12,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -64,6 +68,26 @@ public class CardPaymentController {
                 .buildAndExpand(payment.id())
                 .toUri();
         return ResponseEntity.created(location).body(payment);
+    }
+
+    // GET /api/cards/{id}/payments: the collection a payment's URL sits in, as {content, page} (course page 13)
+    @Operation(summary = "List the payments of a card",
+            description = "Newest first, 20 per page by default; the sort parameter is ignored. An empty page when there is none. A cancelled or expired card keeps its list. The owner of the card or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "One page of payments",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = PagedModel.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the card (also for a card that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No card with that id (admin)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping
+    public PagedModel<CardPaymentResponse> list(
+            @Parameter(description = "Id of the card", example = "1") @PathVariable Long id,
+            @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
+        return new PagedModel<>(cardPaymentService.list(id, pageable));
     }
 
     // GET /api/cards/{id}/payments/{paymentId}: the URL the Location points to

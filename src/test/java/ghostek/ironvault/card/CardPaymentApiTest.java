@@ -237,6 +237,84 @@ class CardPaymentApiTest {
                 .andExpect(status().isNotFound());
     }
 
+    // Newest first by id, whatever sort the client sends
+    @Test
+    void list_threePayments_newestFirstInPages() throws Exception {
+        long first = paymentId(pay(asCustomer(ana), cardId, "10.00", "First"));
+        long second = paymentId(pay(asCustomer(ana), cardId, "5.00", "Second"));
+        long third = paymentId(pay(asCustomer(ana), cardId, "20.00", "Third"));
+
+        mockMvc.perform(get("/api/cards/{id}/payments", cardId).with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(3))
+                .andExpect(jsonPath("$.content[0].id").value(third))
+                .andExpect(jsonPath("$.content[1].id").value(second))
+                .andExpect(jsonPath("$.content[2].id").value(first))
+                .andExpect(jsonPath("$.content[0].currency").value("EUR"))
+                .andExpect(jsonPath("$.page.totalElements").value(3));
+        mockMvc.perform(get("/api/cards/{id}/payments", cardId).param("size", "2").with(asCustomer(ana)))
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(third));
+        mockMvc.perform(get("/api/cards/{id}/payments", cardId).param("size", "2").param("page", "1")
+                        .with(asCustomer(ana)))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(first));
+        mockMvc.perform(get("/api/cards/{id}/payments", cardId).param("sort", "amount,asc").with(asCustomer(ana)))
+                .andExpect(jsonPath("$.content[0].id").value(third))
+                .andExpect(jsonPath("$.content[2].id").value(first));
+    }
+
+    @Test
+    void list_cardWithoutPayments_returnsAnEmptyPage() throws Exception {
+        mockMvc.perform(get("/api/cards/{id}/payments", cardId).with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(0))
+                .andExpect(jsonPath("$.page.totalElements").value(0));
+    }
+
+    @Test
+    void list_paymentsOfAnotherCardOfTheSameAccount_areNotListed() throws Exception {
+        long otherCard = issue(ana, iban);
+        pay(asCustomer(ana), otherCard, "10.00", "Other").andExpect(status().isCreated());
+        long mine = paymentId(pay(asCustomer(ana), cardId, "5.00", "Mine"));
+
+        mockMvc.perform(get("/api/cards/{id}/payments", cardId).with(asCustomer(ana)))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(mine));
+    }
+
+    @Test
+    void list_adminOtherCustomerNoTokenOrUnknownCard() throws Exception {
+        pay(asCustomer(ana), cardId, "10.00", "Shop").andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/cards/{id}/payments", cardId).with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1));
+        mockMvc.perform(get("/api/cards/{id}/payments", cardId).with(asCustomer(registerCustomer())))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/cards/{id}/payments", cardId)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/cards/{id}/payments", Long.MAX_VALUE).with(asAdmin()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/cards/{id}/payments", Long.MAX_VALUE).with(asCustomer(ana)))
+                .andExpect(status().isForbidden());
+    }
+
+    // The payments were made: cancelling the card does not hide them
+    @Test
+    void list_cancelledCard_keepsItsPayments() throws Exception {
+        pay(asCustomer(ana), cardId, "10.00", "Shop").andExpect(status().isCreated());
+        setStatus(cardId, "CANCELLED");
+
+        mockMvc.perform(get("/api/cards/{id}/payments", cardId).with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1));
+    }
+
+    private static long paymentId(ResultActions payment) throws Exception {
+        String body = payment.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.id")).longValue();
+    }
+
     private ResultActions pay(RequestPostProcessor caller, long card, String amount, String merchant)
             throws Exception {
         return mockMvc.perform(post("/api/cards/{id}/payments", card)
