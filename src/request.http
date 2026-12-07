@@ -344,6 +344,11 @@ Authorization: Bearer {{token}}
 
 [{"op": "remove", "path": "/description"}]
 
+### Read standing order 1, the URL of its Location: 200 with the order, also once cancelled (with cancelledAt).
+# Another customer 403; an admin 404 for an unknown id
+GET http://localhost:8080/api/standing-orders/1
+Authorization: Bearer {{token}}
+
 ### Cancel standing order 1: 204, and again 204 (DELETE is idempotent). It stays in the database, off the list
 DELETE http://localhost:8080/api/standing-orders/1
 Authorization: Bearer {{token}}
