@@ -255,6 +255,11 @@ Authorization: Bearer {{token}}
 GET http://localhost:8080/api/audit-log?page=0&size=20
 Authorization: Bearer {{adminToken}}
 
+### The administrator reads only what Ana's first account sent or received: 200, the same page, filtered.
+# An IBAN no line has gives "content": []
+GET http://localhost:8080/api/audit-log?iban=ES8099990001450000000001&page=0&size=20
+Authorization: Bearer {{adminToken}}
+
 ### The administrator checks that every balance matches its ledger: 200 {"checkedAt", "consistent": true, "mismatches": []}.
 # The same check runs every night at 03:00 and logs its result. A customer gets 403
 GET http://localhost:8080/api/ledger-check
