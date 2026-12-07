@@ -1,6 +1,7 @@
 package ghostek.ironvault.exchange;
 
 import ghostek.ironvault.account.AccountCurrency;
+import ghostek.ironvault.exchange.dto.ConversionResponse;
 import ghostek.ironvault.exchange.dto.ExchangeRatesResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -20,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
+
 // @RestController = @Controller + @ResponseBody: what each method returns is written as JSON
 @RestController
 @RequestMapping("/api/exchange-rates")
@@ -31,6 +34,7 @@ public class ExchangeRateController {
     private static final String PROBLEM = "application/problem+json";
 
     private final ExchangeRateService exchangeRateService;
+    private final ConversionService conversionService;
 
     // GET /api/exchange-rates?base=EUR: any logged-in user. The base is a filter, so it goes in the query.
     // Spring turns the text into the enum: a missing or unknown base answers 400 before this method runs
@@ -65,6 +69,31 @@ public class ExchangeRateController {
                 .cacheControl(CacheControl.noCache().cachePrivate())
                 .eTag(String.valueOf(rates.fetchedAt().toInstant().toEpochMilli()))
                 .body(rates);
+    }
+
+    // GET /api/exchange-rates/conversion?from=EUR&to=USD&amount=100.00: any logged-in user, like the rates. A GET:
+    // it reads and changes nothing. Spring answers 400 by itself for a missing parameter, an amount that is not a
+    // number or a currency that is not in the enum; ConversionService does it for the amount's rules
+    @Operation(summary = "Convert an amount from one currency to another",
+            description = "amount times the rate from the cached rates, rounded to two decimals half to even, as the total balance. The same currency gives the amount, rate 1 and no fetchedAt. Any logged-in user.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The amount, the rate used and the converted amount",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ConversionResponse.class))),
+            @ApiResponse(responseCode = "400", description = "A missing parameter, an unknown currency, or an amount that is not a number, not positive or with more than two decimals",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "503", description = "The rate provider keeps failing. Retry-After says when to try again",
+                    headers = @Header(name = "Retry-After", description = "Seconds to wait before trying again"),
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping("/conversion")
+    public ConversionResponse convert(
+            @Parameter(description = "Currency of the amount", example = "EUR") @RequestParam AccountCurrency from,
+            @Parameter(description = "Currency to convert to", example = "USD") @RequestParam AccountCurrency to,
+            @Parameter(description = "Amount to convert, greater than zero, at most two decimals", example = "100.00")
+            @RequestParam BigDecimal amount) {
+        return conversionService.convert(from, to, amount);
     }
 
     // DELETE /api/exchange-rates: an administrator makes the bank forget the stored rates, for example when the

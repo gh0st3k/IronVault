@@ -352,6 +352,11 @@ Authorization: Bearer {{token}}
 DELETE http://localhost:8080/api/exchange-rates
 Authorization: Bearer {{adminToken}}
 
+### Convert 100.00 EUR to dollars with the bank's rate: 200 {"from", "to", "amount", "rate", "converted", "fetchedAt"}.
+# Rounded to two decimals half to even. Amount 0, negative or with three decimals: 400
+GET http://localhost:8080/api/exchange-rates/conversion?from=EUR&to=USD&amount=100.00
+Authorization: Bearer {{token}}
+
 ### Total balance of customer 1 in one currency: 200 {"currency", "total", "accounts", "fetchedAt"}. Open and frozen
 ### accounts count, closed ones do not; other currencies use the cached rates. The customer or an admin (another
 # customer 403). Missing or unknown currency: 400. Rate provider down: 503 with Retry-After
