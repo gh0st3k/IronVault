@@ -23,7 +23,8 @@ does not show are in [`demo.http`](demo.http), numbered like the steps here.
    log. The session cookie is per browser profile, so two users in two tabs of one window would share it, and
    so would two private windows. Zoom the three to 125 % for the projector.
 4. Other tabs: the README on GitHub (architecture diagram), http://localhost:8080/scalar (API docs), and the
-   IDE with `docs/demo.http` open and its step 0 run (it logs everyone in and keeps the tokens).
+   IDE with `docs/demo.http` open and its step 0 run (it logs everyone in and keeps the tokens). For the
+   question to the MCP server, a terminal with an MCP client: N5 says how to point it at the bank.
 5. Log in before the talk, not during it: logins are limited to 5 a minute per address, and every window on
    the laptop has the same one. The three windows and step 0 of `demo.http` are five logins: leave a minute
    between the windows and `demo.http`, so that a mistyped password is not the sixth.
@@ -145,10 +146,41 @@ by the freeze:
   Unfreeze it in window C. *Page 26.*
 - API versions (#64): the same account with `API-Version: 1.0` and `2.0`, and the deprecation headers of
   1.0. *Page 21.*
-- MCP server (#54): `tools/call get_balance` with Ana's token. *Page 28.*
+- MCP server (#54, `demo.http`): the same bank for a client that nobody programmed against it: an agent,
+  which finds out at run time what it can call. `tools/list`: two tools, `get_balance` and
+  `list_recent_transactions`, each with a description in plain words, the JSON Schema of its arguments and
+  `readOnlyHint`. In MCP the description is part of the contract: it is what the agent reads to decide
+  when to call a tool. `get_balance` with Ana's token: €836.45, the balance window A shows. The same call
+  with Bruno's IBAN: HTTP 200 with `"isError": true`, access is denied and no balance comes back. Nothing
+  was written for that refusal: the tools are one more adapter in front of `AccountService` and
+  `TransactionService`, like the controllers, so `@PreAuthorize` decides for an agent as it does for a
+  browser. Both tools only read: nothing an agent can call moves money. *Page 28.*
 - rate limiting (#65), always last: the fifth way to cheat the bank, guessing a password. Six wrong logins
   and the sixth is 429 with `Retry-After`. It blocks logins from the laptop for up to a minute, which is why
   it goes at the end. *Page 30.*
+
+**N5, only with network: asking the bank in plain words** (a terminal with an MCP client). The requests of
+the MCP step are what a client sends by itself. Any client that speaks MCP over HTTP needs two things: the
+address `http://localhost:8080/mcp` and the header `Authorization: Bearer` with Ana's access token. For a
+client that reads a JSON configuration:
+
+```json
+{
+  "mcpServers": {
+    "ironvault": {
+      "type": "http",
+      "url": "http://localhost:8080/mcp",
+      "headers": {"Authorization": "Bearer <Ana's access token>"}
+    }
+  }
+}
+```
+
+The token is the `accessToken` in the answer of step 0a or 0c of `demo.http`. It lasts 15 minutes: take it
+right before this step. Ask "How much money is in my account ES80 9999 0001 4500 0000 0001, and what were
+its last three movements?": the client calls both tools and answers in words, in a few seconds. Then ask
+for the balance of `ES88 9999 0001 4400 0000 0003`: the bank refuses, and all the client can say is that
+access was denied. Go on to the rate limiting after it, which stays last.
 
 ## Plan B
 
@@ -166,6 +198,7 @@ by the freeze:
 | A login takes seconds | Other containers are running: stop them. Argon2id is slow on purpose, against password guessing |
 | A login answers 429 | Six logins in a minute from the laptop: wait the `Retry-After` seconds. Open sessions keep working, refreshing is not limited |
 | A token expired in `demo.http` (401) | Run step 0c: new tokens without logging in again |
+| The MCP client does not answer, or cannot connect | No network, or its token is older than 15 minutes. The requests of `demo.http` step N5 are the step: they need neither |
 
 ## Rehearsal (Tue 8 Dec, after the 18:00 freeze)
 
