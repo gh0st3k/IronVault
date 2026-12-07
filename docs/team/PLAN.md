@@ -177,11 +177,11 @@ Nico
 - [x] API docs for the account, card, statement, exchange, audit and standing order endpoints (#127)
 - [x] Merged on 7 Dec, after the API docs: a frozen account cannot be closed (#173), list the statements of
   an account (#174), fetch the rates again (#175), change a standing order with JSON Patch (#208), search the
-  cards with Query by Example (#209), a nightly check that every balance matches its ledger (#212)
-- [ ] Ready until the freeze: the audit log of one account (#230), the total balance in version 2.0 (#231), a
-  search of the accounts with Query by Example (#232), the daily limit of a card with JSON Patch (#233), a
-  nightly job that cancels the cards that have expired (#234), an amount converted between two currencies
-  (#237)
+  cards with Query by Example (#209), a nightly check that every balance matches its ledger (#212), the audit
+  log of one account (#230), the total balance with its currency in version 2.0 (#231)
+- [ ] Ready until the freeze: a search of the accounts with Query by Example (#232), the daily limit of a card
+  with JSON Patch (#233), a nightly job that cancels the cards that have expired (#234), an amount converted
+  between two currencies (#237)
 
 12 Dec: decide on gRPC.
 
