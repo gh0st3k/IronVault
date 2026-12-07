@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -64,5 +65,22 @@ public class ExchangeRateController {
                 .cacheControl(CacheControl.noCache().cachePrivate())
                 .eTag(String.valueOf(rates.fetchedAt().toInstant().toEpochMilli()))
                 .body(rates);
+    }
+
+    // DELETE /api/exchange-rates: an administrator makes the bank forget the stored rates, for example when the
+    // provider published a wrong one. 204 with no body, and again 204 when there was nothing to forget
+    @Operation(summary = "Make the bank fetch the exchange rates again",
+            description = "Empties the stored rates of every base, so the next request asks the provider. Repeating it is safe. Admin only.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "The stored rates are gone, or there were none"),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller is not an admin",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @DeleteMapping
+    public ResponseEntity<Void> forgetRates() {
+        exchangeRateService.forgetRates();
+        return ResponseEntity.noContent().build();
     }
 }
