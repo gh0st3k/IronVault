@@ -1,7 +1,9 @@
 package ghostek.ironvault.audit;
 
 import ghostek.ironvault.audit.dto.AuditEntryResponse;
+import ghostek.ironvault.audit.dto.AuditFeed;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -10,6 +12,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -31,5 +35,21 @@ public class AuditService {
                 ? auditEntryRepository.findByFromIbanOrToIban(iban, iban, newestFirst)
                 : auditEntryRepository.findAll(newestFirst);
         return lines.map(AuditEntryResponse::from);
+    }
+
+    // Cursor feed (course page 13), as the history of an account has: newest first, then older than the cursor. A
+    // page number moves when new lines arrive at the top; "older than this id" does not. One extra line is read to
+    // know whether there is a next page, so no count query runs and nextCursor is null exactly on the last one
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public AuditFeed feed(Long cursor, int limit) {
+        List<AuditEntry> rows = cursor == null
+                ? auditEntryRepository.findAllByOrderByIdDesc(Limit.of(limit + 1))
+                : auditEntryRepository.findByIdLessThanOrderByIdDesc(cursor, Limit.of(limit + 1));
+
+        boolean more = rows.size() > limit;
+        List<AuditEntry> page = more ? rows.subList(0, limit) : rows;
+        Long nextCursor = more ? page.getLast().getId() : null;
+        return new AuditFeed(page.stream().map(AuditEntryResponse::from).toList(), nextCursor);
     }
 }

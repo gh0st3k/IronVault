@@ -1,6 +1,7 @@
 package ghostek.ironvault.audit;
 
 import ghostek.ironvault.audit.dto.AuditEntryResponse;
+import ghostek.ironvault.audit.dto.AuditFeed;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -8,6 +9,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
@@ -48,5 +51,28 @@ public class AuditController {
             @RequestParam(required = false) String iban,
             @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
         return new PagedModel<>(auditService.list(iban, pageable));
+    }
+
+    // GET /api/audit-log/feed?cursor=<id>&limit=20: the log read with a cursor. @Min/@Max on the parameter: Spring
+    // MVC validates it itself and answers 400 when it fails, as in the feed of movements
+    @Operation(summary = "Read the audit log with a cursor",
+            description = "Newest first. Send the nextCursor of the last answer as cursor to get the older lines; nextCursor is null on the last page. New lines never shift a page. Admin only.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Lines and the cursor of the next page",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = AuditFeed.class))),
+            @ApiResponse(responseCode = "400", description = "limit is not between 1 and 100",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller is not an admin",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping("/feed")
+    public AuditFeed feed(
+            @Parameter(description = "Id of the last line already received; omit it for the newest", example = "120")
+            @RequestParam(required = false) Long cursor,
+            @Parameter(description = "Lines to return, from 1 to 100", example = "20")
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
+        return auditService.feed(cursor, limit);
     }
 }
