@@ -1,5 +1,7 @@
 package ghostek.ironvault.card;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -18,6 +20,9 @@ public interface CardPaymentRepository extends JpaRepository<CardPayment, Long> 
             where p.card.id = :cardId and p.createdAt >= :since
             """)
     BigDecimal sumPaidSince(Long cardId, OffsetDateTime since);
+
+    // The payments of one card, in the page and order the service asks for
+    Page<CardPayment> findByCardId(Long cardId, Pageable pageable);
 
     // A payment through the URL of its card: one of another card is not found
     Optional<CardPayment> findByIdAndCardId(Long id, Long cardId);

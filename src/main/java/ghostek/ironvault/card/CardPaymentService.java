@@ -8,6 +8,10 @@ import ghostek.ironvault.transaction.TransactionService;
 import ghostek.ironvault.transaction.dto.MovementRequest;
 import ghostek.ironvault.transaction.dto.TransactionResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,6 +77,18 @@ public class CardPaymentService {
                 .map(CardPaymentResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Payment " + paymentId + " of card " + id + " not found"));
+    }
+
+    // The payments of a card, newest first whatever sort the client sends; an empty page when there is none. The
+    // rule of reading one payment. A cancelled or expired card keeps its list: the payments were made. The card is
+    // looked up first so an admin gets 404 for an id that does not exist (a customer already got 403)
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or @cardAccess.isOwner(#id, authentication)")
+    public Page<CardPaymentResponse> list(Long id, Pageable pageable) {
+        findCard(id);
+        Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by(Sort.Direction.DESC, "id"));
+        return cardPaymentRepository.findByCardId(id, newestFirst).map(CardPaymentResponse::from);
     }
 
     private Card findCard(Long id) {
