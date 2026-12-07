@@ -15,6 +15,7 @@ completed transfers.
 - PostgreSQL 18 with Flyway migrations
 - Argon2id password hashing (Bouncy Castle)
 - OpenAPI description with springdoc, shown in Swagger UI and Scalar
+- MCP server with Spring AI: two read-only tools for agents
 - Web app: Angular 22 with Angular Material, tested with Vitest
 - Tests with JUnit 5, MockMvc and Testcontainers
 - Docker Compose runs everything; GitHub Actions builds and tests every pull request
@@ -24,6 +25,7 @@ completed transfers.
 ```mermaid
 flowchart LR
     web["Web app<br/>Angular, behind nginx"]
+    agent["MCP client<br/>an agent"]
     subgraph api["Spring Boot API"]
         auth["auth<br/>login, refresh, logout"]
         customer["customer"]
@@ -35,11 +37,15 @@ flowchart LR
         exchange["exchange<br/>rates, retries, cache"]
         audit["audit<br/>log of transfers"]
         standingorder["standingorder<br/>monthly payments,<br/>on a schedule"]
+        mcp["mcp<br/>tools for agents"]
     end
     db[("PostgreSQL")]
     provider["Rate provider<br/>(a mock for now)"]
 
     web -->|REST + Bearer token| api
+    agent -->|JSON-RPC + Bearer token| mcp
+    mcp -->|AccountService| account
+    mcp -->|TransactionService| transaction
     auth -->|CustomerService| customer
     account -->|CustomerService| customer
     customer -.->|CustomerAccounts| account
@@ -91,6 +97,12 @@ are looser links:
   fails, the client gets a `503` with `Retry-After` instead of a `500` (pages 22 and 29). The same module
   adds up a customer's accounts in one currency: it reads them through `AccountService` and converts with
   those cached rates.
+- `mcp` is one more way in, for a client that is an agent instead of a browser (page 28). Spring AI's MCP
+  server answers JSON-RPC at `/mcp` and offers two tools, `get_balance` and `list_recent_transactions`. Each
+  has a description in plain words, which in MCP is part of the contract: it is what the agent reads to
+  decide when to call the tool. The tools call `AccountService` and `TransactionService` as the controllers
+  do, and `/mcp` goes through the same security filter chain, so the caller's token and `@PreAuthorize`
+  decide what an agent may read. Both tools only read: nothing an agent can call moves money.
 
 `common` holds what every module shares: error handling, the security configuration, the OpenAPI setup, the
 JSON Patch utility and the rate limiting filter. `demo` fills a demo database through the same services the API uses.
@@ -239,6 +251,7 @@ its body, and `src/request.http` has a request for each.
 | `GET` | `/api/statements/{id}` | The owner of its account or an admin. `200`: `PENDING`, then `READY` with the opening and closing balance, total in, total out and number of movements, or `FAILED`. Until it is `READY` the figures are left out of the JSON, not sent as null. A statement still `PENDING` five minutes after it was asked for has lost its job (the application stopped before running it): a cleanup that runs every minute marks it `FAILED`, and asking again builds a new one |
 | `GET` | `/api/exchange-rates?base=EUR` | Any logged-in user. `200` with `{base, rates, fetchedAt}`: what one unit of `base` buys of the other two currencies, with four decimals; the same answer for a minute. It carries an `ETag` and `Cache-Control: no-cache, private`: a client that sends the `ETag` back in `If-None-Match` gets `304 Not Modified` with no body while the rates are the same. `400` missing or unknown base; `503` with `Retry-After: 30` when the provider keeps failing |
 | `GET` | `/api/customers/{id}/total-balance?currency=EUR` | The customer themselves or an admin. `200` with `{currency, total, accounts, fetchedAt}`: the open and frozen accounts added up in one currency. Those in another currency are converted with the cached rates, and the total is rounded once at the end, half to even. `fetchedAt` is the oldest rate used, null when nothing was converted. `400` missing or unknown currency; `503` with `Retry-After` when the provider keeps failing |
+| `POST` | `/mcp` | For MCP clients: JSON-RPC 2.0 over stateless HTTP, with the same access token (`401` without one). `tools/list` names two read-only tools. `get_balance(iban)` answers the account's type, currency, balance and status; `list_recent_transactions(iban, limit)` its last movements, newest first, each with its amount and the balance after it (`limit` from 1 to 20, 5 when left out). A refusal, such as another customer's IBAN, is not an HTTP error: the answer is `200` with `"isError": true` and the reason as text |
 | `GET` | `/api/notifications/stream` | Customers only (an admin gets `403`). `text/event-stream`: `connected`, then `transfer-received` and `transfer-sent` for the customer's own transfers, and a heartbeat comment every 20 seconds. The stream ends when the access token expires |
 
 The access token lasts 15 minutes. The refresh token lasts 7 days and travels only in a cookie that is
@@ -332,6 +345,7 @@ src/main/java/ghostek/ironvault/
 ├── exchange/       exchange rates (provider, retries, cache) and the total balance in one currency
 ├── audit/          audit log of completed transfers, written after commit
 ├── standingorder/  monthly payments, made by a scheduled job
+├── mcp/            tools for MCP clients: a balance and the recent movements
 ├── common/         errors, security, OpenAPI setup, JSON Patch, rate limiting
 └── demo/           demo data for the demo profile
 src/main/resources/db/migration/   Flyway migrations
@@ -349,7 +363,7 @@ compose.yaml, Dockerfile, frontend/Dockerfile   everything with one command
 | | Modules |
 |---|---|
 | Hugo ([@gh0st3k](https://github.com/gh0st3k)) | customers, authentication, notifications, money movements (deposits, withdrawals, transfers, history), the web app, shared configuration |
-| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras: account views, exchange rates, rate limiting, statements, the audit log, API versions, standing orders and freezing accounts; in progress: the MCP server |
+| Nico ([@Nicofs04](https://github.com/Nicofs04)) | accounts, cards, the ledger, and the course-topic extras: account views, exchange rates, rate limiting, statements, the audit log, API versions, standing orders, freezing accounts and the MCP server |
 
 Every change reaches `main` through a pull request with a green build. The plan, with its sprints, is in
 `docs/team/PLAN.md`, and each task is a GitHub issue.
