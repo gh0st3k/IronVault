@@ -280,10 +280,10 @@ Every other endpoint answers the same in both versions. A version that does not 
 `400` problem.
 
 Version `1.0` is deprecated since 9 Dec 2026 and will stop working on 30 Jun 2027. Until then every `1.0`
-answer says so in its headers: `Deprecation` (RFC 9745) with the date it became deprecated, `Sunset`
-(RFC 8594) with the date it ends, and a `Link` with `rel="sunset"` to this section. To move to `2.0`, send
-`API-Version: 2.0` and read `balance.amount` and `balance.currency` where the client read `balance` and
-`currency`.
+answer under `/api/` says so in its headers: `Deprecation` (RFC 9745) with the date it became deprecated,
+`Sunset` (RFC 8594) with the date it ends, and a `Link` with `rel="sunset"` to this section. To move to
+`2.0`, send `API-Version: 2.0` and read `balance.amount` and `balance.currency` where the client read
+`balance` and `currency`.
 
 ## Decisions
 
