@@ -2,6 +2,10 @@ package ghostek.ironvault.statement;
 
 import ghostek.ironvault.statement.dto.StatementResponse;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,6 +44,15 @@ public class StatementController {
                 .accepted()
                 .location(location)
                 .body(pending);
+    }
+
+    // GET /api/accounts/{iban}/statements?page=0&size=20: the collection the statements are posted to also
+    // answers GET (Tema 3), so a client that lost the Location can find them again. PagedModel puts the
+    // statements under "content" and the totals under "page" (course page 13)
+    @GetMapping("/accounts/{iban}/statements")
+    public PagedModel<StatementResponse> list(@PathVariable String iban,
+                                              @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
+        return new PagedModel<>(statementService.list(iban, pageable));
     }
 
     // GET /api/statements/{id}: 200 with its status and, once READY, its figures
