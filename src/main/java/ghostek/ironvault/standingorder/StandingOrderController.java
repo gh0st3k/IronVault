@@ -121,6 +121,25 @@ public class StandingOrderController {
         return ResponseEntity.noContent().build();
     }
 
+    // GET /api/standing-orders/{id}: 200 with the order, the URL the Location of POST points to
+    @Operation(summary = "Get a standing order by id",
+            description = "The URL the Location of its creation points to. A cancelled order is read too, with cancelledAt. The owner of its account or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Standing order found",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = StandingOrderResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The order is not the caller's (also for an id that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No standing order with that id (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping("/standing-orders/{id}")
+    public StandingOrderResponse getById(@Parameter(description = "Id of the standing order", example = "1")
+                                         @PathVariable Long id) {
+        return standingOrderService.getById(id);
+    }
+
     // DELETE /api/standing-orders/{id}: 204, also when it was already cancelled (DELETE is idempotent)
     @Operation(summary = "Cancel a standing order",
             description = "The order stays as a record with cancelledAt and is never paid again. Cancelling it twice is 204 too. The owner of its account or an admin.")

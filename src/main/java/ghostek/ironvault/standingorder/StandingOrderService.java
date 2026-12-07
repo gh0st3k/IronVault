@@ -85,6 +85,17 @@ public class StandingOrderService {
                 .toList();
     }
 
+    // The order behind the Location of create. The rule of cancelling it: the owner or an admin, and a customer
+    // gets 403 even for an unknown id. A cancelled order is read too, with its cancelledAt: the row stays, so its
+    // URL keeps answering. The transaction is needed because the response reads the IBAN of the LAZY account
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN') or @standingOrderAccess.isOwner(#id, authentication)")
+    public StandingOrderResponse getById(Long id) {
+        return standingOrderRepository.findById(id)
+                .map(StandingOrderResponse::from)
+                .orElseThrow(() -> new ResourceNotFoundException("Standing order " + id + " not found"));
+    }
+
     // Cancelling keeps the row, so the last run stays visible. Already cancelled: nothing changes and the
     // answer is the same, so repeating the DELETE is safe
     @Transactional
