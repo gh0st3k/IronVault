@@ -2,8 +2,18 @@ package ghostek.ironvault.card;
 
 import ghostek.ironvault.card.dto.CardResponse;
 import ghostek.ironvault.card.dto.CardStatusRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,13 +32,33 @@ import java.util.List;
 // "/api" only: cards are issued under their account but read by their own id, two different paths
 @RequestMapping("/api")
 @RequiredArgsConstructor
+// @Tag groups the endpoints of the class under one heading in the API docs (course page 25)
+@Tag(name = "Cards", description = "Issue debit cards and block, unblock or cancel them")
 public class CardController {
+
+    private static final String PROBLEM = "application/problem+json";
 
     private final CardService cardService;
 
     // POST /api/accounts/{iban}/cards: no body, the server decides number, expiry and limit
+    @Operation(summary = "Issue a debit card",
+            description = "No body: the bank chooses the number, the expiry (four years) and the daily limit. The answer shows only the last four digits. The owner of the account or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Card issued. Location points to it",
+                    headers = @Header(name = "Location", description = "URL of the card, /api/cards/{id}"),
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = CardResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the account (also for an IBAN that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No account with that IBAN (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "The account is not active",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @PostMapping("/accounts/{iban}/cards")
-    public ResponseEntity<CardResponse> issue(@PathVariable String iban) {
+    public ResponseEntity<CardResponse> issue(
+            @Parameter(description = "IBAN of the account", example = "ES8099990001450000000001") @PathVariable String iban) {
         CardResponse created = cardService.issue(iban);
 
         // 201 Created + Location. The card lives at /api/cards/{id}, not under the request URL,
@@ -45,21 +75,64 @@ public class CardController {
     }
 
     // GET /api/accounts/{iban}/cards: 200 with the list, [] when the account has none
+    @Operation(summary = "List the cards of an account",
+            description = "The owner of the account or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The cards, [] when there are none",
+                    content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = CardResponse.class)))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the account (also for an IBAN that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No account with that IBAN (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @GetMapping("/accounts/{iban}/cards")
-    public List<CardResponse> listByAccount(@PathVariable String iban) {
+    public List<CardResponse> listByAccount(
+            @Parameter(description = "IBAN of the account", example = "ES8099990001450000000001") @PathVariable String iban) {
         return cardService.listByAccount(iban);
     }
 
     // GET /api/cards/{id}: 200 with the card, or 404 as ProblemDetail
+    @Operation(summary = "Get a card by id",
+            description = "The owner of its account or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Card found",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = CardResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the card (also for an id that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No card with that id (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @GetMapping("/cards/{id}")
-    public CardResponse getById(@PathVariable Long id) {
+    public CardResponse getById(
+            @Parameter(description = "Id of the card", example = "1") @PathVariable Long id) {
         return cardService.getById(id);
     }
 
     // PUT /api/cards/{id}/status: 200 with the card. @Valid answers 400 if status is missing, and Jackson
     // answers 400 for a value that is not a CardStatus. A change the rules forbid is a 409
+    @Operation(summary = "Change a card's status",
+            description = "ACTIVE and BLOCKED go back and forth, CANCELLED is final. The same status again changes nothing. The owner of its account or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The card with its new status",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = CardResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Missing or unknown status",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the card (also for an id that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No card with that id (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "The card is cancelled",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @PutMapping("/cards/{id}/status")
-    public CardResponse changeStatus(@PathVariable Long id, @Valid @RequestBody CardStatusRequest request) {
+    public CardResponse changeStatus(
+            @Parameter(description = "Id of the card", example = "1") @PathVariable Long id, @Valid @RequestBody CardStatusRequest request) {
         return cardService.changeStatus(id, request.status());
     }
 }

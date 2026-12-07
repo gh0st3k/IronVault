@@ -2,8 +2,18 @@ package ghostek.ironvault.standingorder;
 
 import ghostek.ironvault.standingorder.dto.StandingOrderRequest;
 import ghostek.ironvault.standingorder.dto.StandingOrderResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,13 +32,34 @@ import java.util.List;
 // "/api" only: orders are created under their account but reached by their own id, two different paths
 @RequestMapping("/api")
 @RequiredArgsConstructor
+// @Tag groups the endpoints of the class under one heading in the API docs (course page 25)
+@Tag(name = "Standing orders", description = "Monthly payments from an account, paid on their day by a job")
 public class StandingOrderController {
+
+    private static final String PROBLEM = "application/problem+json";
 
     private final StandingOrderService standingOrderService;
 
     // POST /api/accounts/{iban}/standing-orders: @Valid answers 400 with the field errors before the service
+    @Operation(summary = "Set up a standing order",
+            description = "A payment of the same amount to the same IBAN every month, on dayOfMonth (1 to 28, so every month has it). nextRunOn is today when the day matches. The owner only: an admin gets 403.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Created; Location points to /api/standing-orders/{id}",
+                    headers = @Header(name = "Location", description = "URL of the new standing order"),
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = StandingOrderResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Invalid field, invalid destination IBAN, or the same account as destination",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The account is not the caller's",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "The account is closed",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @PostMapping("/accounts/{iban}/standing-orders")
-    public ResponseEntity<StandingOrderResponse> create(@PathVariable String iban,
+    public ResponseEntity<StandingOrderResponse> create(
+            @Parameter(description = "IBAN of the account that pays", example = "ES8099990001450000000001")
+            @PathVariable String iban,
                                                         @Valid @RequestBody StandingOrderRequest request) {
         StandingOrderResponse created = standingOrderService.create(iban, request);
 
@@ -42,14 +73,40 @@ public class StandingOrderController {
     }
 
     // GET /api/accounts/{iban}/standing-orders: 200 with the active orders, [] when there are none
+    @Operation(summary = "List the active standing orders of an account",
+            description = "Oldest first, each with its next and last run; [] when there is none. The owner or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The active orders",
+                    content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = StandingOrderResponse.class)))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The account is not the caller's",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No account with that IBAN (admin)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @GetMapping("/accounts/{iban}/standing-orders")
-    public List<StandingOrderResponse> listByAccount(@PathVariable String iban) {
+    public List<StandingOrderResponse> listByAccount(
+            @Parameter(description = "IBAN of the account", example = "ES8099990001450000000001")
+            @PathVariable String iban) {
         return standingOrderService.listByAccount(iban);
     }
 
     // DELETE /api/standing-orders/{id}: 204, also when it was already cancelled (DELETE is idempotent)
+    @Operation(summary = "Cancel a standing order",
+            description = "The order stays as a record with cancelledAt and is never paid again. Cancelling it twice is 204 too. The owner of its account or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Cancelled, or it already was"),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The order is not the caller's",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No standing order with that id (admin)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
     @DeleteMapping("/standing-orders/{id}")
-    public ResponseEntity<Void> cancel(@PathVariable Long id) {
+    public ResponseEntity<Void> cancel(@Parameter(description = "Id of the standing order", example = "1")
+                                       @PathVariable Long id) {
         standingOrderService.cancel(id);
         return ResponseEntity.noContent().build();
     }
