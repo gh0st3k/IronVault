@@ -49,6 +49,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final RequestMatcher STATEMENT =
             PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/accounts/{iban}/statements");
 
+    // Not a standard header, but the name course page 30 uses
+    private static final String REMAINING = "X-Rate-Limit-Remaining";
+
     // One token bucket per client and route. The buckets live in this instance's memory: with several
     // instances of the API each would count on its own, and a shared store (Redis, for example) would be needed.
     // A Caffeine cache as on course page 30, so a client idle for an hour is forgotten instead of kept forever
@@ -102,6 +105,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             bucket = bucket("transfer:" + caller(request), transfersPerMinute);
         }
         ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
+        // The requests left after this one, as course page 30 shows. Set before the chain goes on: once the
+        // controller has written the body, the headers may already be sent
+        response.setHeader(REMAINING, String.valueOf(probe.getRemainingTokens()));
         if (probe.isConsumed()) {
             chain.doFilter(request, response);
             return;
