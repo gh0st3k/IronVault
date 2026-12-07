@@ -65,6 +65,16 @@ public class StatementCalculator {
                 .ifPresent(statement -> statement.setStatus(StatementStatus.FAILED));
     }
 
+    // For StatementCleanupJob: a statement still PENDING long after it was asked for lost its job (the
+    // application stopped before it ran), so it ends FAILED and the client can ask again. A job finishing at
+    // this very moment may still win and leave it READY; it had been waiting for minutes, so no lock
+    @Transactional
+    public int failPendingCreatedBefore(OffsetDateTime before) {
+        List<Statement> stuck = statementRepository.findByStatusAndCreatedAtBefore(StatementStatus.PENDING, before);
+        stuck.forEach(statement -> statement.setStatus(StatementStatus.FAILED));
+        return stuck.size();
+    }
+
     private Statement findStatement(Long id) {
         return statementRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Statement " + id + " not found"));
