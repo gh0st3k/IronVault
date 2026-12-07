@@ -23,6 +23,9 @@ completed transfers.
 ## Architecture
 
 ```mermaid
+---
+title: Who calls whom
+---
 flowchart LR
     subgraph clients["Clients"]
         direction TB
