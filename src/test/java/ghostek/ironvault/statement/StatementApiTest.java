@@ -24,6 +24,7 @@ import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -343,6 +344,78 @@ class StatementApiTest {
     void list_unknownIban_asAdmin_returns404() throws Exception {
         mockMvc.perform(get("/api/accounts/{iban}/statements", "ES0000000000000000000000").with(asAdmin()))
                 .andExpect(status().isNotFound());
+    }
+
+    // DELETE removes the row: afterwards the statement is not there, as for an id that never was
+    @Test
+    void delete_ownerReadyStatement_returns204AndItIsGone() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        String location = requestStatement(ana, iban);
+        pollUntilDone(ana, location);
+
+        mockMvc.perform(delete(location).with(asCustomer(ana)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/accounts/{iban}/statements", iban).with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty());
+        mockMvc.perform(get(location).with(asCustomer(ana))).andExpect(status().isForbidden());
+        mockMvc.perform(get(location).with(asAdmin())).andExpect(status().isNotFound());
+        mockMvc.perform(delete(location).with(asAdmin())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void delete_asAdmin_returns204() throws Exception {
+        long ana = registerCustomer();
+        String location = requestStatement(ana, openAccount(ana));
+        pollUntilDone(ana, location);
+
+        mockMvc.perform(delete(location).with(asAdmin()))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void delete_failedStatement_returns204() throws Exception {
+        long ana = registerCustomer();
+        Statement failed = saveWithStatus(openAccount(ana), YearMonth.now(ZoneOffset.UTC), StatementStatus.FAILED);
+
+        mockMvc.perform(delete("/api/statements/{id}", failed.getId()).with(asCustomer(ana)))
+                .andExpect(status().isNoContent());
+    }
+
+    // Its job is about to write the figures: wait until it is READY or FAILED
+    @Test
+    void delete_pendingStatement_returns409AndKeepsIt() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        Statement pending = savePending(iban, YearMonth.now(ZoneOffset.UTC));
+
+        mockMvc.perform(delete("/api/statements/{id}", pending.getId()).with(asCustomer(ana)))
+                .andExpect(status().isConflict());
+
+        assertThat(statementRepository.findById(pending.getId())).isPresent();
+    }
+
+    @Test
+    void delete_anotherCustomerOrNoToken_returns403Or401AndKeepsIt() throws Exception {
+        long ana = registerCustomer();
+        Statement failed = saveWithStatus(openAccount(ana), YearMonth.now(ZoneOffset.UTC), StatementStatus.FAILED);
+
+        mockMvc.perform(delete("/api/statements/{id}", failed.getId()).with(asCustomer(registerCustomer())))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/statements/{id}", failed.getId()))
+                .andExpect(status().isUnauthorized());
+
+        assertThat(statementRepository.findById(failed.getId())).isPresent();
+    }
+
+    private Statement saveWithStatus(String iban, YearMonth month, StatementStatus status) {
+        Statement statement = new Statement();
+        statement.setAccount(accountRepository.findByIban(iban).orElseThrow());
+        statement.setMonth(month.atDay(1));
+        statement.setStatus(status);
+        return statementRepository.save(statement);
     }
 
     private Statement savePending(String iban, YearMonth month) {

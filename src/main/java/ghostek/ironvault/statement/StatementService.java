@@ -2,6 +2,7 @@ package ghostek.ironvault.statement;
 
 import ghostek.ironvault.account.Account;
 import ghostek.ironvault.account.AccountService;
+import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.statement.dto.StatementResponse;
@@ -78,5 +79,20 @@ public class StatementService {
         return statementRepository.findById(id)
                 .map(StatementResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Statement " + id + " not found"));
+    }
+
+    // A statement is a report the bank can build again at any time, so its owner may delete it, and the row really
+    // goes. That is why a second DELETE is 404 and not 204 as closing an account: there the record stays and keeps
+    // answering, here nothing is left to answer for. A PENDING one is refused: its job is about to write the figures.
+    // If the job was lost, the cleanup turns it FAILED after a few minutes and it can be deleted then
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN') or @statementAccess.isOwner(#id, authentication)")
+    public void delete(Long id) {
+        Statement statement = statementRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Statement " + id + " not found"));
+        if (statement.getStatus() == StatementStatus.PENDING) {
+            throw new BusinessRuleException("Statement " + id + " is still being built and cannot be deleted");
+        }
+        statementRepository.delete(statement);
     }
 }

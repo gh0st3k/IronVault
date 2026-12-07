@@ -16,6 +16,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -115,5 +116,26 @@ public class StatementController {
     public StatementResponse getById(
             @Parameter(description = "Id of the statement", example = "1") @PathVariable Long id) {
         return statementService.getById(id);
+    }
+
+    // DELETE /api/statements/{id}: 204 with no body. The row is removed, so the statement is not there any more
+    @Operation(summary = "Delete a statement",
+            description = "Removes a READY or FAILED statement; the bank can build it again at any time. Afterwards the id is unknown, so a second DELETE is 404 for an admin. The owner of its account or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Deleted, no body"),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the statement (also for an id that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No statement with that id (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "The statement is still PENDING",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @DeleteMapping("/statements/{id}")
+    public ResponseEntity<Void> delete(
+            @Parameter(description = "Id of the statement", example = "1") @PathVariable Long id) {
+        statementService.delete(id);
+        return ResponseEntity.noContent().build();
     }
 }

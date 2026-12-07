@@ -302,6 +302,11 @@ Authorization: Bearer {{token}}
 GET http://localhost:8080/api/accounts/ES8099990001450000000001/statements?page=0&size=20
 Authorization: Bearer {{token}}
 
+### Delete statement 1: 204, the row is gone. Again: 404 for an admin, 403 for a customer, as an id that never was.
+# A PENDING statement: 409
+DELETE http://localhost:8080/api/statements/1
+Authorization: Bearer {{token}}
+
 ### History of Ana's first account, page by page: newest first, 20 per page by default (100 at most).
 # Filters with Query by Example: type exact, description contains, whatever the case. Owner or admin
 GET http://localhost:8080/api/accounts/ES8099990001450000000001/transactions?page=0&size=10&type=WITHDRAWAL&description=cash
