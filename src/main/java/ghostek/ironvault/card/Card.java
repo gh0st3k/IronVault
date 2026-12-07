@@ -49,4 +49,11 @@ public class Card {
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    // Optimistic locking, as on Account: Hibernate adds 1 on every change and "WHERE version = ?" to the update,
+    // so of two changes at the same moment the second fails (409) instead of overwriting the first. It is also
+    // the ETag of GET /api/cards/{id}
+    @Version
+    @Column(nullable = false)
+    private Long version;
 }

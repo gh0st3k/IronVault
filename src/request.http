@@ -179,6 +179,12 @@ Authorization: Bearer {{token}}
 GET http://localhost:8080/api/cards/1
 Authorization: Bearer {{token}}
 
+### Read card 1 again with the ETag of the last answer: 304 with no body while the card has not changed, 200 with
+# the card and a new ETag once it has (a status change, a new limit, the expiry job)
+GET http://localhost:8080/api/cards/1
+Authorization: Bearer {{token}}
+If-None-Match: "0"
+
 ### Every card of customer 1, of all their accounts: 200 in id order, cancelled ones too, each with its accountIban.
 # [] without cards. Another customer gets 403; an admin 404 for an unknown customer
 GET http://localhost:8080/api/customers/1/cards
