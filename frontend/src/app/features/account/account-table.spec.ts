@@ -20,10 +20,9 @@ describe('AccountTable', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
   });
 
-  async function render(accounts: AccountResponse[], linked = true): Promise<HTMLElement[]> {
+  async function render(accounts: AccountResponse[]): Promise<HTMLElement[]> {
     const fixture = TestBed.createComponent(AccountTable);
     fixture.componentRef.setInput('accounts', accounts);
-    fixture.componentRef.setInput('linked', linked);
     await fixture.whenStable();
     return Array.from(fixture.nativeElement.querySelectorAll('.account'));
   }
@@ -46,13 +45,6 @@ describe('AccountTable', () => {
     const [row] = await render([account({})]);
 
     expect(row.querySelector('a')?.getAttribute('href')).toBe('/accounts/ES8099990001450000000001');
-  });
-
-  it('shows the accounts without links when read only', async () => {
-    const [row] = await render([account({})], false);
-
-    expect(row.querySelector('a')).toBeNull();
-    expect(row.querySelector('.iban')?.textContent?.trim()).toBe('ES80 9999 0001 4500 0000 0001');
   });
 
   it('puts closed accounts last, dimmed', async () => {
