@@ -1,5 +1,6 @@
 package ghostek.ironvault.card;
 
+import ghostek.ironvault.card.dto.CardPaymentFeed;
 import ghostek.ironvault.card.dto.CardPaymentRequest;
 import ghostek.ironvault.card.dto.CardPaymentResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -11,6 +12,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
@@ -23,6 +26,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -88,6 +92,33 @@ public class CardPaymentController {
             @Parameter(description = "Id of the card", example = "1") @PathVariable Long id,
             @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
         return new PagedModel<>(cardPaymentService.list(id, pageable));
+    }
+
+    // GET /api/cards/{id}/payments/feed?cursor=<id>&limit=20: the payments read with a cursor. @Min/@Max on the
+    // parameter: Spring MVC validates it itself and answers 400 when it fails, as in the audit log's feed.
+    // A literal path wins over the {paymentId} template, so "feed" is never read as a payment id
+    @Operation(summary = "Read the payments of a card with a cursor",
+            description = "Newest first. Send the nextCursor of the last answer as cursor to get the older payments; nextCursor is null on the last page. New payments never shift a page. The owner of the card or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Payments and the cursor of the next page",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = CardPaymentFeed.class))),
+            @ApiResponse(responseCode = "400", description = "limit is not between 1 and 100",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the card (also for a card that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No card with that id (admin)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping("/feed")
+    public CardPaymentFeed feed(
+            @Parameter(description = "Id of the card", example = "1") @PathVariable Long id,
+            @Parameter(description = "Id of the last payment already received; omit it for the newest", example = "41")
+            @RequestParam(required = false) Long cursor,
+            @Parameter(description = "Payments to return, from 1 to 100", example = "20")
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
+        return cardPaymentService.feed(id, cursor, limit);
     }
 
     // GET /api/cards/{id}/payments/{paymentId}: the URL the Location points to
