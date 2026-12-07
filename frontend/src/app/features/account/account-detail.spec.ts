@@ -457,6 +457,23 @@ describe('AccountDetail', () => {
         await settle();
       });
 
+      it('says in the snack bar that the first one was not closed when it is refused', async () => {
+        await closeFirstThenOpenOther();
+
+        firstClosing().flush(
+          { title: 'Conflict', status: 409, detail: 'The balance must be zero to close' },
+          { status: 409, statusText: 'Conflict' },
+        );
+        await settle();
+
+        const snackBar = await screen.getHarness(MatSnackBarHarness);
+        expect(await snackBar.getMessage()).toBe(
+          'Account ES80 9999 0001 4500 0000 0001 was not closed. The balance must be zero to close',
+        );
+        expect(page().querySelector('[role="alert"]')).toBeNull();
+        expect(page().querySelector('h1')?.textContent?.trim()).toBe('ES53 9999 0001 4500 0000 0002');
+      });
+
       it('stays on the other account when the first one is closed', async () => {
         await closeFirstThenOpenOther();
 

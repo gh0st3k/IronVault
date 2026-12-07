@@ -141,8 +141,9 @@ export class AccountDetail {
       });
   }
 
-  // The answer may come after the page has moved on to another account. Only the snack bar still
-  // reports it; the problem, the busy button and the way back to the list belong to that account
+  // The answer may come after the page has moved on to another account. Then only the snack bar
+  // reports it, a refusal too; the problem, the busy button and the way back to the list belong to
+  // the account now on the page
   private async close(account: AccountResponse): Promise<void> {
     const stillShown = () => this.iban() === account.iban;
     this.problem.set('');
@@ -158,6 +159,12 @@ export class AccountDetail {
     } catch (error) {
       if (stillShown()) {
         this.problem.set(problemMessage(error));
+      } else {
+        this.snackBar.open(
+          `Account ${formatIban(account.iban)} was not closed. ${problemMessage(error)}`,
+          'Dismiss',
+          { duration: 8000 },
+        );
       }
     } finally {
       if (stillShown()) {
