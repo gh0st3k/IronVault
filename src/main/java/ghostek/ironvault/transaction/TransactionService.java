@@ -40,6 +40,7 @@ public class TransactionService {
     public TransactionResponse deposit(String iban, MovementRequest request) {
         Account account = accountService.getEntityByIban(iban);
         requireActive(account);
+        requireRoomFor(account, amountOf(request));
 
         // No save(): the account is managed, so Hibernate writes the new balance when the transaction commits
         account.setBalance(account.getBalance().add(amountOf(request)));
@@ -128,6 +129,18 @@ public class TransactionService {
     @Transactional(readOnly = true)
     public List<Transaction> movementsBetween(Long accountId, OffsetDateTime from, OffsetDateTime to) {
         return transactionRepository.findByAccountIdAndCreatedAtBetweenOrderByIdAsc(accountId, from, to);
+    }
+
+    // A balance above this does not fit NUMERIC(19,2): PostgreSQL would refuse the write and the client would
+    // get a 500 for something it did. Only money coming in can pass it, so withdrawals need no check
+    private static final BigDecimal LARGEST_BALANCE = new BigDecimal("99999999999999999.99");
+
+    // Refused before anything is written (409), like insufficient funds is refused before a withdrawal.
+    // Package-private for TransferService, which checks the destination of a transfer with it
+    static void requireRoomFor(Account account, BigDecimal amount) {
+        if (account.getBalance().add(amount).compareTo(LARGEST_BALANCE) > 0) {
+            throw new BusinessRuleException("Account " + account.getIban() + " cannot hold that much money");
+        }
     }
 
     // A frozen or closed account keeps its money where it is: the request is understood but breaks a rule (409)
