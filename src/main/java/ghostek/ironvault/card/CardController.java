@@ -18,6 +18,7 @@ import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -142,12 +143,14 @@ public class CardController {
         return new PagedModel<>(cardService.search(status, type, pageable));
     }
 
-    // GET /api/cards/{id}: 200 with the card, or 404 as ProblemDetail
+    // GET /api/cards/{id}: 200 with the card and its ETag, 304 when If-None-Match is that ETag, or 404 as ProblemDetail
     @Operation(summary = "Get a card by id",
-            description = "The owner of its account or an admin.")
+            description = "The owner of its account or an admin. The answer carries the card's version as an ETag; sent back in If-None-Match, the answer is 304 with no body while the card has not changed.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Card found",
+            @ApiResponse(responseCode = "200", description = "Card found. ETag is its version, to send back in If-None-Match",
+                    headers = @Header(name = "ETag", description = "Version of the card, for example \"3\""),
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = CardResponse.class))),
+            @ApiResponse(responseCode = "304", description = "The card has not changed since that ETag", content = @Content),
             @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "The caller does not own the card (also for an id that does not exist)",
@@ -156,9 +159,17 @@ public class CardController {
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
     @GetMapping("/cards/{id}")
-    public CardResponse getById(
+    public ResponseEntity<CardResponse> getById(
             @Parameter(description = "Id of the card", example = "1") @PathVariable Long id) {
-        return cardService.getById(id);
+        VersionedCard card = cardService.getById(id);
+        // HTTP caching, the explicit way of course page 22: the ETag is the card's version. When the request's
+        // If-None-Match is the same, Spring answers 304 with no body by itself. private + no-cache, not the
+        // course's public max-age: a browser may keep the bank data of one customer but must ask before using it,
+        // and no shared cache keeps it
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noCache().cachePrivate())
+                .eTag(String.valueOf(card.version()))
+                .body(card.card());
     }
 
     // PUT /api/cards/{id}/status: 200 with the card. @Valid answers 400 if status is missing, and Jackson
