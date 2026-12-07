@@ -14,6 +14,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Limit;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -24,8 +25,11 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-// The credit itself, without HTTP: the amount is set here, since the rest of the suite runs with 0
+// The credit itself, without HTTP: the amount is set here, since the rest of the suite runs with 0. Same
+// annotations and properties as WelcomeCreditApiTest, so both reuse one application context: every extra context
+// keeps its own pool of database connections open until the end of the run
 @SpringBootTest(properties = "app.welcome-credit.amount=1000.00")
+@AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class WelcomeCreditTest {
 

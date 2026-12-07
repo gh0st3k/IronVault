@@ -67,9 +67,13 @@ class CustomerControllerTest {
     @MockitoBean
     private CustomerService customerService;
 
+    // Registration goes through CustomerRegistration, which also gives the welcome credit
+    @MockitoBean
+    private CustomerRegistration customerRegistration;
+
     @Test
     void createCustomer_validBody_returns201WithLocationOfTheNewId() throws Exception {
-        when(customerService.registerCustomer(any())).thenReturn(new CustomerResponse(7L, "Ana", null));
+        when(customerRegistration.register(any())).thenReturn(new CustomerResponse(7L, "Ana", null));
 
         mockMvc.perform(post("/api/customers").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isCreated())
@@ -87,7 +91,7 @@ class CustomerControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.firstName").value("First name is required"));
 
-        verify(customerService, never()).registerCustomer(any());
+        verify(customerRegistration, never()).register(any());
     }
 
     // Broken JSON and an unknown document type fail while Jackson reads the body, before @Valid even runs
@@ -98,7 +102,7 @@ class CustomerControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
 
-        verify(customerService, never()).registerCustomer(any());
+        verify(customerRegistration, never()).register(any());
     }
 
     // GET by id is only for the customer themselves or an admin: it shows the whole record, for the profile
