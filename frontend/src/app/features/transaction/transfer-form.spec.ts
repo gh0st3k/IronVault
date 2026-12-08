@@ -25,8 +25,9 @@ import { TransferForm } from './transfer-form';
 class Blank {}
 
 const MAIN = 'ES8099990001450000000001';
-const SAVINGS = 'ES2799990001450000000003';
-const FROZEN = 'ES0499990001450000000004';
+// Real check digits: the IBAN field checks them before the review
+const SAVINGS = 'ES2699990001450000000003';
+const FROZEN = 'ES9699990001450000000004';
 const FRIEND = 'ES5399990001450000000002';
 
 function account(iban: string, overrides: Partial<AccountResponse> = {}): AccountResponse {
@@ -103,10 +104,23 @@ describe('TransferForm', () => {
     await (await loader.getHarness(MatInputHarness.with({ selector }))).setValue(value);
   }
 
+  // The amount field is the app's own control, not a Material input: typed like a browser does
+  async function typeAmount(value: string): Promise<void> {
+    const input = page().querySelector<HTMLInputElement>('iv-amount-field input')!;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('blur'));
+    await harness.fixture.whenStable();
+  }
+
   async function fillIn(to: string, amount: string, description = ''): Promise<void> {
-    await type('.to-iban', to);
-    await type('.amount', amount);
+    await typeAmount(amount);
+    await type('.to-iban input', to);
     await type('.description', description);
+  }
+
+  function amountError(): string | undefined {
+    return page().querySelector('iv-amount-field .error')?.textContent?.trim();
   }
 
   async function press(text: string | RegExp): Promise<void> {
@@ -130,7 +144,7 @@ describe('TransferForm', () => {
   }
 
   async function sendAndCatch(): Promise<TestRequest> {
-    await press('Send');
+    await press(/^Send/);
     return backend.expectOne('/api/transfers');
   }
 
@@ -140,7 +154,9 @@ describe('TransferForm', () => {
 
     streams.last.push(transferEvent('received', FRIEND, SAVINGS));
 
-    await eventually(() => backend.expectOne('/api/customers/42/accounts').flush(myAccounts(145.5)));
+    await eventually(() =>
+      backend.expectOne('/api/customers/42/accounts').flush(myAccounts(145.5)),
+    );
     await settle();
     await from.open();
     const options = await from.getOptions();
@@ -159,7 +175,7 @@ describe('TransferForm', () => {
 
   it('sends only from active accounts, starting with the one in the address', async () => {
     const from = await loader.getHarness(MatSelectHarness);
-    expect(await from.getValueText()).toContain('ES27 9999 0001 4500 0000 0003');
+    expect(await from.getValueText()).toBe('Savings · ••0003');
 
     await from.open();
     const options = await from.getOptions();
@@ -172,7 +188,7 @@ describe('TransferForm', () => {
     await press('Review transfer');
 
     const review = page().querySelector('.review')?.textContent ?? '';
-    expect(review).toContain('ES27 9999 0001 4500 0000 0003');
+    expect(review).toContain('ES26 9999 0001 4500 0000 0003');
     expect(review).toContain('ES53 9999 0001 4500 0000 0002');
     expect(review).toContain('€20.00');
     const request = await sendAndCatch();
@@ -247,7 +263,9 @@ describe('TransferForm', () => {
     backend.expectOne('/api/customers/42/accounts').flush(myAccounts(100.5));
     await harness.fixture.whenStable();
 
-    expect(await (await loader.getHarness(MatSelectHarness)).getValueText()).toContain('€100.50');
+    expect(page().querySelector('iv-amount-field .balance')?.textContent?.trim()).toBe(
+      'Balance €100.50',
+    );
   });
 
   it('uses a new key once the details change', async () => {
@@ -258,7 +276,7 @@ describe('TransferForm', () => {
     await settle();
 
     await press('Change details');
-    await type('.amount', '25');
+    await typeAmount('25');
     await press('Review transfer');
     const second = await sendAndCatch();
 
@@ -306,16 +324,42 @@ describe('TransferForm', () => {
     expect(page().querySelector('.to-iban')).not.toBeNull();
   });
 
-  it('refuses a receiving IBAN of only spaces before the review', async () => {
-    await fillIn('   ', '20');
+  it('lists what is missing on top of the details and moves the focus there', async () => {
+    await press('Review transfer');
+
+    const summary = page().querySelector<HTMLElement>('iv-error-summary [role="group"]')!;
+    expect(summary.textContent).toContain('Enter an amount.');
+    expect(summary.textContent).toContain('Enter the IBAN of the account that receives the money.');
+    expect(document.activeElement).toBe(summary);
+    expect(page().querySelector('.review')).toBeNull();
+  });
+
+  it('checks the check digits of the receiving IBAN before the review', async () => {
+    await fillIn('ES53 9999 0001 4500 0000 0003', '20');
+
+    await press('Review transfer');
+
+    const to = await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: 'To IBAN' }));
+    expect(await to.getTextErrors()).toEqual(['This IBAN is not valid. Check each character.']);
+    expect(page().querySelector('.review')).toBeNull();
+  });
+
+  it('refuses to send to the account the money leaves', async () => {
+    await fillIn(SAVINGS, '20');
 
     await press('Review transfer');
 
     const to = await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: 'To IBAN' }));
     expect(await to.getTextErrors()).toEqual([
-      'Enter an IBAN such as ES91 2100 0418 4502 0005 1332.',
+      'Choose an account other than the one you send from.',
     ]);
-    expect(page().querySelector('.review')).toBeNull();
+  });
+
+  it('shows the amount large, in the currency of the account, with its balance under it', async () => {
+    expect(page().querySelector('iv-amount-field .symbol')?.textContent?.trim()).toBe('€');
+    expect(page().querySelector('iv-amount-field .balance')?.textContent?.trim()).toBe(
+      'Balance €120.50',
+    );
   });
 
   it('refuses an amount with three decimals before sending anything', async () => {
@@ -323,9 +367,27 @@ describe('TransferForm', () => {
 
     await press('Review transfer');
 
-    const amount = await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: 'Amount' }));
-    expect(await amount.getTextErrors()).toEqual(['Use at most 2 decimals.']);
+    expect(amountError()).toBe('Use at most 2 decimals.');
     expect(page().querySelector('.review')).toBeNull();
     backend.expectNone('/api/transfers');
+  });
+
+  it('says how much the Send button sends, and focuses the check and then the receipt', async () => {
+    await fillIn(FRIEND, '20');
+    await press('Review transfer');
+
+    expect(document.activeElement).toBe(page().querySelector('#review-title'));
+    const request = await sendAndCatch();
+    request.flush(SENT, { status: 201, statusText: 'Created' });
+    await settle();
+    backend.expectOne(`/api/accounts/${SAVINGS}`).flush(account(SAVINGS));
+    await harness.fixture.whenStable();
+
+    expect(document.activeElement).toBe(page().querySelector('#done-title'));
+    const links = [...page().querySelectorAll<HTMLAnchorElement>('.done a')];
+    expect(links.map((link) => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
+      ['View movement', `/transactions?iban=${SAVINGS}`],
+      ['Done', `/accounts/${SAVINGS}`],
+    ]);
   });
 });

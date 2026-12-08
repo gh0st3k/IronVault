@@ -1,5 +1,6 @@
-import { Component, inject, LOCALE_ID, signal } from '@angular/core';
-import { form, FormField, FormRoot, maxLength } from '@angular/forms/signals';
+import { HttpErrorResponse } from '@angular/common/http';
+import { afterNextRender, Component, inject, Injector, LOCALE_ID, signal } from '@angular/core';
+import { form, FormField, FormRoot, maxLength, TreeValidationResult } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -10,7 +11,8 @@ import {
   MatDialogTitle,
 } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
-import { MatError, MatFormField, MatHint, MatInput, MatLabel } from '@angular/material/input';
+import { MatError, MatFormField, MatInput, MatLabel } from '@angular/material/input';
+import { AmountField } from '../../shared/amount-field';
 import { formatIban } from '../../shared/iban-pipe';
 import { amountRules, toAmount } from './amount';
 import { MovementRequest, TransactionResponse } from './models';
@@ -21,6 +23,8 @@ export interface MovementData {
   readonly iban: string;
   readonly currency: string;
   readonly kind: 'deposit' | 'withdrawal';
+  // What the account holds now, shown under the amount
+  readonly balance?: number;
 }
 
 // A deposit into or a withdrawal from one account. The dialog closes with the movement the API made,
@@ -28,6 +32,7 @@ export interface MovementData {
 @Component({
   selector: 'iv-movement-dialog',
   imports: [
+    AmountField,
     FormField,
     FormRoot,
     MatButton,
@@ -37,7 +42,6 @@ export interface MovementData {
     MatDialogTitle,
     MatError,
     MatFormField,
-    MatHint,
     MatIcon,
     MatInput,
     MatLabel,
@@ -49,15 +53,16 @@ export interface MovementData {
     }
 
     .amount {
-      font-variant-numeric: tabular-nums;
-      text-align: end;
+      margin-bottom: var(--iv-space-5);
     }
   `,
 })
 export class MovementDialog {
   private readonly api = inject(TransactionApi);
   private readonly locale = inject(LOCALE_ID);
-  private readonly dialogRef = inject<MatDialogRef<MovementDialog, TransactionResponse>>(MatDialogRef);
+  private readonly injector = inject(Injector);
+  private readonly dialogRef =
+    inject<MatDialogRef<MovementDialog, TransactionResponse>>(MatDialogRef);
   protected readonly data = inject<MovementData>(MAT_DIALOG_DATA);
 
   protected readonly deposit = this.data.kind === 'deposit';
@@ -76,7 +81,7 @@ export class MovementDialog {
 
   // While the request runs the dialog cannot be dismissed: the money may move, and only the closing
   // with the movement tells the page to read the account again
-  private async send(): Promise<undefined> {
+  private async send(): Promise<TreeValidationResult> {
     this.problem.set('');
     this.dialogRef.disableClose = true;
     const { amount, description } = this.movement();
@@ -90,7 +95,16 @@ export class MovementDialog {
         : await this.api.withdraw(this.data.iban, request);
       this.dialogRef.close(done);
     } catch (error) {
-      this.problem.set(moneyProblem(error, this.data.currency, this.locale));
+      const message = moneyProblem(error, this.data.currency, this.locale);
+      // Not enough money is about the amount: the reason and the balance go under it, and the
+      // focus goes there to change it. Any other refusal is about the account, so it goes on top
+      if (error instanceof HttpErrorResponse && error.status === 422) {
+        afterNextRender(() => this.movementForm.amount().focusBoundControl(), {
+          injector: this.injector,
+        });
+        return { kind: 'server', message, fieldTree: this.movementForm.amount };
+      }
+      this.problem.set(message);
     } finally {
       this.dialogRef.disableClose = false;
     }
