@@ -30,6 +30,40 @@ does not show are in [`demo.http`](demo.http), numbered like the steps here.
    the laptop has the same one. The three windows and step 0 of `demo.http` are five logins: leave a minute
    between the windows and `demo.http`, so that a mistyped password is not the sixth.
 
+## Classmates try it (public run, #271)
+
+During the talk the classmates open IronVault on their phones through a Tailscale Funnel to this laptop, register
+and get the welcome credit of 1,000.00 EUR. The passwords of the demo are public in this repository, so this run
+uses its own, and nobody can log in as Ana, Bruno, Carla or the administrator.
+
+1. Set the private passwords and the limits in the shell, never in a file of the repository, and start from an
+   empty database (this replaces step 2 of "Before the class"):
+
+   ```
+   export DEMO_PASSWORD='<new password of the three customers>' ADMIN_PASSWORD='<new password of the admin>'
+   export APP_RATE_LIMIT_LOGIN_PER_MINUTE=30 APP_RATE_LIMIT_REGISTRATIONS_PER_MINUTE=30
+   docker compose --profile app down -v
+   docker compose --profile app up --build -d
+   docker compose --profile app logs api | grep "Demo data"
+   ```
+
+   Through the Funnel each visitor is counted by their own public address (the Funnel replaces any
+   `X-Forwarded-For` a client writes with the real one, and #268 reads it), but every phone on the faculty
+   Wi-Fi shares one address, and registering logs in at once: hence 30 a minute for this run.
+2. The same passwords for `demo.http`: copy `docs/http-client.env.json` to
+   `docs/http-client.private.env.json` (git ignores it), write the two new passwords there, and pick the
+   environment `demo`. The windows A, B and C log in with them too.
+3. Open the tunnel and check it from a phone on mobile data, not on the laptop's network:
+
+   ```
+   tailscale funnel --bg 4200
+   ```
+
+   The address is https://kyros.tail7bb590.ts.net/: the landing page, `Register`, and after registering an
+   account with 1,000.00. Window A shows the landing page at that address, not at localhost: its QR code is
+   drawn from the address the page is served from, so the projector shows the public one.
+4. After the talk: `tailscale funnel reset`, then `docker compose --profile app down`. Nothing stays public.
+
 ## The data
 
 Password of the three customers: `IronVault-Demo-26`. Administrator: `admin@ironvault.example` /
@@ -181,7 +215,10 @@ by the freeze:
   gRPC as for REST, with the same login token in the `authorization` metadata. *Page 28.*
 - rate limiting (#65), always last: the fifth way to cheat the bank, guessing a password. Six wrong logins
   and the sixth is 429 with `Retry-After`. It blocks logins from the laptop for up to a minute, which is why
-  it goes at the end. *Page 30.*
+  it goes at the end. In the public run the limit is 30, so send the 31 attempts from a terminal:
+  `for i in $(seq 31); do curl -s -o /dev/null -w "%{http_code} " -H "Content-Type: application/json" -d
+  '{"email":"ana@ironvault.example","password":"not-her-password"}' localhost:8080/api/auth/login; done`.
+  *Page 30.*
 
 **N5, only with network: asking the bank in plain words** (a terminal with an MCP client). The requests of
 the MCP step are what a client sends by itself. Any client that speaks MCP over HTTP needs two things: the
@@ -240,6 +277,8 @@ IBAN, the balance with two decimals and `EUR`. The third, Bruno's IBAN with Ana'
 | The freeze button shows a problem in N5 | `demo.http` step N5 has the same request: send it as the administrator, then open the account in window A |
 | A login takes seconds | Other containers are running: stop them. Argon2id is slow on purpose, against password guessing |
 | A login answers 429 | Six logins in a minute from the laptop: wait the `Retry-After` seconds. Open sessions keep working, refreshing is not limited |
+| The Funnel address does not load on a phone | `tailscale funnel status`; if it is off, `tailscale funnel --bg 4200` again. If the faculty network blocks it, the classmates watch the projector: nothing else depends on it |
+| A classmate gets 429 when registering or logging in | Many phones on one Wi-Fi share an address: they wait the `Retry-After` seconds, or use mobile data |
 | A token expired in `demo.http` (401) | Run step 0c: new tokens without logging in again |
 | The MCP client does not answer, or cannot connect | No network, or its token is older than 15 minutes. The requests of `demo.http` step N5 are the step: they need neither |
 
