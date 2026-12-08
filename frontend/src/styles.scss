@@ -234,18 +234,19 @@ html {
     )
   );
 
-  // Square-ish buttons read as serious; the Material default is a pill
+  // Buttons are pills, as Revolut's and as the landing page's: black for the one thing to do next,
+  // outlined or plain text for the rest
   @include mat.button-overrides(
     (
       filled-container-color: var(--iv-color-iron),
       filled-label-text-color: var(--iv-color-on-media),
       outlined-label-text-color: var(--iv-color-ink),
       text-label-text-color: var(--iv-color-ink),
-      filled-container-shape: var(--iv-radius-control),
-      outlined-container-shape: var(--iv-radius-control),
-      protected-container-shape: var(--iv-radius-control),
-      text-container-shape: var(--iv-radius-control),
-      tonal-container-shape: var(--iv-radius-control),
+      filled-container-shape: var(--iv-radius-pill),
+      outlined-container-shape: var(--iv-radius-pill),
+      protected-container-shape: var(--iv-radius-pill),
+      text-container-shape: var(--iv-radius-pill),
+      tonal-container-shape: var(--iv-radius-pill),
     )
   );
 }
@@ -374,6 +375,57 @@ h3 {
 
 .mat-mdc-form-field.mat-form-field-invalid .mdc-text-field--filled {
   box-shadow: inset 0 0 0 var(--iv-focus-width) var(--mat-sys-error);
+}
+
+// The buttons that end a form or a dialog: taller than the others, the main one last. On a phone they
+// take the whole width, one under the other, so the main one sits at the bottom, under the thumb
+.iv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--iv-space-3);
+  @include mat.button-overrides(
+    (
+      filled-container-height: var(--iv-action-height),
+      outlined-container-height: var(--iv-action-height),
+      text-container-height: var(--iv-action-height),
+      filled-horizontal-padding: var(--iv-space-6),
+      text-horizontal-padding: var(--iv-space-5),
+    )
+  );
+}
+
+// A dialog spaces its buttons by itself; in these rows the gap does it
+.mat-mdc-dialog-actions.iv-actions .mat-mdc-button-base + .mat-mdc-button-base {
+  margin-inline-start: 0;
+}
+
+@media (max-width: 37.49em) {
+  .iv-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+// A button waiting for the API: a ring turns before its words, which say what is happening
+// ("Logging in"). With reduced motion it stands still and the words say it alone
+.iv-spinner {
+  display: inline-block;
+  box-sizing: border-box;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin-inline-end: var(--iv-space-2);
+  border: var(--iv-focus-width) solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.2em;
+  animation: iv-spin 0.8s linear infinite;
+}
+
+@keyframes iv-spin {
+  to {
+    transform: rotate(1turn);
+  }
 }
 
 // Nearly every field is required, so an asterisk on each is noise: the few optional fields say
