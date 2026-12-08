@@ -156,7 +156,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     // every other error; this runs outside Spring MVC, so @RestControllerAdvice cannot write it
     private void refuse(HttpServletRequest request, HttpServletResponse response, ConsumptionProbe probe)
             throws IOException {
-        long seconds = Math.max(1, TimeUnit.NANOSECONDS.toSeconds(probe.getNanosToWaitForRefill()));
+        long seconds = retryAfterSeconds(probe.getNanosToWaitForRefill());
         Map<String, Object> problem = new LinkedHashMap<>();
         problem.put("title", "Too many requests");
         problem.put("status", HttpStatus.TOO_MANY_REQUESTS.value());
@@ -167,6 +167,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
         response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(seconds));
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         jsonMapper.writeValue(response.getOutputStream(), problem);
+    }
+
+    // Rounded up: rounding down would tell a client to come back a fraction of a second too early, and a client
+    // that obeys the header would get a second 429
+    static long retryAfterSeconds(long nanosToWait) {
+        long seconds = TimeUnit.NANOSECONDS.toSeconds(nanosToWait + TimeUnit.SECONDS.toNanos(1) - 1);
+        return Math.max(1, seconds);
     }
 
     // Spring Security already refused a transfer or a statement request without a valid token, so there is always
