@@ -191,7 +191,16 @@ Nico
   for a minute (#277), failed statements removed after a week (#279)
 - [x] Merged on the evening of 7 Dec, lead side: the balance over gRPC with the same security as REST (#265), the
   rate limits count each client behind our proxy (#268), new customers get 1,000 EUR to try the bank (#269)
-- [ ] A landing page with a way in for visitors (#270); the classmates try IronVault during the talk (#271)
+- [x] Merged in the night of 8 Dec, lead side: a landing page with a way in for visitors (#270), rebuilt to show
+  what the bank does (#292); the classmates try IronVault during the talk through a Tailscale Funnel, with
+  private demo passwords (#271); Keycloak as a second issuer of tokens (#293); the rate limit tests no longer
+  depend on the clock (#294); the web app wears the brand, its pages use the width of the screen and movements
+  read well on a phone (#304, #305, #306)
+- [x] Merged in the night of 8 Dec, Nico's side: the requests left in every limited answer (#275), a standing
+  order retries a payment that lost a race (#276), the totals of the bank cached for a minute (#277), the
+  payments of a card with a cursor (#278), failed statements removed after a week (#279)
+- [x] Rehearsal of the API steps on a fresh clone with private passwords, and of the public run through the
+  Funnel, on 8 Dec at 03:00 (#88; the talk itself with a stopwatch is still to do)
 
 ### Phase 4 — web app and wrap-up (Sun 13 - Tue 15 Dec)
 - [x] Web app: live notifications (#70), money movements (#74), history (#75), all Hugo's side since 5 Dec
@@ -234,7 +243,7 @@ Nico
 | 24 events | `TransferCompleted` -> notifications, audit | both |
 | 25 OpenAPI | springdoc + Scalar | Hugo |
 | 26 auth | login, JWT, roles, ownership | Hugo |
-| 27 OAuth/OIDC | not covered (Keycloak dropped on 5 Dec) | - |
+| 27 OAuth/OIDC | Keycloak as a second issuer, profile `keycloak` (#293) | Hugo |
 | 28 SSE / MCP / gRPC | SSE (Hugo), MCP (Nico), gRPC (Hugo, #265) | both |
 | 29 resilience | exchange rate client, standing order retry | Nico |
 | 30 rate limiting | login, transfers, registrations, statements, per client behind a proxy | both |
