@@ -36,13 +36,18 @@
       <ul class="list">
         @for (card of cards.value(); track card.id) {
           <li class="item">
-            <a
-              class="tile-link"
-              [routerLink]="['/cards', card.id]"
-              [attr.aria-label]="'Open card ending ' + lastFour(card.maskedNumber)"
-            >
+            <!-- The card page is the customers' own: the administrator would be sent back home -->
+            @if (isAdmin()) {
               <iv-card-tile [card]="card" [currency]="account().currency" />
-            </a>
+            } @else {
+              <a
+                class="tile-link"
+                [routerLink]="['/cards', card.id]"
+                [attr.aria-label]="'Open card ending ' + lastFour(card.maskedNumber)"
+              >
+                <iv-card-tile [card]="card" [currency]="account().currency" />
+              </a>
+            }
             <!-- A cancelled card is final: nothing to offer -->
             @if (card.status !== 'CANCELLED') {
               <div class="actions">
