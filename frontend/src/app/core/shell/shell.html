@@ -1,4 +1,6 @@
-<button type="button" class="skip-link" (click)="main.focus()">Skip to content</button>
+<button type="button" class="skip-link" (click)="main.focus()" i18n="@@shell.skip">
+  Skip to content
+</button>
 
 <mat-toolbar class="top-bar">
   @if (narrow()) {
@@ -6,6 +8,7 @@
       matIconButton
       type="button"
       class="top-bar__menu"
+      i18n-aria-label="@@shell.openNav"
       aria-label="Open navigation"
       [attr.aria-expanded]="rail.opened"
       (click)="rail.open()"
@@ -25,7 +28,7 @@
 
 <mat-sidenav-container class="frame">
   <mat-sidenav #rail class="rail" [mode]="narrow() ? 'over' : 'side'" [opened]="!narrow()">
-    <nav aria-label="Main">
+    <nav i18n-aria-label="@@shell.mainNav" aria-label="Main">
       <ul class="rail__list">
         @for (item of navItems(); track item.path) {
           <li>
