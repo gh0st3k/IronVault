@@ -49,3 +49,16 @@
   flex-wrap: wrap;
   gap: var(--iv-space-2);
 }
+
+// The whole tile is the link. The focus ring follows the rounded corners of the tile
+.tile-link {
+  display: block;
+  border-radius: var(--iv-radius-panel);
+  color: inherit;
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: var(--iv-focus-width) solid var(--mat-sys-primary);
+    outline-offset: var(--iv-space-1);
+  }
+}

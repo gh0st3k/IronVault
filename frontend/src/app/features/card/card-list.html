@@ -30,7 +30,15 @@
         } @else {
           <ul class="tiles">
             @for (card of group.cards; track card.id) {
-              <li><iv-card-tile [card]="card" [currency]="group.account.currency" /></li>
+              <li>
+                <a
+                  class="tile-link"
+                  [routerLink]="['/cards', card.id]"
+                  [attr.aria-label]="'Open card ending ' + lastFour(card.maskedNumber)"
+                >
+                  <iv-card-tile [card]="card" [currency]="group.account.currency" />
+                </a>
+              </li>
             }
           </ul>
         }
