@@ -116,6 +116,32 @@ describe('MovementDialog', () => {
     expect(closedWith).toEqual(DEPOSIT);
   });
 
+  // A lost answer may still have moved the money: sending the same amount again uses the same key, so the bank
+  // answers the first movement instead of making a second one. Another amount is another movement (#374)
+  it('sends the same Idempotency-Key again after a lost answer, and a new one for another amount', async () => {
+    open('deposit');
+    await fillIn('100');
+    await press('Deposit');
+    const first = backend.expectOne(`/api/accounts/${IBAN}/deposits`);
+    const key = first.request.headers.get('Idempotency-Key');
+    first.flush(null, { status: 0, statusText: 'Unknown Error' });
+    await settle();
+
+    await press('Deposit');
+    const again = backend.expectOne(`/api/accounts/${IBAN}/deposits`);
+    expect(key).toBeTruthy();
+    expect(again.request.headers.get('Idempotency-Key')).toBe(key);
+    again.flush(null, { status: 0, statusText: 'Unknown Error' });
+    await settle();
+
+    await fillIn('120');
+    await press('Deposit');
+    const other = backend.expectOne(`/api/accounts/${IBAN}/deposits`);
+    expect(other.request.headers.get('Idempotency-Key')).not.toBe(key);
+    other.flush(DEPOSIT, { status: 201, statusText: 'Created' });
+    await settle();
+  });
+
   it('can be closed again once a refused movement is back', async () => {
     open('withdrawal');
     await fillIn('1000');

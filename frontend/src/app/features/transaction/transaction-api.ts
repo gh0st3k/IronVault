@@ -12,9 +12,9 @@ import {
   TransferResponse,
 } from './models';
 
-// A transfer that gets no answer in this time fails like a lost connection, so the user can send it
+// A movement that gets no answer in this time fails like a lost connection, so the user can send it
 // again with the same Idempotency-Key instead of waiting for ever
-const TRANSFER_TIMEOUT_MS = 20_000;
+const MOVE_TIMEOUT_MS = 20_000;
 
 // The only place of the web app that knows the URLs of the money movements. Reads are resources that
 // follow the signals they are given; writes are promises that reject with the HttpErrorResponse, so
@@ -55,19 +55,31 @@ export class TransactionApi {
   // The newest page, read once with no cursor: a refresh merges it into the rows already on screen
   latest(iban: string, limit: number): Promise<TransactionFeed> {
     return firstValueFrom(
-      this.http.get<TransactionFeed>(`/api/accounts/${encodeURIComponent(iban)}/transactions/feed`, {
-        params: { limit },
-      }),
+      this.http.get<TransactionFeed>(
+        `/api/accounts/${encodeURIComponent(iban)}/transactions/feed`,
+        {
+          params: { limit },
+        },
+      ),
     );
   }
 
-  deposit(iban: string, movement: MovementRequest): Promise<TransactionResponse> {
-    return this.move(iban, 'deposits', movement);
+  // The same key with the same deposit or withdrawal returns the movement already made (#374)
+  deposit(
+    iban: string,
+    movement: MovementRequest,
+    idempotencyKey: string,
+  ): Promise<TransactionResponse> {
+    return this.move(iban, 'deposits', movement, idempotencyKey);
   }
 
   // A withdrawal larger than the balance is a 422 whose problem carries the current balance
-  withdraw(iban: string, movement: MovementRequest): Promise<TransactionResponse> {
-    return this.move(iban, 'withdrawals', movement);
+  withdraw(
+    iban: string,
+    movement: MovementRequest,
+    idempotencyKey: string,
+  ): Promise<TransactionResponse> {
+    return this.move(iban, 'withdrawals', movement, idempotencyKey);
   }
 
   // The same key with the same transfer returns the transfer already made and moves nothing again
@@ -75,7 +87,7 @@ export class TransactionApi {
     return firstValueFrom(
       this.http.post<TransferResponse>('/api/transfers', transfer, {
         headers: { 'Idempotency-Key': idempotencyKey },
-        timeout: TRANSFER_TIMEOUT_MS,
+        timeout: MOVE_TIMEOUT_MS,
       }),
     );
   }
@@ -84,11 +96,13 @@ export class TransactionApi {
     iban: string,
     path: 'deposits' | 'withdrawals',
     movement: MovementRequest,
+    idempotencyKey: string,
   ): Promise<TransactionResponse> {
     return firstValueFrom(
       this.http.post<TransactionResponse>(
         `/api/accounts/${encodeURIComponent(iban)}/${path}`,
         movement,
+        { headers: { 'Idempotency-Key': idempotencyKey }, timeout: MOVE_TIMEOUT_MS },
       ),
     );
   }

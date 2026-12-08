@@ -34,15 +34,19 @@ describe('TransactionApi', () => {
   it.each([
     ['deposit', 'deposits'],
     ['withdraw', 'withdrawals'],
-  ] as const)('posts a %s to its endpoint with the amount and description', async (method, path) => {
-    const done = api[method](IBAN, { amount: 100, description: 'Salary' });
+  ] as const)(
+    'posts a %s to its endpoint with the amount, description and Idempotency-Key',
+    async (method, path) => {
+      const done = api[method](IBAN, { amount: 100, description: 'Salary' }, 'key-1');
 
-    const request = backend.expectOne(`/api/accounts/${IBAN}/${path}`);
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ amount: 100, description: 'Salary' });
-    request.flush(MOVEMENT, { status: 201, statusText: 'Created' });
-    await expect(done).resolves.toEqual(MOVEMENT);
-  });
+      const request = backend.expectOne(`/api/accounts/${IBAN}/${path}`);
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({ amount: 100, description: 'Salary' });
+      expect(request.request.headers.get('Idempotency-Key')).toBe('key-1');
+      request.flush(MOVEMENT, { status: 201, statusText: 'Created' });
+      await expect(done).resolves.toEqual(MOVEMENT);
+    },
+  );
 
   describe('history', () => {
     function readHistory(query: HistoryQuery): void {
@@ -58,7 +62,10 @@ describe('TransactionApi', () => {
       expect(request.request.params.get('size')).toBe('50');
       expect(request.request.params.has('type')).toBe(false);
       expect(request.request.params.has('description')).toBe(false);
-      request.flush({ content: [], page: { size: 50, number: 2, totalElements: 0, totalPages: 0 } });
+      request.flush({
+        content: [],
+        page: { size: 50, number: 2, totalElements: 0, totalPages: 0 },
+      });
     });
 
     it('sends the filters the user chose', () => {
@@ -67,7 +74,10 @@ describe('TransactionApi', () => {
       const request = backend.expectOne((r) => r.url === `/api/accounts/${IBAN}/transactions`);
       expect(request.request.params.get('type')).toBe('TRANSFER_OUT');
       expect(request.request.params.get('description')).toBe('rent');
-      request.flush({ content: [], page: { size: 10, number: 0, totalElements: 0, totalPages: 0 } });
+      request.flush({
+        content: [],
+        page: { size: 10, number: 0, totalElements: 0, totalPages: 0 },
+      });
     });
 
     it('sends nothing until there is an account to read', () => {
