@@ -13,7 +13,12 @@ import { LanguagePicker } from './language-picker';
   template: `
     <div class="backdrop" aria-hidden="true"></div>
     <header class="bar">
-      <a class="home" routerLink="/" aria-label="IronVault, back to the home page">
+      <a
+        class="home"
+        routerLink="/"
+        i18n-aria-label="@@guest.home"
+        aria-label="IronVault, back to the home page"
+      >
         <iv-brand />
       </a>
       <iv-language-picker class="language" />
