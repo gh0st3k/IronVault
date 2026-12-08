@@ -21,8 +21,9 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
 
     Optional<Customer> findByEmail(String email); // for login, when we build auth
 
-    // SELECT ... FOR UPDATE: PostgreSQL locks the row until the transaction ends, so a second PATCH of the
-    // same customer waits instead of reading data the first one is about to change
+    // PESSIMISTIC_WRITE: on PostgreSQL Hibernate sends SELECT ... FOR NO KEY UPDATE, which locks the row until
+    // the transaction ends, so a second PATCH of the same customer waits instead of reading data the first one
+    // is about to change. Unlike FOR UPDATE it still lets other tables insert rows that point to this one
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Customer c where c.id = :id")
     Optional<Customer> findByIdForUpdate(Long id);

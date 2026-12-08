@@ -16,8 +16,9 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 
-    // SELECT ... FOR UPDATE: two refreshes with the same token (two tabs reloading at once) take turns, so the
-    // second one sees the token already used, with the first one's new token already saved
+    // PESSIMISTIC_WRITE (SELECT ... FOR NO KEY UPDATE on PostgreSQL): two refreshes with the same token (two tabs
+    // reloading at once) take turns, so the second one sees the token already used, with the first one's new
+    // token already saved
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from RefreshToken r where r.tokenHash = :tokenHash")
     Optional<RefreshToken> findByTokenHashForUpdate(String tokenHash);
