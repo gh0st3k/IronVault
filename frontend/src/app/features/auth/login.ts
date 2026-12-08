@@ -44,8 +44,10 @@ export class Login {
   protected readonly loginForm = form(
     this.credentials,
     (path) => {
-      required(path.email, { message: 'Enter your email.' });
-      required(path.password, { message: 'Enter your password.' });
+      required(path.email, { message: $localize`:@@form.email.required:Enter your email.` });
+      required(path.password, {
+        message: $localize`:@@login.password.required:Enter your password.`,
+      });
     },
     {
       submission: {
