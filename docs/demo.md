@@ -60,7 +60,8 @@ uses its own, and nobody can log in as Ana, Bruno, Carla or the administrator.
    ```
 
    The address is https://kyros.tail7bb590.ts.net/: the landing page, `Register`, and after registering an
-   account with 1,000.00. Window A shows the landing page at that address, not at localhost: its QR code is
+   account with 1,000.00. The first request after opening the tunnel takes about ten seconds while it connects;
+   then pages and the live bell are as quick as on the laptop (checked in the rehearsal of 8 Dec). Window A shows the landing page at that address, not at localhost: its QR code is
    drawn from the address the page is served from, so the projector shows the public one.
 4. After the talk: `tailscale funnel reset`, then `docker compose --profile app down`. Nothing stays public.
 
@@ -215,9 +216,10 @@ by the freeze:
   gRPC as for REST, with the same login token in the `authorization` metadata. *Page 28.*
 - rate limiting (#65), always last: the fifth way to cheat the bank, guessing a password. Six wrong logins
   and the sixth is 429 with `Retry-After`. It blocks logins from the laptop for up to a minute, which is why
-  it goes at the end. In the public run the limit is 30, so send the 31 attempts from a terminal:
-  `for i in $(seq 31); do curl -s -o /dev/null -w "%{http_code} " -H "Content-Type: application/json" -d
-  '{"email":"ana@ironvault.example","password":"not-her-password"}' localhost:8080/api/auth/login; done`.
+  it goes at the end. In the public run the limit is 30, and the bucket refills one attempt every two seconds
+  while the slow logins run, so send 40 from a terminal and count the answers (some 401, then 429):
+  `for i in $(seq 40); do curl -s -o /dev/null -w "%{http_code}\n" -H "Content-Type: application/json" -d
+  '{"email":"ana@ironvault.example","password":"not-her-password"}' localhost:8080/api/auth/login; done | uniq -c`.
   *Page 30.*
 
 **N5, only with network: asking the bank in plain words** (a terminal with an MCP client). The requests of
@@ -282,7 +284,12 @@ IBAN, the balance with two decimals and `EUR`. The third, Bruno's IBAN with Ana'
 | A token expired in `demo.http` (401) | Run step 0c: new tokens without logging in again |
 | The MCP client does not answer, or cannot connect | No network, or its token is older than 15 minutes. The requests of `demo.http` step N5 are the step: they need neither |
 
-## Rehearsal (Tue 8 Dec, after the 18:00 freeze)
+## Rehearsal
+
+On 8 Dec at 03:00 every API step of this script ran on a fresh clone of `main` with private passwords and the
+public-run limits, and the landing page, registration with the welcome credit and the live bell were checked
+through the Funnel. What is left is the talk itself, with a stopwatch:
+
 
 1. Fresh clone of `main` in another folder, then "Before the class" from step 1, with a stopwatch.
 2. Every step in order, with the extras merged by then; note the time of each in the table below.
