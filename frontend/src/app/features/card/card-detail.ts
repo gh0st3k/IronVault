@@ -15,6 +15,7 @@ import { LoadError } from '../../shared/load-error';
 import { CardApi } from './card-api';
 import { CardTile } from './card-tile';
 import {
+  CARD_ACTION_LABELS,
   CARD_STATUS_LABELS,
   CARD_TYPE_LABELS,
   cardChanged,
@@ -59,7 +60,7 @@ export class CardDetail {
 
   protected readonly typeLabels = CARD_TYPE_LABELS;
   protected readonly statusLabels = CARD_STATUS_LABELS;
-  protected readonly lastFour = lastFour;
+  protected readonly actionLabels = CARD_ACTION_LABELS;
   protected readonly loading = computed(() => this.card.isLoading() || this.limit.isLoading());
   protected readonly error = computed(() => this.card.error() ?? this.limit.error());
   // The detail of the API when an action fails
@@ -87,10 +88,10 @@ export class CardDetail {
     this.dialog
       .open<ConfirmDialog, ConfirmData, boolean>(ConfirmDialog, {
         data: {
-          title: 'Cancel this card?',
-          message: `The card ending ${lastFour(card.maskedNumber)} will be cancelled. This is final and cannot be undone: a cancelled card can never be used or unblocked again.`,
-          confirm: 'Cancel card',
-          dismiss: 'Keep card',
+          title: $localize`:@@card.cancel.title:Cancel this card?`,
+          message: $localize`:@@card.cancel.message:The card ending ${lastFour(card.maskedNumber)}:last4: will be cancelled. This is final and cannot be undone: a cancelled card can never be used or unblocked again.`,
+          confirm: $localize`:@@card.cancel:Cancel card`,
+          dismiss: $localize`:@@card.keep:Keep card`,
         },
         width: '28rem',
       })

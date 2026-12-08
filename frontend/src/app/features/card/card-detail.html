@@ -1,16 +1,20 @@
 <a class="back" routerLink="/cards">
   <mat-icon aria-hidden="true">arrow_back</mat-icon>
-  Cards
+  <ng-container i18n="@@cards.title">Cards</ng-container>
 </a>
 
 @if (id() === undefined) {
   <p class="iv-message iv-message--problem" role="alert">
     <mat-icon aria-hidden="true">error</mat-icon>
-    <span>There is no card at this address.</span>
+    <span i18n="@@card.notFound">There is no card at this address.</span>
   </p>
 } @else {
   @if (loading()) {
-    <mat-progress-bar mode="indeterminate" aria-label="Loading the card" />
+    <mat-progress-bar
+      mode="indeterminate"
+      i18n-aria-label="@@card.loading"
+      aria-label="Loading the card"
+    />
   }
 
   @if (error(); as error) {
@@ -34,40 +38,40 @@
           <button
             matButton="outlined"
             type="button"
-            [attr.aria-label]="'Block card ending ' + lastFour(current.maskedNumber)"
+            [attr.aria-label]="actionLabels.block(current)"
             [disabled]="busy()"
             (click)="change(current, 'BLOCKED')"
           >
-            Block
+            <ng-container i18n="@@card.block">Block</ng-container>
           </button>
         } @else {
           <button
             matButton="outlined"
             type="button"
-            [attr.aria-label]="'Unblock card ending ' + lastFour(current.maskedNumber)"
+            [attr.aria-label]="actionLabels.unblock(current)"
             [disabled]="busy()"
             (click)="change(current, 'ACTIVE')"
           >
-            Unblock
+            <ng-container i18n="@@card.unblock">Unblock</ng-container>
           </button>
         }
         <button
           matButton
           type="button"
-          [attr.aria-label]="'Cancel card ending ' + lastFour(current.maskedNumber)"
+          [attr.aria-label]="actionLabels.cancel(current)"
           [disabled]="busy()"
           (click)="askToCancel(current)"
         >
-          Cancel card
+          <ng-container i18n="@@card.cancel">Cancel card</ng-container>
         </button>
       </div>
     }
 
     <section class="details iv-panel" aria-labelledby="details-heading">
-      <h2 id="details-heading">Details</h2>
+      <h2 id="details-heading" i18n="@@card.details">Details</h2>
       <dl>
         <div class="row">
-          <dt>Account</dt>
+          <dt i18n="@@card.detail.account">Account</dt>
           <dd>
             <a class="iv-figures" [routerLink]="['/accounts', current.accountIban]">{{
               current.accountIban | iban
@@ -75,11 +79,11 @@
           </dd>
         </div>
         <div class="row">
-          <dt>Type</dt>
+          <dt i18n="@@card.detail.type">Type</dt>
           <dd>{{ typeLabels[current.type] }}</dd>
         </div>
         <div class="row">
-          <dt>Status</dt>
+          <dt i18n="@@card.detail.status">Status</dt>
           <dd>
             <span class="iv-status" [attr.data-status]="current.status">{{
               statusLabels[current.status]
@@ -87,23 +91,25 @@
           </dd>
         </div>
         <div class="row">
-          <dt>Expires</dt>
+          <dt i18n="@@card.expires">Expires</dt>
           <dd class="iv-figures">{{ current.expiry }}</dd>
         </div>
         <div class="row">
-          <dt>Daily limit</dt>
+          <dt i18n="@@card.dailyLimit">Daily limit</dt>
           <dd class="iv-amount">{{ today.dailyLimit | currency: today.currency }}</dd>
         </div>
         <div class="row">
-          <dt>Paid today</dt>
+          <dt i18n="@@card.paidToday">Paid today</dt>
           <dd class="iv-amount">{{ today.paidToday | currency: today.currency }}</dd>
         </div>
         <div class="row">
-          <dt>Left today</dt>
+          <dt i18n="@@card.leftToday">Left today</dt>
           <dd class="iv-amount">{{ today.left | currency: today.currency }}</dd>
         </div>
       </dl>
-      <p class="note">Today runs from midnight UTC. The full card number is never shown.</p>
+      <p class="note" i18n="@@card.note">
+        Today runs from midnight UTC. The full card number is never shown.
+      </p>
     </section>
   }
 }
