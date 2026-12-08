@@ -6,6 +6,7 @@ import ghostek.ironvault.account.AccountService;
 import ghostek.ironvault.account.AccountStatus;
 import ghostek.ironvault.card.dto.CardLimits;
 import ghostek.ironvault.card.dto.CardResponse;
+import ghostek.ironvault.card.dto.CardV2Response;
 import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.InvalidPatchException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
@@ -45,6 +46,12 @@ public class CardService {
     private static final int YEARS_VALID = 4;
     // The one path a JSON Patch may touch: the status has its own endpoint, the rest never changes
     private static final Set<String> LIMIT_PATHS = Set.of("/dailyLimit");
+
+    // The access rules of the reads, written once and shared by both versions of each, so 2.0 can never be weaker
+    private static final String OWNER_OF_CARD_OR_ADMIN = "hasRole('ADMIN') or @cardAccess.isOwner(#id, authentication)";
+    private static final String OWNER_OF_ACCOUNT_OR_ADMIN =
+            "hasRole('ADMIN') or @accountAccess.isOwner(#iban, authentication)";
+    private static final String CUSTOMER_OR_ADMIN = "hasRole('ADMIN') or #customerId.toString() == authentication.name";
 
     private final CardRepository cardRepository;
     // Accounts are looked up through their service, which also normalizes the IBAN and answers 404
@@ -90,32 +97,58 @@ public class CardService {
     // readOnly: no dirty checking, Hibernate does not keep copies of the loaded entities to compare on exit
     // Only the card's owner or an admin: @cardAccess follows card -> account -> customer
     @Transactional(readOnly = true)
-    @PreAuthorize("hasRole('ADMIN') or @cardAccess.isOwner(#id, authentication)")
-    public VersionedCard getById(Long id) {
+    @PreAuthorize(OWNER_OF_CARD_OR_ADMIN)
+    public VersionedCard<CardResponse> getById(Long id) {
         Card card = findCard(id);
-        return new VersionedCard(CardResponse.from(card), card.getVersion());
+        return new VersionedCard<>(CardResponse.from(card), card.getVersion());
+    }
+
+    // The same card in version 2.0, with the same version for its ETag. Built here, inside the transaction,
+    // because it reads the currency of the LAZY account
+    @Transactional(readOnly = true)
+    @PreAuthorize(OWNER_OF_CARD_OR_ADMIN)
+    public VersionedCard<CardV2Response> getByIdV2(Long id) {
+        Card card = findCard(id);
+        return new VersionedCard<>(CardV2Response.from(card), card.getVersion());
     }
 
     // An unknown account is a 404; an account without cards is an empty list, not an error
     @Transactional(readOnly = true)
-    @PreAuthorize("hasRole('ADMIN') or @accountAccess.isOwner(#iban, authentication)")
+    @PreAuthorize(OWNER_OF_ACCOUNT_OR_ADMIN)
     public List<CardResponse> listByAccount(String iban) {
-        Account account = accountService.getEntityByIban(iban);
-        return cardRepository.findByAccountIdOrderByIdAsc(account.getId()).stream()
-                .map(CardResponse::from)
-                .toList();
+        return cardsOfAccount(iban).stream().map(CardResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize(OWNER_OF_ACCOUNT_OR_ADMIN)
+    public List<CardV2Response> listByAccountV2(String iban) {
+        return cardsOfAccount(iban).stream().map(CardV2Response::from).toList();
     }
 
     // Every card of every account of the customer, in id order, cancelled ones and those of closed accounts too:
     // each carries its status and the IBAN of its account. The rule of the customer's account list: the customer
     // themselves or an admin. An unknown customer is 404, which only an admin reaches; no cards is []
     @Transactional(readOnly = true)
-    @PreAuthorize("hasRole('ADMIN') or #customerId.toString() == authentication.name")
+    @PreAuthorize(CUSTOMER_OR_ADMIN)
     public List<CardResponse> listByCustomer(Long customerId) {
+        return cardsOfCustomer(customerId).stream().map(CardResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize(CUSTOMER_OR_ADMIN)
+    public List<CardV2Response> listByCustomerV2(Long customerId) {
+        return cardsOfCustomer(customerId).stream().map(CardV2Response::from).toList();
+    }
+
+    // The entities behind both versions of each list; each version maps them inside its own transaction
+    private List<Card> cardsOfAccount(String iban) {
+        Account account = accountService.getEntityByIban(iban);
+        return cardRepository.findByAccountIdOrderByIdAsc(account.getId());
+    }
+
+    private List<Card> cardsOfCustomer(Long customerId) {
         customerService.getById(customerId);
-        return cardRepository.findByAccountCustomerIdOrderByIdAsc(customerId).stream()
-                .map(CardResponse::from)
-                .toList();
+        return cardRepository.findByAccountCustomerIdOrderByIdAsc(customerId);
     }
 
     // ACTIVE and BLOCKED go back and forth, and both can be cancelled. CANCELLED is final.

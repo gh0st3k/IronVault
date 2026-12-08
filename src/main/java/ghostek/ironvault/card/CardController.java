@@ -1,6 +1,7 @@
 package ghostek.ironvault.card;
 
 import ghostek.ironvault.card.dto.CardResponse;
+import ghostek.ironvault.card.dto.CardV2Response;
 import ghostek.ironvault.common.patch.JsonPatchOperation;
 import ghostek.ironvault.card.dto.CardStatusRequest;
 import ghostek.ironvault.card.dto.DailyLimitResponse;
@@ -86,8 +87,8 @@ public class CardController {
     }
 
     // GET /api/customers/{customerId}/cards: every card of the customer, as the accounts have their own list
-    @Operation(summary = "List every card of a customer",
-            description = "The cards of every account of the customer, in id order, cancelled ones too, each with its status and the IBAN of its account. The customer themselves or an admin.")
+    @Operation(summary = "List every card of a customer, version 1.0",
+            description = "The cards of every account of the customer, in id order, cancelled ones too, each with its status and the IBAN of its account. The customer themselves or an admin. Two versions, chosen with the API-Version header: 1.0 (the default, deprecated) with the daily limit as a number, 2.0 with it as {amount, currency}.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The cards, [] when there are none",
                     content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = CardResponse.class)))),
@@ -98,15 +99,34 @@ public class CardController {
             @ApiResponse(responseCode = "404", description = "No customer with that id (admin only sees this)",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
-    @GetMapping("/customers/{customerId}/cards")
+    @GetMapping(path = "/customers/{customerId}/cards", version = "1.0")
     public List<CardResponse> listByCustomer(
             @Parameter(description = "Id of the customer", example = "1") @PathVariable Long customerId) {
         return cardService.listByCustomer(customerId);
     }
 
+    // The same list in version 2.0 (course page 21). Same access rule, written once in the service
+    @Operation(summary = "List every card of a customer, version 2.0",
+            description = "Sent with API-Version: 2.0. The same list, with each daily limit as {amount, currency} in the currency of the card's account.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The cards, [] when there are none",
+                    content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = CardV2Response.class)))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller is another customer",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No customer with that id (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping(path = "/customers/{customerId}/cards", version = "2.0")
+    public List<CardV2Response> listByCustomerV2(
+            @Parameter(description = "Id of the customer", example = "1") @PathVariable Long customerId) {
+        return cardService.listByCustomerV2(customerId);
+    }
+
     // GET /api/accounts/{iban}/cards: 200 with the list, [] when the account has none
-    @Operation(summary = "List the cards of an account",
-            description = "The owner of the account or an admin.")
+    @Operation(summary = "List the cards of an account, version 1.0",
+            description = "The owner of the account or an admin. Two versions, chosen with the API-Version header: 1.0 (the default, deprecated) with the daily limit as a number, 2.0 with it as {amount, currency}.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The cards, [] when there are none",
                     content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = CardResponse.class)))),
@@ -117,10 +137,29 @@ public class CardController {
             @ApiResponse(responseCode = "404", description = "No account with that IBAN (admin only sees this)",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
-    @GetMapping("/accounts/{iban}/cards")
+    @GetMapping(path = "/accounts/{iban}/cards", version = "1.0")
     public List<CardResponse> listByAccount(
             @Parameter(description = "IBAN of the account", example = "ES8099990001450000000001") @PathVariable String iban) {
         return cardService.listByAccount(iban);
+    }
+
+    // The same list in version 2.0. Same access rule, written once in the service
+    @Operation(summary = "List the cards of an account, version 2.0",
+            description = "Sent with API-Version: 2.0. The same list, with each daily limit as {amount, currency} in the currency of the account.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The cards, [] when there are none",
+                    content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = CardV2Response.class)))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the account (also for an IBAN that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No account with that IBAN (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping(path = "/accounts/{iban}/cards", version = "2.0")
+    public List<CardV2Response> listByAccountV2(
+            @Parameter(description = "IBAN of the account", example = "ES8099990001450000000001") @PathVariable String iban) {
+        return cardService.listByAccountV2(iban);
     }
 
     // GET /api/cards?status=BLOCKED&type=DEBIT&page=0&size=20: the filters are optional and go in the query.
@@ -147,8 +186,8 @@ public class CardController {
     }
 
     // GET /api/cards/{id}: 200 with the card and its ETag, 304 when If-None-Match is that ETag, or 404 as ProblemDetail
-    @Operation(summary = "Get a card by id",
-            description = "The owner of its account or an admin. The answer carries the card's version as an ETag; sent back in If-None-Match, the answer is 304 with no body while the card has not changed.")
+    @Operation(summary = "Get a card by id, version 1.0",
+            description = "The owner of its account or an admin. The answer carries the card's version as an ETag; sent back in If-None-Match, the answer is 304 with no body while the card has not changed. Two versions, chosen with the API-Version header: 1.0 (the default, deprecated) with the daily limit as a number, 2.0 with it as {amount, currency}.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Card found. ETag is its version, to send back in If-None-Match",
                     headers = @Header(name = "ETag", description = "Version of the card, for example \"3\""),
@@ -161,14 +200,38 @@ public class CardController {
             @ApiResponse(responseCode = "404", description = "No card with that id (admin only sees this)",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
-    @GetMapping("/cards/{id}")
+    @GetMapping(path = "/cards/{id}", version = "1.0")
     public ResponseEntity<CardResponse> getById(
             @Parameter(description = "Id of the card", example = "1") @PathVariable Long id) {
-        VersionedCard card = cardService.getById(id);
-        // HTTP caching, the explicit way of course page 22: the ETag is the card's version. When the request's
-        // If-None-Match is the same, Spring answers 304 with no body by itself. private + no-cache, not the
-        // course's public max-age: a browser may keep the bank data of one customer but must ask before using it,
-        // and no shared cache keeps it
+        return withETag(cardService.getById(id));
+    }
+
+    // The same card in version 2.0, with the same ETag and Cache-Control, so 304 works as in 1.0
+    @Operation(summary = "Get a card by id, version 2.0",
+            description = "Sent with API-Version: 2.0. The same card, with the daily limit as {amount, currency} in the currency of its account. The same ETag as 1.0, and 304 with it in If-None-Match.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Card found. ETag is its version, to send back in If-None-Match",
+                    headers = @Header(name = "ETag", description = "Version of the card, for example \"3\""),
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = CardV2Response.class))),
+            @ApiResponse(responseCode = "304", description = "The card has not changed since that ETag", content = @Content),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the card (also for an id that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No card with that id (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping(path = "/cards/{id}", version = "2.0")
+    public ResponseEntity<CardV2Response> getByIdV2(
+            @Parameter(description = "Id of the card", example = "1") @PathVariable Long id) {
+        return withETag(cardService.getByIdV2(id));
+    }
+
+    // HTTP caching, the explicit way of course page 22: the ETag is the card's version. When the request's
+    // If-None-Match is the same, Spring answers 304 with no body by itself. private + no-cache, not the
+    // course's public max-age: a browser may keep the bank data of one customer but must ask before using it,
+    // and no shared cache keeps it
+    private static <T> ResponseEntity<T> withETag(VersionedCard<T> card) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noCache().cachePrivate())
                 .eTag(String.valueOf(card.version()))
