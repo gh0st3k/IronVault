@@ -17,7 +17,7 @@ completed transfers.
 - OpenAPI description with springdoc, shown in Swagger UI and Scalar
 - MCP server with Spring AI: four read-only tools for agents
 - gRPC server with Spring gRPC: the balance of an account, with the same token and rules as REST
-- Web app: Angular 22 with Angular Material, tested with Vitest
+- Web app: Angular 22 with Angular Material, in English, Spanish and Galician, tested with Vitest
 - Tests with JUnit 5, MockMvc and Testcontainers
 - Docker Compose runs everything; GitHub Actions builds and tests every pull request
 
