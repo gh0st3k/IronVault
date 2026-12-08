@@ -1,5 +1,13 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { form, FormField, FormRoot, maxLength, required, validate } from '@angular/forms/signals';
+import {
+  form,
+  FormField,
+  FormRoot,
+  maxLength,
+  required,
+  TreeValidationResult,
+  validate,
+} from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -13,7 +21,10 @@ import { MatIcon } from '@angular/material/icon';
 import { MatError, MatFormField, MatHint, MatInput, MatLabel } from '@angular/material/input';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { problemMessage } from '../../core/problem-detail';
-import { compactIban, formatIban, looksLikeIban } from '../../shared/iban-pipe';
+import { AmountField } from '../../shared/amount-field';
+import { fieldErrorsOf } from '../../shared/field-errors';
+import { IbanField, ibanProblem } from '../../shared/iban-field';
+import { compactIban, formatIban } from '../../shared/iban-pipe';
 import { amountRules, toAmount } from '../transaction/amount';
 import { StandingOrderRequest, StandingOrderResponse } from './models';
 import { StandingOrderApi } from './standing-order-api';
@@ -36,8 +47,10 @@ export const ORDER_DAYS: readonly string[] = Array.from({ length: 28 }, (_, inde
 @Component({
   selector: 'iv-standing-order-dialog',
   imports: [
+    AmountField,
     FormField,
     FormRoot,
+    IbanField,
     MatButton,
     MatDialogActions,
     MatDialogClose,
@@ -58,15 +71,8 @@ export const ORDER_DAYS: readonly string[] = Array.from({ length: 28 }, (_, inde
       width: 100%;
     }
 
-    // A field that grows with its hint keeps no room under it, so the distance to the next field
-    // is set here
-    .day {
-      margin-block-end: var(--iv-space-3);
-    }
-
     .amount {
-      font-variant-numeric: tabular-nums;
-      text-align: end;
+      margin-bottom: var(--iv-space-5);
     }
   `,
 })
@@ -97,19 +103,14 @@ export class StandingOrderDialog {
     this.order,
     (path) => {
       required(path.toIban, { message: 'Enter the IBAN of the account that receives the money.' });
-      validate(path.toIban, ({ value }) => {
-        // Empty is the required rule's message; only spaces get the shape message below
-        if (value() === '') {
-          return undefined;
-        }
-        if (!looksLikeIban(value())) {
-          return { kind: 'iban', message: 'Enter an IBAN such as ES91 2100 0418 4502 0005 1332.' };
-        }
-        if (compactIban(value()) === this.data.iban) {
-          return { kind: 'same', message: 'Choose an account other than the one that pays.' };
-        }
-        return undefined;
-      });
+      // Empty is the required rule's message; the shape and the check digits come first, like the
+      // API checks them
+      validate(path.toIban, ({ value }) => ibanProblem(value()));
+      validate(path.toIban, ({ value }) =>
+        value() !== '' && compactIban(value()) === this.data.iban
+          ? { kind: 'same', message: 'Choose an account other than the one that pays.' }
+          : undefined,
+      );
       amountRules(path.amount);
       maxLength(path.description, 255, { message: 'Use at most 255 characters.' });
     },
@@ -118,7 +119,7 @@ export class StandingOrderDialog {
 
   // While the request runs the dialog cannot be dismissed: only the closing with the order tells the
   // page to read the list again
-  private async send(): Promise<undefined> {
+  private async send(): Promise<TreeValidationResult> {
     this.problem.set('');
     this.dialogRef.disableClose = true;
     const { toIban, amount, description, dayOfMonth } = this.order();
@@ -132,6 +133,12 @@ export class StandingOrderDialog {
       this.dialogRef.close(await this.api.create(this.data.iban, request));
     } catch (error) {
       this.problem.set(problemMessage(error));
+      return fieldErrorsOf(error, {
+        toIban: this.orderForm.toIban,
+        amount: this.orderForm.amount,
+        description: this.orderForm.description,
+        dayOfMonth: this.orderForm.dayOfMonth,
+      });
     } finally {
       this.dialogRef.disableClose = false;
     }

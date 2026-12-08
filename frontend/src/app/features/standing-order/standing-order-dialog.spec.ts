@@ -69,10 +69,16 @@ describe('StandingOrderDialog', () => {
     return screen.getHarness(MatDialogHarness);
   }
 
+  // The amount field is the app's own control, not a Material input: typed like a browser does
   async function fillIn(toIban: string, amount: string, description = ''): Promise<void> {
     const inputs = await dialog();
-    await (await inputs.getHarness(MatInputHarness.with({ selector: '.to-iban' }))).setValue(toIban);
-    await (await inputs.getHarness(MatInputHarness.with({ selector: '.amount' }))).setValue(amount);
+    await (
+      await inputs.getHarness(MatInputHarness.with({ selector: '.to-iban input' }))
+    ).setValue(toIban);
+    const amountInput = document.querySelector<HTMLInputElement>('iv-amount-field input')!;
+    amountInput.value = amount;
+    amountInput.dispatchEvent(new Event('input'));
+    amountInput.dispatchEvent(new Event('blur'));
     await (
       await inputs.getHarness(MatInputHarness.with({ selector: '.description' }))
     ).setValue(description);
@@ -94,6 +100,10 @@ describe('StandingOrderDialog', () => {
   async function errorsOf(label: string): Promise<string[]> {
     const field = await screen.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }));
     return field.getTextErrors();
+  }
+
+  function amountError(): string | undefined {
+    return document.querySelector('iv-amount-field .error')?.textContent?.trim();
   }
 
   it('sets up the order as the API expects it and closes with the order', async () => {
@@ -186,7 +196,49 @@ describe('StandingOrderDialog', () => {
     await press('Set up');
 
     backend.expectNone(URL);
-    expect(await errorsOf('Amount')).toEqual(['Use at most 2 decimals.']);
+    expect(amountError()).toBe('Use at most 2 decimals.');
+  });
+
+  it('refuses an IBAN with a wrong check digit before sending it', async () => {
+    open();
+    await fillIn('ES27 9999 0001 4500 0000 0003', '15');
+
+    await press('Set up');
+
+    backend.expectNone(URL);
+    expect(await errorsOf('To IBAN')).toEqual(['This IBAN is not valid. Check each character.']);
+  });
+
+  it('puts the fields the API refuses under each field', async () => {
+    open();
+    await fillIn(BRUNO, '15');
+
+    await press('Set up');
+    backend.expectOne(URL).flush(
+      {
+        title: 'Bad Request',
+        status: 400,
+        detail: 'Some fields are not valid',
+        errors: { amount: 'Amount must be at most 999999999.99' },
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(amountError()).toBe('Amount must be at most 999999999.99');
+  });
+
+  it('says it is setting the order up while the API answers', async () => {
+    open();
+    await fillIn(BRUNO, '15');
+
+    await press('Set up');
+
+    const submit = document.querySelector('mat-dialog-actions [type="submit"]')!;
+    expect(submit.textContent?.trim()).toBe('Setting up');
+    expect(submit.getAttribute('aria-disabled')).toBe('true');
+    backend.expectOne(URL).flush(ORDER, { status: 201, statusText: 'Created' });
+    await new Promise((resolve) => setTimeout(resolve));
   });
 
   it('shows why the API refuses the order and stays open', async () => {
