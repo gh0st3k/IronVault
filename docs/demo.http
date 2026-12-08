@@ -1,4 +1,6 @@
 ### The requests of the demo (docs/demo.md), against the compose stack on a fresh database.
+# Pick the environment "demo": http-client.env.json has the passwords of the README. For the public run, the
+# private passwords go in http-client.private.env.json next to it, which git ignores (docs/demo.md)
 # Run step 0 just before the talk. Access tokens last 15 minutes: if more have passed, run 0c (it uses the
 # refresh cookie, so it does not count as a login)
 
@@ -8,7 +10,7 @@ Content-Type: application/json
 
 {
   "email": "ana@ironvault.example",
-  "password": "IronVault-Demo-26"
+  "password": "{{anaPassword}}"
 }
 
 > {%
@@ -22,7 +24,7 @@ Content-Type: application/json
 
 {
   "email": "admin@ironvault.example",
-  "password": "IronVault-Admin-26"
+  "password": "{{adminPassword}}"
 }
 
 > {%
