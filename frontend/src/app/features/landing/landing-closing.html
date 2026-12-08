@@ -5,13 +5,6 @@
   </div>
 
   @if (wide()) {
-    <aside class="qr-card">
-      @if (qr()) {
-        <img [src]="qr()" alt="QR code to open IronVault on your phone" />
-      } @else {
-        <div class="qr-wait" aria-hidden="true"></div>
-      }
-      <p>Scan to try it on your phone</p>
-    </aside>
+    <iv-qr-card [qr]="qr()" />
   }
 </section>
