@@ -79,7 +79,7 @@ public class ExchangeRateController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The amount, the rate used and the converted amount",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ConversionResponse.class))),
-            @ApiResponse(responseCode = "400", description = "A missing parameter, an unknown currency, or an amount that is not a number, not positive or with more than two decimals",
+            @ApiResponse(responseCode = "400", description = "A missing parameter, an unknown currency, or an amount that is not a number, not positive, with more than two decimals or more than 17 integer digits",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
@@ -91,7 +91,7 @@ public class ExchangeRateController {
     public ConversionResponse convert(
             @Parameter(description = "Currency of the amount", example = "EUR") @RequestParam AccountCurrency from,
             @Parameter(description = "Currency to convert to", example = "USD") @RequestParam AccountCurrency to,
-            @Parameter(description = "Amount to convert, greater than zero, at most two decimals", example = "100.00")
+            @Parameter(description = "Amount to convert, greater than zero, at most 17 integer digits and two decimals", example = "100.00")
             @RequestParam BigDecimal amount) {
         return conversionService.convert(from, to, amount);
     }

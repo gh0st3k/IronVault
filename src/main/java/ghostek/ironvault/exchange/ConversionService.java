@@ -19,6 +19,8 @@ import java.math.RoundingMode;
 public class ConversionService {
 
     private static final BigDecimal SAME_CURRENCY = new BigDecimal("1.0000");
+    // The largest amount a NUMERIC(19,2) column holds: 17 integer digits and 2 decimals
+    private static final BigDecimal MAX_AMOUNT = new BigDecimal("99999999999999999.99");
 
     private final ExchangeRateService exchangeRateService;
 
@@ -29,6 +31,12 @@ public class ConversionService {
         // As @Digits counts them: trailing zeros are not decimals, so 1.50 and 1.500 are both fine
         if (amount.stripTrailingZeros().scale() > 2) {
             throw new InvalidInputException("Amount must have at most two decimals");
+        }
+        // Without a bound, 1e100000 came back as a 100 KB number and 1e2147483647 failed in setScale with a 500.
+        // compareTo and not @Digits: @Digits counts integer digits as precision - scale in an int, which overflows
+        // for 1e2147483647 and lets it through
+        if (amount.compareTo(MAX_AMOUNT) > 0) {
+            throw new InvalidInputException("Amount must have at most 17 digits before the decimal point");
         }
         // Nothing to convert, and no rate to ask for, as in the total balance
         if (from == to) {

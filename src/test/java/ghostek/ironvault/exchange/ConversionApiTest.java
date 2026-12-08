@@ -10,6 +10,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -18,6 +19,7 @@ import java.util.Map;
 
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -25,6 +27,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -109,6 +112,31 @@ class ConversionApiTest {
                     .andExpect(status().isBadRequest());
         }
         verify(provider, never()).fetchRates(any());
+    }
+
+    // A huge amount cost the server real CPU and memory (#348): 1e100000 came back as a 100 KB body and
+    // 1e2147483647 as a 500. At most 17 integer digits and 2 decimals, as NUMERIC(19,2)
+    @Test
+    void convert_amountTooBigOrWithTooManyDecimals_returns400ProblemWithoutAskingForRates() throws Exception {
+        for (String amount : new String[]{"1e100000", "1e2147483647", "0.001", "100000000000000000"}) {
+            convert("EUR", "USD", amount)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.detail").value(startsWith("Amount must")));
+        }
+        verify(provider, never()).fetchRates(any());
+    }
+
+    @Test
+    void convert_largestAmountAndAnOrdinaryOne_return200() throws Exception {
+        when(provider.fetchRates(AccountCurrency.EUR))
+                .thenReturn(Map.of(AccountCurrency.USD, new BigDecimal("1.0812"),
+                        AccountCurrency.GBP, new BigDecimal("0.8534")));
+
+        convert("EUR", "USD", "99999999999999999.99").andExpect(status().isOk());
+        convert("EUR", "USD", "100.50")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.amount").value(100.50));
     }
 
     @Test
