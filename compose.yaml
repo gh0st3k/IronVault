@@ -39,6 +39,11 @@ services:
       ADMIN_EMAIL: '${ADMIN_EMAIL:-admin@ironvault.example}'
       ADMIN_PASSWORD: '${ADMIN_PASSWORD:-IronVault-Admin-26}'
       DEMO_PASSWORD: '${DEMO_PASSWORD:-IronVault-Demo-26}'
+      # Logins and registrations a minute per address. Through a public tunnel every visitor on the same network
+      # (a faculty Wi-Fi behind one public address) shares the bucket, so the public run raises both
+      # (docs/demo.md, "Classmates try it")
+      APP_RATE_LIMIT_LOGIN_PER_MINUTE: '${APP_RATE_LIMIT_LOGIN_PER_MINUTE:-5}'
+      APP_RATE_LIMIT_REGISTRATIONS_PER_MINUTE: '${APP_RATE_LIMIT_REGISTRATIONS_PER_MINUTE:-3}'
     ports:
       - '${API_PORT:-8080}:8080'
       - '${GRPC_PORT:-9090}:9090'
