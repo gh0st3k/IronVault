@@ -1,0 +1,21 @@
+<section class="access" id="developers">
+  <div class="intro">
+    <h2 class="iv-lp-title">Built like a real bank</h2>
+    <p>
+      The web app, another bank's service and an agent all go through the same doors, with the same
+      rules: an account that is not yours is not yours, whoever asks.
+    </p>
+  </div>
+
+  <div class="row" role="region" aria-label="Ways into the bank" tabindex="0">
+    @for (card of cards; track card.title; let i = $index) {
+      <article class="card" [class.raised]="i % 2 === 1">
+        <h3>{{ card.title }}</h3>
+        @if (card.docs) {
+          <a class="docs" href="/scalar">Open the API docs</a>
+        }
+        <pre><code>@for (line of card.lines; track $index) {<span [class.comment]="line.startsWith('#')">{{ line }}</span>}</code></pre>
+      </article>
+    }
+  </div>
+</section>

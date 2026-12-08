@@ -1,0 +1,101 @@
+:host {
+  display: block;
+  background: var(--iv-color-paper);
+  // The cards are iron, so a link inside one needs the bright ring
+  --iv-focus-color: var(--iv-color-brass-deep);
+}
+
+.access {
+  display: grid;
+  grid-template-columns: minmax(0, var(--iv-landing-media-width)) minmax(0, 1fr);
+  column-gap: var(--iv-space-9);
+  align-items: center;
+  padding: var(--iv-landing-section-space) 0 var(--iv-landing-section-space) var(--iv-landing-margin);
+}
+
+.intro p {
+  max-width: var(--iv-landing-measure);
+  margin: var(--iv-space-6) 0 0;
+  color: var(--iv-color-slate);
+  font-size: var(--iv-landing-body-size);
+  line-height: 1.55;
+}
+
+// The row bleeds to the right edge of the window; its first card lines up with the column
+.row {
+  display: flex;
+  gap: var(--iv-space-5);
+  overflow-x: auto;
+  padding-inline-end: var(--iv-landing-margin);
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline-start: 0;
+  scrollbar-width: thin;
+}
+
+.card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: var(--iv-landing-card-width);
+  height: var(--iv-landing-card-height);
+  padding: var(--iv-space-6);
+  border-radius: var(--iv-radius-media);
+  background: var(--iv-color-iron);
+  color: var(--iv-color-on-media);
+  scroll-snap-align: start;
+
+  &.raised {
+    background: var(--iv-color-iron-raised);
+  }
+}
+
+h3 {
+  margin: 0;
+  font-size: var(--iv-font-size-xxl);
+  font-weight: var(--iv-font-weight-strong);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.docs {
+  --iv-focus-color: var(--iv-color-brass-bright);
+  align-self: flex-start;
+  margin-top: var(--iv-space-4);
+  color: var(--iv-color-on-iron);
+  text-underline-offset: 0.25rem;
+}
+
+pre {
+  margin: auto 0 0;
+  color: var(--iv-color-on-iron);
+  font-family: var(--iv-font-family-mono);
+  font-size: var(--iv-font-size-sm);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.comment {
+  color: var(--iv-color-on-iron-muted);
+}
+
+span {
+  display: block;
+}
+
+@media (max-width: 56.24em) {
+  .access {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--iv-space-7);
+    padding-inline-end: 0;
+  }
+
+  .intro {
+    padding-inline-end: var(--iv-landing-margin);
+  }
+
+  .card {
+    width: min(var(--iv-landing-card-width), 80vw);
+  }
+}
