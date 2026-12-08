@@ -52,6 +52,15 @@ export class TransactionApi {
     });
   }
 
+  // The newest page, read once with no cursor: a refresh merges it into the rows already on screen
+  latest(iban: string, limit: number): Promise<TransactionFeed> {
+    return firstValueFrom(
+      this.http.get<TransactionFeed>(`/api/accounts/${encodeURIComponent(iban)}/transactions/feed`, {
+        params: { limit },
+      }),
+    );
+  }
+
   deposit(iban: string, movement: MovementRequest): Promise<TransactionResponse> {
     return this.move(iban, 'deposits', movement);
   }
