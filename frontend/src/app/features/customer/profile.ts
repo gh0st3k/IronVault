@@ -20,14 +20,15 @@ import { Router } from '@angular/router';
 import { Session } from '../../core/auth/session';
 import { problemMessage, problemOf } from '../../core/problem-detail';
 import { ConfirmData, ConfirmDialog } from '../../shared/confirm-dialog';
+import { atMost } from '../../shared/form-messages';
 import { LoadError } from '../../shared/load-error';
 import { contactPatch } from './contact-patch';
 import { CustomerApi } from './customer-api';
 import { filledIn } from './filled-in';
 import { ContactDetails, CustomerDetail } from './models';
 
-const CHANGED_MEANWHILE = 'Your profile changed meanwhile; it has been loaded again';
-const PROFILE_CLOSED = 'Your customer profile is closed.';
+const CHANGED_MEANWHILE = $localize`:@@profile.changedMeanwhile:Your profile changed meanwhile; it has been loaded again`;
+const PROFILE_CLOSED = $localize`:@@profile.closed:Your customer profile is closed.`;
 
 // /profile: the customer's own record. The personal data is shown and cannot be changed here; the
 // contact details are a form that sends a JSON Patch, and the profile can be closed
@@ -91,13 +92,15 @@ export class Profile {
   protected readonly contactForm = form(
     this.contact,
     (path) => {
-      filledIn(path.email, 'Enter your email.');
-      email(path.email, { message: 'Enter an email such as ana@example.com.' });
-      maxLength(path.email, 320, { message: 'Use at most 320 characters.' });
-      filledIn(path.phone, 'Enter your phone number.');
-      maxLength(path.phone, 50, { message: 'Use at most 50 characters.' });
-      filledIn(path.address, 'Enter your address.');
-      maxLength(path.address, 100, { message: 'Use at most 100 characters.' });
+      filledIn(path.email, $localize`:@@form.email.required:Enter your email.`);
+      email(path.email, {
+        message: $localize`:@@form.email.invalid:Enter an email such as ana@example.com.`,
+      });
+      maxLength(path.email, 320, { message: atMost(320) });
+      filledIn(path.phone, $localize`:@@form.phone.required:Enter your phone number.`);
+      maxLength(path.phone, 50, { message: atMost(50) });
+      filledIn(path.address, $localize`:@@form.address.required:Enter your address.`);
+      maxLength(path.address, 100, { message: atMost(100) });
     },
     { submission: { action: () => this.save() } },
   );
@@ -141,7 +144,11 @@ export class Profile {
       this.session.setEmail(newEmail.value.toLowerCase());
     }
     this.customer.reload();
-    this.snackBar.open('Profile saved', 'Dismiss', { duration: 8000 });
+    this.snackBar.open(
+      $localize`:@@profile.saved:Profile saved`,
+      $localize`:@@action.dismiss:Dismiss`,
+      { duration: 8000 },
+    );
     return undefined;
   }
 
@@ -185,10 +192,9 @@ export class Profile {
     this.dialog
       .open<ConfirmDialog, ConfirmData, boolean>(ConfirmDialog, {
         data: {
-          title: 'Close your customer profile?',
-          message:
-            'Every account of yours must be closed first. Closing the profile cannot be undone: you will be logged out and will no longer be able to log in.',
-          confirm: 'Close my profile',
+          title: $localize`:@@profile.close.title:Close your customer profile?`,
+          message: $localize`:@@profile.close.message:Every account of yours must be closed first. Closing the profile cannot be undone: you will be logged out and will no longer be able to log in.`,
+          confirm: $localize`:@@profile.close.confirm:Close my profile`,
         },
         width: '28rem',
       })
