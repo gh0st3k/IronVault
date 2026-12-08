@@ -19,8 +19,9 @@ public class OpenApiConfig {
     public OpenAPI customOpenAPI() {
         return new OpenAPI()
                 .info(new Info().title("IronVault API")
-                        .description("IronVault Banking Application")
-                        .version("v0.0.1"))
+                        .description("A simulated online banking REST API: customers, accounts, cards, deposits, "
+                                + "withdrawals, transfers, standing orders and an audit log.")
+                        .version("1.0.0"))
                 .components(new Components().addSecuritySchemes(BEARER, new SecurityScheme()
                         .type(SecurityScheme.Type.HTTP)
                         .scheme(BEARER)
