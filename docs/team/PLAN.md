@@ -183,18 +183,22 @@ Nico
   of a card with JSON Patch (#233), a nightly job that cancels the cards that have expired (#234), an amount
   converted between two currencies (#237), a statement can be deleted (#242), a standing order can be read at
   the URL its creation gives (#245), the money of the bank per currency in one grouped query (#247)
-- [ ] Ready until the freeze: every card of a customer (#243), a card pays from its account within its daily
-  limit (#252), the payments of a card (#255), the audit log with a cursor (#253), a limit per minute on
-  statement requests (#254)
-
-12 Dec: decide on gRPC.
+- [x] Merged on the evening of 7 Dec and that night: every card of a customer (#243), a card pays from its
+  account within its daily limit (#252) and lists its payments (#255), with a cursor too (#278), what a card can
+  still pay today (#264), a card answers `304` while it has not changed (#263), the audit log with a cursor (#253),
+  statements in version 2.0 (#259), a limit per minute on statement requests (#254), the requests left in every
+  limited answer (#275), a standing order retries a payment that lost a race (#276), the totals of the bank cached
+  for a minute (#277), failed statements removed after a week (#279)
+- [x] Merged on the evening of 7 Dec, lead side: the balance over gRPC with the same security as REST (#265), the
+  rate limits count each client behind our proxy (#268), new customers get 1,000 EUR to try the bank (#269)
+- [ ] A landing page with a way in for visitors (#270); the classmates try IronVault during the talk (#271)
 
 ### Phase 4 — web app and wrap-up (Sun 13 - Tue 15 Dec)
 - [x] Web app: live notifications (#70), money movements (#74), history (#75), all Hugo's side since 5 Dec
 - [x] Web app: exchange rates (#71), once #63 is merged
 - [x] Web app: monthly statements on the account page (#142)
 - [x] Demo data (#76), one-command run with Docker Compose (#77), README with architecture and decisions (#78)
-- [ ] Feature freeze: Tue 8 Dec, 18:00 (moved with the presentation)
+- [x] Feature freeze of Tue 8 Dec, 18:00: dropped on 8 Dec; small PRs keep merging on green CI until the talk
 - [ ] Slides split 50/50, backup demo video
 - [ ] Tag `v1.0.0`, everything pushed by Tue 8 Dec at night
 
@@ -215,22 +219,22 @@ Nico
 | Course page | In IronVault | Owner |
 |---|---|---|
 | 11 JPA | entity relations customer -> accounts -> cards/transactions | both |
-| 12 advanced queries | Query by Example filters on transactions | Hugo |
-| 13 pagination + cursors | customers list, transaction history | both |
+| 12 advanced queries | Query by Example filters on transactions and the search of accounts | both |
+| 13 pagination + cursors | customers list, transaction history, audit log, card payments | both |
 | 14 REST | all controllers | both |
-| 15 PATCH / JSON Patch | `PATCH /customers/{id}` | Hugo |
+| 15 PATCH / JSON Patch | `PATCH /customers/{id}`, card limit, standing orders | both |
 | 16 validation | request DTOs, document and IBAN checks | both |
 | 17 errors | `GlobalExceptionHandler`, ProblemDetail | Hugo |
-| 18 status codes + headers | 201 + Location, 204, 409, 429 + Retry-After | both |
+| 18 status codes + headers | 201 + Location, 202, 204, 304 + ETag, 409, 429 + Retry-After | both |
 | 19 Jackson | `@JsonView` accounts, date and money formats | Nico |
 | 20 async + scheduled | statements, automatic payments | Nico |
 | 21 versioning | API version header | Nico |
-| 22 caches | exchange rates (Caffeine) | Nico |
+| 22 caches | exchange rates and bank totals (Caffeine), ETag of a card | both |
 | 23 transactions | transfers | Hugo |
 | 24 events | `TransferCompleted` -> notifications, audit | both |
 | 25 OpenAPI | springdoc + Scalar | Hugo |
 | 26 auth | login, JWT, roles, ownership | Hugo |
 | 27 OAuth/OIDC | not covered (Keycloak dropped on 5 Dec) | - |
-| 28 SSE / MCP / gRPC | SSE (Hugo), MCP (Nico) | both |
-| 29 resilience | exchange rate client | Nico |
-| 30 rate limiting | login, transfers | Nico |
+| 28 SSE / MCP / gRPC | SSE (Hugo), MCP (Nico), gRPC (Hugo, #265) | both |
+| 29 resilience | exchange rate client, standing order retry | Nico |
+| 30 rate limiting | login, transfers, registrations, statements, per client behind a proxy | both |
