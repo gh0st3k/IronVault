@@ -1,8 +1,8 @@
 <section class="statement" aria-labelledby="statement-heading">
   <h2 id="statement-heading">Monthly statement</h2>
 
-  <div class="ask">
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <div class="ask iv-on-paper">
+    <mat-form-field subscriptSizing="dynamic">
       <mat-label>Month</mat-label>
       <mat-select [value]="month()" (valueChange)="month.set($event)">
         @for (option of months; track option.value) {

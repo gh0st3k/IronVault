@@ -413,6 +413,16 @@ h3 {
   box-shadow: inset 0 0 0 var(--iv-focus-width) var(--mat-sys-error);
 }
 
+// Fields that sit on the grey page instead of a white sheet, like the filters over a list: a grey
+// well would not show there, so theirs is white
+.iv-on-paper {
+  @include mat.form-field-overrides(
+    (
+      filled-container-color: var(--iv-color-surface),
+    )
+  );
+}
+
 // A help line or an error longer than the well wraps under it instead of running into the next field:
 // the room of one line stays under every well, and a second line pushes what follows down. Material
 // draws these lines out of the flow in its fixed sizing, hence the overrides. A field sized to its
