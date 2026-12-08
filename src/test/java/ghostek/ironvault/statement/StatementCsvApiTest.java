@@ -105,6 +105,33 @@ class StatementCsvApiTest {
         assertThat(body.split("\r\n")[1]).endsWith(",DEPOSIT,\"Rent, \"\"May\"\"\",10.00,10.00");
     }
 
+    // CSV injection: a spreadsheet runs a field that starts with "=" as a formula, and the sender of a transfer
+    // writes the description the receiver sees. A leading ' keeps it plain text, and the RFC 4180 quoting still applies
+    @Test
+    void csv_descriptionThatLooksLikeAFormula_getsAQuoteMarkInFront() throws Exception {
+        move("deposits", "10", "=HYPERLINK(\\\"http://example.com\\\",\\\"x\\\")");
+        long id = readyStatement();
+
+        String body = csv(asCustomer(ana), id).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body.split("\r\n")[1])
+                .endsWith(",DEPOSIT,\"'=HYPERLINK(\"\"http://example.com\"\",\"\"x\"\")\",10.00,10.00");
+    }
+
+    @Test
+    void csv_descriptionStartingWithAnAt_getsAQuoteMark_aNormalOneIsUnchanged() throws Exception {
+        move("deposits", "10", "@home");
+        move("deposits", "5", "Groceries");
+        long id = readyStatement();
+
+        String[] lines = csv(asCustomer(ana), id).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString().split("\r\n");
+
+        assertThat(lines[1]).endsWith(",DEPOSIT,'@home,10.00,10.00");
+        assertThat(lines[2]).endsWith(",DEPOSIT,Groceries,5.00,15.00");
+    }
+
     @Test
     void csv_pendingStatement_returns409() throws Exception {
         Statement pending = saveWithStatus(iban, THIS_MONTH, StatementStatus.PENDING);
