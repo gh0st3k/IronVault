@@ -8,7 +8,8 @@
   display: flex;
   align-items: flex-end;
   box-sizing: border-box;
-  height: 100svh;
+  // The screen, but never taller than 60rem: on a very tall window the hero would swallow the page
+  height: min(100svh, 60rem);
   min-height: 32rem;
   overflow: hidden;
   background: var(--iv-color-iron);
