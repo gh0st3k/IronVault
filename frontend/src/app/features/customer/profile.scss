@@ -55,11 +55,6 @@ dd {
   margin: 0 0 var(--iv-space-4);
 }
 
-.actions {
-  display: flex;
-  justify-content: flex-end;
-}
-
 // Closing is the one thing here that cannot be taken back, so it sits apart at the end
 .danger {
   display: flex;

@@ -240,12 +240,12 @@ describe('Profile', () => {
       expect(page().querySelector('form [role="alert"]')).toBeNull();
     });
 
-    it('disables the button while the request runs', async () => {
+    it('disables the button and says it is saving while the request runs', async () => {
       await (await field('phone')).setValue('+34 611 111 111');
 
       await save();
 
-      const button = await loader.getHarness(MatButtonHarness.with({ text: 'Save changes' }));
+      const button = await loader.getHarness(MatButtonHarness.with({ text: 'Saving' }));
       expect(await button.isDisabled()).toBe(true);
       backend.expectOne('/api/customers/42').flush(null, NO_CONTENT);
       await answer({ ...DETAIL, phone: '+34 611 111 111' });
