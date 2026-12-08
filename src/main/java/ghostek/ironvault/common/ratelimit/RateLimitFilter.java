@@ -10,6 +10,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -72,13 +73,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
                            @Value("${app.rate-limit.transfers-per-minute}") long transfersPerMinute,
                            @Value("${app.rate-limit.registrations-per-minute}") long registrationsPerMinute,
                            @Value("${app.rate-limit.statements-per-minute}") long statementsPerMinute,
-                           JsonMapper jsonMapper, TimeMeter timeMeter) {
+                           JsonMapper jsonMapper, ObjectProvider<TimeMeter> timeMeter) {
         this.loginPerMinute = loginPerMinute;
         this.transfersPerMinute = transfersPerMinute;
         this.registrationsPerMinute = registrationsPerMinute;
         this.statementsPerMinute = statementsPerMinute;
         this.jsonMapper = jsonMapper;
-        this.timeMeter = timeMeter;
+        // The system clock unless a TimeMeter bean exists: only the tests of the limits declare one, to stop time
+        this.timeMeter = timeMeter.getIfAvailable(() -> TimeMeter.SYSTEM_MILLISECONDS);
     }
 
     // Only the login, new transfers, registrations and statement requests are limited; every other request skips
