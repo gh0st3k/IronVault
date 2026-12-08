@@ -81,7 +81,8 @@ describe('Shell', () => {
 
     const topBar: HTMLElement = harness.fixture.nativeElement.querySelector('mat-toolbar');
 
-    expect(topBar.textContent).toContain('IronVault');
+    const brand = topBar.querySelector('a.brand [role="img"]');
+    expect(brand?.getAttribute('aria-label')).toBe('IronVault');
   });
 
   it('puts the user menu in the top bar', async () => {

@@ -11,8 +11,12 @@
   color: var(--iv-color-on-media);
 }
 
-// The links share the wordmark's height, so the card can hang lower on the right
-iv-brand,
+// The links share the wordmark's height, so the card can hang lower on the right. The wordmark gets it
+// from its line, not from flex, which would take its letters and the wheel off their common baseline
+iv-brand {
+  line-height: 3rem;
+}
+
 .sections,
 .log-in {
   display: flex;
