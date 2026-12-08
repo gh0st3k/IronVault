@@ -105,7 +105,10 @@ describe('Register', () => {
     await chooseDocument(document);
     for (const labels of STEPS) {
       for (const label of labels) {
-        await type(label, values[label]);
+        // Only a passport asks for its country
+        if (label !== 'Issuing country' || document === 'Passport') {
+          await type(label, values[label]);
+        }
       }
       const before = stepTitle();
       await press('Continue');
@@ -191,6 +194,26 @@ describe('Register', () => {
       { title: 'Conflict', status: 409, detail: 'A customer with this email already exists' },
       { status: 409, statusText: 'Conflict' },
     );
+  });
+
+  it('sends ES as the country of a DNI, which only asks for its number', async () => {
+    expect(
+      await loader.getHarnessOrNull(
+        MatFormFieldHarness.with({ floatingLabelText: 'Issuing country' }),
+      ),
+    ).toBeNull();
+
+    await fillIn({ 'Document number': '12345678Z' }, 'DNI');
+    await createAccount();
+
+    const register = backend.expectOne('/api/customers');
+    expect(register.request.body.documentType).toBe('DNI');
+    expect(register.request.body.documentCountry).toBe('ES');
+    register.flush(
+      { title: 'Conflict', status: 409, detail: 'A customer with this email already exists' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await settle();
   });
 
   it('says how far along the visitor is and moves the focus to each new step', async () => {

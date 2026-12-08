@@ -15,6 +15,7 @@ import {
   email,
   form,
   FormField,
+  hidden,
   maxLength,
   minLength,
   pattern,
@@ -180,6 +181,11 @@ export class Register {
   protected readonly registerForm = form(
     this.registration,
     (path) => {
+      // A DNI or a NIE is always Spanish, and the API refuses any other country for them: only a
+      // passport asks for one
+      hidden(path.documentCountry, {
+        when: ({ valueOf }) => valueOf(path.documentType) !== 'PASSPORT',
+      });
       filledIn(path.documentCountry, 'Enter the country of the document.');
       pattern(path.documentCountry, /^\s*[A-Za-z]{2}\s*$/, {
         message: 'Use the 2 letters of the country, such as ES.',
@@ -364,13 +370,16 @@ export class Register {
   }
 }
 
-// The body of the request: text trimmed as the API stores it, the country in capitals, and no second
-// surname when there is none. Passwords go exactly as typed
+// The body of the request: text trimmed as the API stores it, the country in capitals (always ES for
+// a DNI or a NIE), and no second surname when there is none. Passwords go exactly as typed
 function toRequest(registration: Registration): CustomerRequest {
   const secondSurname = registration.secondSurname.trim();
   return {
     documentType: registration.documentType,
-    documentCountry: registration.documentCountry.trim().toUpperCase(),
+    documentCountry:
+      registration.documentType === 'PASSPORT'
+        ? registration.documentCountry.trim().toUpperCase()
+        : 'ES',
     documentNumber: registration.documentNumber.trim(),
     password: registration.password,
     confirmPassword: registration.confirmPassword,

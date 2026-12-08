@@ -49,17 +49,19 @@
           }
         </div>
 
-        <mat-form-field>
-          <mat-label>Issuing country</mat-label>
-          <input
-            matInput
-            autocomplete="off"
-            autocapitalize="characters"
-            [formField]="registerForm.documentCountry"
-          />
-          <mat-hint>2 letters, such as ES</mat-hint>
-          <mat-error>{{ registerForm.documentCountry().errors()[0]?.message }}</mat-error>
-        </mat-form-field>
+        @if (!registerForm.documentCountry().hidden()) {
+          <mat-form-field>
+            <mat-label>Issuing country</mat-label>
+            <input
+              matInput
+              autocomplete="off"
+              autocapitalize="characters"
+              [formField]="registerForm.documentCountry"
+            />
+            <mat-hint>2 letters, such as PT</mat-hint>
+            <mat-error>{{ registerForm.documentCountry().errors()[0]?.message }}</mat-error>
+          </mat-form-field>
+        }
 
         <mat-form-field>
           <mat-label>Document number</mat-label>
