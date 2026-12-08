@@ -24,7 +24,8 @@ export class AccessCards {
     {
       title: 'Binary calls over gRPC',
       lines: [
-        'grpcurl -H "authorization: Bearer …" \\',
+        'grpcurl \\',
+        '  -H "authorization: Bearer …" \\',
         '  …/BankService/GetBalance',
         "# another customer's IBAN",
         'PermissionDenied',

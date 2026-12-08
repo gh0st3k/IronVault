@@ -30,7 +30,7 @@ describe('AccessCards', () => {
     ]);
     expect(snippet(0)).toContain('tools/call get_balance');
     expect(snippet(0)).toContain('"isError": true');
-    expect(snippet(1)).toContain('grpcurl -H "authorization: Bearer …"');
+    expect(snippet(1)).toContain('-H "authorization: Bearer …"');
     expect(snippet(1)).toContain('PermissionDenied');
     expect(snippet(2)).toContain('GET /api/accounts/{iban}');
     expect(snippet(2)).toContain('API-Version: 2.0');
