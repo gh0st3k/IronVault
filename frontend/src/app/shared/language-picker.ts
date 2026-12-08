@@ -14,6 +14,7 @@ import { LANGUAGE } from '../core/i18n/provide-language';
   imports: [MatIcon, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger],
   template: `
     <button
+      class="globe"
       matIconButton
       type="button"
       i18n-aria-label="@@language.picker"
@@ -45,6 +46,11 @@ import { LANGUAGE } from '../core/i18n/provide-language';
       display: inline-flex;
       --mat-icon-button-icon-color: currentColor;
       --mat-focus-indicator-border-color: var(--iv-color-blue-bright);
+    }
+
+    /* That ring is the only one: the landing outlines whatever has the focus, which drew a second ring */
+    .globe:focus-visible {
+      outline: none;
     }
   `,
 })
