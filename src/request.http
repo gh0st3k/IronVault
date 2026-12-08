@@ -341,6 +341,12 @@ Authorization: Bearer {{token}}
 GET http://localhost:8080/api/statements/1
 Authorization: Bearer {{token}}
 
+### The same statement as a CSV file: 200 text/csv with Content-Disposition attachment, one line per movement of the
+### month, oldest first. 409 while PENDING or once FAILED; Accept: application/xml is 406
+GET http://localhost:8080/api/statements/1
+Authorization: Bearer {{token}}
+Accept: text/csv
+
 ### The statements of Ana's first account, newest first, 20 per page: every status, the figures only once READY.
 # An account without statements gives an empty content. Owner or admin; another customer gets 403
 GET http://localhost:8080/api/accounts/ES8099990001450000000001/statements?page=0&size=20
