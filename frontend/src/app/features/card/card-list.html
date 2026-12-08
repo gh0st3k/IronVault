@@ -22,7 +22,7 @@
             <a [routerLink]="['/accounts', group.account.iban]">{{ group.account.iban | iban }}</a>
           </h2>
           <span class="group__type"
-            >{{ typeLabels[group.account.type] }} account · {{ group.account.currency }}</span
+            >{{ accountNames[group.account.type] }} · {{ group.account.currency }}</span
           >
         </header>
         @if (group.error; as groupError) {

@@ -2,7 +2,7 @@ import { CurrencyPipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IbanPipe } from '../../shared/iban-pipe';
-import { ACCOUNT_STATUS_LABELS, ACCOUNT_TYPE_LABELS, AccountResponse } from './models';
+import { ACCOUNT_NAMES, ACCOUNT_STATUS_LABELS, AccountResponse } from './models';
 
 // A list of accounts: each row says what the account is and, on the right, what it holds, and its
 // IBAN opens the account's page. Closed accounts go last and dimmed, since nothing can happen on them
@@ -16,7 +16,7 @@ import { ACCOUNT_STATUS_LABELS, ACCOUNT_TYPE_LABELS, AccountResponse } from './m
 export class AccountTable {
   readonly accounts = input.required<readonly AccountResponse[]>();
 
-  protected readonly typeLabels = ACCOUNT_TYPE_LABELS;
+  protected readonly accountNames = ACCOUNT_NAMES;
   protected readonly statusLabels = ACCOUNT_STATUS_LABELS;
 
   // The API answers in the order the accounts were opened; only the closed ones move to the end

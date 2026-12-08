@@ -13,7 +13,7 @@
   @let current = account.value();
   <header class="summary iv-panel">
     <div class="what">
-      <span class="type">{{ typeLabels[current.type] }} account · {{ current.currency }}</span>
+      <span class="type">{{ accountNames[current.type] }} · {{ current.currency }}</span>
       <h1 class="iv-figures">{{ current.iban | iban }}</h1>
       <span class="opened">
         <span class="iv-status" [attr.data-status]="current.status">{{

@@ -6,7 +6,7 @@ import { Session } from '../../core/auth/session';
 import { IbanPipe } from '../../shared/iban-pipe';
 import { LoadError } from '../../shared/load-error';
 import { AccountApi } from '../account/account-api';
-import { ACCOUNT_TYPE_LABELS, AccountResponse } from '../account/models';
+import { ACCOUNT_NAMES, AccountResponse } from '../account/models';
 import { CardApi } from './card-api';
 import { CardTile } from './card-tile';
 import { CardResponse, lastFour } from './models';
@@ -52,7 +52,7 @@ export class CardList {
     },
   });
 
-  protected readonly typeLabels = ACCOUNT_TYPE_LABELS;
+  protected readonly accountNames = ACCOUNT_NAMES;
   protected readonly lastFour = lastFour;
   protected readonly loading = computed(() => this.accounts.isLoading() || this.read.isLoading());
   protected readonly error = computed(() => this.accounts.error() ?? this.read.error());

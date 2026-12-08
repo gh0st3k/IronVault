@@ -2,7 +2,7 @@
   @for (account of ordered(); track account.iban) {
     <li class="account" [class.account--closed]="account.status === 'CLOSED'">
       <div class="what">
-        <span class="type">{{ typeLabels[account.type] }} account · {{ account.currency }}</span>
+        <span class="type">{{ accountNames[account.type] }} · {{ account.currency }}</span>
         <a class="iban iv-figures" [routerLink]="['/accounts', account.iban]">{{
           account.iban | iban
         }}</a>

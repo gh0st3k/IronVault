@@ -32,8 +32,8 @@ import { MovementData, MovementDialog } from '../transaction/movement-dialog';
 import { RecentActivity } from '../transaction/recent-activity';
 import { AccountApi } from './account-api';
 import {
+  ACCOUNT_NAMES,
   ACCOUNT_STATUS_LABELS,
-  ACCOUNT_TYPE_LABELS,
   AccountResponse,
   AccountStatusRequest,
 } from './models';
@@ -80,7 +80,7 @@ export class AccountDetail {
   protected readonly isAdmin = inject(Session).isAdmin;
   private readonly activity = viewChild(RecentActivity);
 
-  protected readonly typeLabels = ACCOUNT_TYPE_LABELS;
+  protected readonly accountNames = ACCOUNT_NAMES;
   protected readonly statusLabels = ACCOUNT_STATUS_LABELS;
   // The detail of the API when an action on the account fails; empty when there is nothing to say.
   // The router reuses this page from one IBAN to the next, so both start again with each account
