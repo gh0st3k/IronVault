@@ -289,10 +289,10 @@ its body, and `src/request.http` has a request for each.
 | `DELETE` | `/api/accounts/{iban}` | The owner or an admin. `204`, also when already closed; `409` while the balance is not zero, and while the account is frozen: an administrator unfreezes it first. The account stays as `CLOSED`, and its cards and its standing orders are cancelled |
 | `PUT` | `/api/accounts/{iban}/status` | Admin only (the owner gets `403` too). `{status}`: `FROZEN` or `ACTIVE` → `200` with the account, also for the same status again. A frozen account keeps its balance and refuses deposits, withdrawals, transfers in and out and new cards with `409` until it is active again. `400` for `CLOSED` (closing is the `DELETE`) or an unknown status; `404` unknown IBAN; `409` on a closed account |
 | `POST` | `/api/accounts/{iban}/cards` | The owner or an admin. No body: `201` + `Location` with a debit card that shows only the last four digits of its number; `409` account not active |
-| `GET` | `/api/accounts/{iban}/cards` | The owner or an admin. `200` with the list, `[]` when there is none |
-| `GET` | `/api/customers/{customerId}/cards` | The customer themselves or an admin. `200` with every card of every account of the customer, in `id` order, cancelled ones too, each with its `status` and `accountIban`; numbers masked; `[]` without cards. Another customer `403`; an admin `404` for an unknown customer |
+| `GET` | `/api/accounts/{iban}/cards` | The owner or an admin. `200` with the list, `[]` when there is none. Two versions: see [API versions](#api-versions) |
+| `GET` | `/api/customers/{customerId}/cards` | The customer themselves or an admin. `200` with every card of every account of the customer, in `id` order, cancelled ones too, each with its `status` and `accountIban`; numbers masked; `[]` without cards. Another customer `403`; an admin `404` for an unknown customer. Two versions: see [API versions](#api-versions) |
 | `GET` | `/api/cards?status=&type=&page=0&size=20` | Admin only (a customer gets `403`). Every card of the bank, filtered by `status` and `type` when given (Query by Example), by `id`, 20 per page: `200` with `{content, page}`; numbers masked. `400` for a status or type that does not exist |
-| `GET` | `/api/cards/{id}` | The owner of its account or an admin. `200`; another customer gets `403`, an admin `404` for an unknown id. The answer carries an `ETag` (the card's version) and `Cache-Control: private, no-cache`; sent back in `If-None-Match`, the answer is `304` with no body while the card has not changed |
+| `GET` | `/api/cards/{id}` | The owner of its account or an admin. `200`; another customer gets `403`, an admin `404` for an unknown id. The answer carries an `ETag` (the card's version) and `Cache-Control: private, no-cache`; sent back in `If-None-Match`, the answer is `304` with no body while the card has not changed. Two versions: see [API versions](#api-versions) |
 | `PUT` | `/api/cards/{id}/status` | The owner or an admin. `{status}`: `ACTIVE` and `BLOCKED` go back and forth, `CANCELLED` is final. `200`, also for the same status again; `409` to leave `CANCELLED`; `400` unknown status. Every night at 03:30 a job cancels the cards whose expiry date has passed, blocked ones too |
 | `PATCH` | `/api/cards/{id}` | The owner or an admin. JSON Patch (`application/json-patch+json`, otherwise `415`) on `/dailyLimit` only, from `1.00` to `5000.00` with two decimals at most: `204`. `422` for another path (the status has its own endpoint), a value in quotes, a removed limit or one out of range; `409` for a failed `test` or a cancelled card; another customer `403`, an admin `404` for an unknown id |
 | `GET` | `/api/cards/{id}/daily-limit` | The owner of its account or an admin. `200` with `{cardId, dailyLimit, paidToday, left, currency, day}`: what the card paid since the start of today in UTC and what it can still pay, the same numbers a payment checks; `left` is `0.00` when the limit was lowered under what was paid. Any status answers. Unknown card: `403` for a customer, `404` for an admin |
@@ -358,8 +358,9 @@ The API has two versions, and the client names the one it wants in the `API-Vers
 (Spring 7's own versioning, course page 21). Without the header the answer is version `1.0`, so clients
 written before the header existed, the web app among them, keep working.
 
-Four endpoints differ: `GET /api/accounts/{iban}`, `GET /api/customers/{id}/total-balance`, and the statements,
-`GET /api/statements/{id}` and `GET /api/accounts/{iban}/statements`. In `2.0` an amount never travels without its
+Seven endpoints differ: `GET /api/accounts/{iban}`, `GET /api/customers/{id}/total-balance`, the statements,
+`GET /api/statements/{id}` and `GET /api/accounts/{iban}/statements`, and the card reads, `GET /api/cards/{id}`,
+`GET /api/accounts/{iban}/cards` and `GET /api/customers/{customerId}/cards`. In `2.0` an amount never travels without its
 currency:
 
 | `API-Version` | The account's balance | The total balance |
@@ -370,6 +371,8 @@ currency:
 A statement in `2.0` sends its four figures (`openingBalance`, `closingBalance`, `totalIn`, `totalOut`) the same
 way, as `{"amount": 250.00, "currency": "EUR"}` in the currency of its account; until it is `READY` they are left
 out, as in `1.0`. Asking for a statement (`POST`) has no version: its answer is always `PENDING`, with no figures.
+A card in `2.0` sends its `dailyLimit` as `{"amount": 1000.00, "currency": "EUR"}` in the currency of its account,
+with the same `ETag` as in `1.0`.
 
 Every other endpoint answers the same in both versions. A version that does not exist (`3.0`, `abc`) is a
 `400` problem.
