@@ -1,0 +1,81 @@
+:host {
+  display: block;
+  --iv-focus-color: var(--iv-color-brass-bright);
+}
+
+.bar {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--iv-space-7);
+  padding: var(--iv-space-5) var(--iv-landing-margin) 0;
+  color: var(--iv-color-on-media);
+}
+
+// The links share the wordmark's height, so the card can hang lower on the right
+iv-brand,
+.sections,
+.log-in {
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
+}
+
+.sections {
+  gap: var(--iv-space-6);
+  margin-inline-end: auto;
+}
+
+a {
+  color: inherit;
+  font-weight: var(--iv-font-weight-medium);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25rem;
+  }
+}
+
+.way-in {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--iv-space-5);
+  margin-inline-start: auto;
+}
+
+.qr-card {
+  padding: var(--iv-space-3) var(--iv-space-4) var(--iv-space-4);
+  border-radius: var(--iv-radius-panel);
+  background: var(--iv-color-surface);
+  color: var(--iv-color-ink);
+  text-align: center;
+
+  p {
+    margin: 0 0 var(--iv-space-2);
+    font-size: var(--iv-font-size-sm);
+    font-weight: var(--iv-font-weight-strong);
+  }
+
+  img,
+  .qr-wait {
+    display: block;
+    width: var(--iv-qr-small);
+    height: var(--iv-qr-small);
+  }
+}
+
+@media (max-width: 56.24em) {
+  .bar {
+    align-items: center;
+    padding-top: var(--iv-space-4);
+  }
+
+  .way-in {
+    align-items: center;
+  }
+
+  .iv-pill {
+    min-height: 2.5rem;
+    padding-inline: var(--iv-space-5);
+  }
+}
