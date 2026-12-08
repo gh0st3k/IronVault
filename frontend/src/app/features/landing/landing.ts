@@ -62,9 +62,12 @@ export class Landing {
     const origin = inject(DOCUMENT).location.origin;
     // Loaded on demand: the code that draws it is not part of the first download, nor of a phone's
     if (this.wide()) {
-      void import('qrcode').then((qrcode) =>
-        qrcode.toDataURL(origin, { width: QR_PIXELS, margin: 1 }).then((url) => this.qr.set(url)),
-      );
+      // qrcode is CommonJS: the production build hands it over only as the default export, the development
+      // server also by name, so the functions are taken from default when there is one
+      void import('qrcode').then((module) => {
+        const qrcode = module.default ?? module;
+        return qrcode.toDataURL(origin, { width: QR_PIXELS, margin: 1 }).then((url) => this.qr.set(url));
+      });
     }
   }
 }
