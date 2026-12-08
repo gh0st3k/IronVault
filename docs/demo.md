@@ -206,14 +206,14 @@ by the freeze:
 - API versions (#64): the same account with `API-Version: 1.0` and `2.0`, and the deprecation headers of
   1.0. *Page 21.*
 - MCP server (#54, `demo.http`): the same bank for a client that nobody programmed against it: an agent,
-  which finds out at run time what it can call. `tools/list`: two tools, `get_balance` and
-  `list_recent_transactions`, each with a description in plain words, the JSON Schema of its arguments and
+  which finds out at run time what it can call. `tools/list`: four tools, `list_accounts`,
+  `get_balance`, `list_recent_transactions` and `list_cards`, each with a description in plain words, the JSON Schema of its arguments and
   `readOnlyHint`. In MCP the description is part of the contract: it is what the agent reads to decide
   when to call a tool. `get_balance` with Ana's token: €836.45, the balance window A shows. The same call
   with Bruno's IBAN: HTTP 200 with `"isError": true`, access is denied and no balance comes back. Nothing
   was written for that refusal: the tools are one more adapter in front of `AccountService` and
   `TransactionService`, like the controllers, so `@PreAuthorize` decides for an agent as it does for a
-  browser. Both tools only read: nothing an agent can call moves money. *Page 28.*
+  browser. Every tool only reads: nothing an agent can call moves money. *Page 28.*
 - gRPC (#265, terminal with `grpcurl`): the same balance for a client that wants binary calls. Reflection
   answers without a token and lists `ironvault.bank.BankService`, so the contract is found at run time. The call
   with Ana's token returns her IBAN, her balance as text with two decimals and the currency. Bruno's IBAN with
