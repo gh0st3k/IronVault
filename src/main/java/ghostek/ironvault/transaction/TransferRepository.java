@@ -11,8 +11,9 @@ import java.util.UUID;
 @Repository
 public interface TransferRepository extends JpaRepository<Transfer, Long> {
 
-    // Derived query: the transfer a previous request with this Idempotency-Key created, if any
-    Optional<Transfer> findByIdempotencyKey(UUID idempotencyKey);
+    // Derived query: the transfer a previous request with this Idempotency-Key created from this account, if any.
+    // A key belongs to its source account (#375), so FromAccountIban walks transfer.fromAccount.iban
+    Optional<Transfer> findByFromAccountIbanAndIdempotencyKey(String fromIban, UUID idempotencyKey);
 
     // A transfer belongs to the customers on both sides. JPQL because a derived name cannot say "a or b"
     // around the same id without repeating it; one query, no entity loaded
