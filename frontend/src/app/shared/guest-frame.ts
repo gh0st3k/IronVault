@@ -1,19 +1,22 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Brand } from './brand';
+import { LanguagePicker } from './language-picker';
 
 // The frame of the pages for someone not logged in (log in, register): the brand at the top, linking back
-// to the landing page, and the page's form on its white panel in the middle of a night of blurred blue light.
-// The light is a picture only: it is fixed behind the page, so a long form scrolls over it
+// to the landing page, the language across from it, and the page's form on its white panel in the middle
+// of a night of blurred blue light. The light is a picture only: it is fixed behind the page, so a long
+// form scrolls over it
 @Component({
   selector: 'iv-guest-frame',
-  imports: [Brand, RouterLink],
+  imports: [Brand, LanguagePicker, RouterLink],
   template: `
     <div class="backdrop" aria-hidden="true"></div>
     <header class="bar">
       <a class="home" routerLink="/" aria-label="IronVault, back to the home page">
         <iv-brand />
       </a>
+      <iv-language-picker class="language" />
     </header>
     <main class="stage">
       <ng-content />
@@ -64,6 +67,10 @@ import { Brand } from './brand';
       border-radius: var(--iv-radius-control);
       color: inherit;
       text-decoration: none;
+    }
+
+    .language {
+      margin-inline-start: auto;
     }
 
     a:focus-visible {
