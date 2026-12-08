@@ -3,57 +3,58 @@
   flex-direction: column;
 }
 
-// The check and the receipt are short sentences of label and value: they stay a readable column
-// while the form takes the width of the page
-.review,
-.done {
-  max-width: var(--iv-reading-width);
-}
-
 mat-progress-bar,
 .iv-message {
   margin-bottom: var(--iv-space-4);
 }
 
-// One column on a phone; from 600 px the fields pair up: the accounts on the first row, the amount and
-// its description on the second, the button at the end
-.fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  column-gap: var(--iv-space-5);
-
-  @media (min-width: 37.5em) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-
-    .actions {
-      grid-column: 1 / -1;
-    }
-  }
+// Every step is one white sheet, one column wide: the details, the check and the receipt
+.sheet {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-width: var(--iv-form-width);
+  padding: var(--iv-space-6);
+  border-radius: var(--iv-radius-sheet);
+  background: var(--iv-color-surface);
 }
 
+iv-error-summary {
+  margin-bottom: var(--iv-space-5);
+}
+
+// The amount sits apart from the fields under it, which read as its details
 .amount {
-  font-variant-numeric: tabular-nums;
-  text-align: end;
+  margin-bottom: var(--iv-space-6);
+}
+
+.iv-actions {
+  margin-top: var(--iv-space-2);
 }
 
 h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--iv-space-2);
-  margin-bottom: var(--iv-space-4);
+  margin: 0;
   font-size: var(--iv-font-size-lg);
+  outline: none;
 }
 
-.done h2 mat-icon {
-  color: var(--iv-color-credit);
+// The amount of the check and of the receipt: as large as the amount that was typed
+.hero {
+  margin: var(--iv-space-2) 0 var(--iv-space-5);
+  font-size: var(--iv-amount-input-size);
+  font-weight: var(--iv-font-weight-bold);
+  letter-spacing: -0.02em;
+  line-height: var(--iv-line-height-heading);
 }
 
-// Label on the left, value on the right: the figures line up down the panel
+// Label on the left, value on the right: the figures line up down the sheet
 dl {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: var(--iv-space-3) var(--iv-space-5);
   margin: 0 0 var(--iv-space-5);
+  padding-top: var(--iv-space-5);
+  border-top: var(--iv-border-width) solid var(--iv-color-hairline);
 }
 
 dt {
@@ -75,9 +76,58 @@ dd.iv-figures {
   font-weight: var(--iv-font-weight-regular);
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--iv-space-3);
+// The receipt: a black disc with a tick that settles in, then the amount and where it went
+.done {
+  align-items: center;
+  text-align: center;
+
+  dl {
+    align-self: stretch;
+    text-align: start;
+  }
+
+  .iv-actions {
+    align-self: stretch;
+  }
+
+  .hero {
+    margin-bottom: var(--iv-space-1);
+  }
+}
+
+.tick {
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--iv-space-7) + var(--iv-space-4));
+  block-size: calc(var(--iv-space-7) + var(--iv-space-4));
+  margin-bottom: var(--iv-space-4);
+  border-radius: 50%;
+  background: var(--iv-color-iron);
+  color: var(--iv-color-on-iron);
+  animation: settle 400ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+
+  mat-icon {
+    inline-size: var(--iv-space-6);
+    block-size: var(--iv-space-6);
+    font-size: var(--iv-space-6);
+  }
+}
+
+// The global rule for reduced motion makes this instant
+@keyframes settle {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+.to {
+  margin: 0 0 var(--iv-space-5);
+  color: var(--iv-color-slate);
+}
+
+@media (max-width: 37.49em) {
+  .sheet {
+    padding: var(--iv-space-5);
+  }
 }

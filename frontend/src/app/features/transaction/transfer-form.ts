@@ -1,21 +1,35 @@
 import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  linkedSignal,
+  LOCALE_ID,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { form, FormField, FormRoot, maxLength, required, validate } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { MatError, MatFormField, MatInput, MatLabel } from '@angular/material/input';
+import { MatError, MatFormField, MatHint, MatInput, MatLabel } from '@angular/material/input';
 import { MatProgressBar } from '@angular/material/progress-bar';
-import { MatOption, MatSelect } from '@angular/material/select';
+import { MatOption, MatSelect, MatSelectTrigger } from '@angular/material/select';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { Session } from '../../core/auth/session';
 import { reloadOnTransfer } from '../../core/notifications/reload-on-transfer';
-import { compactIban, IbanPipe, looksLikeIban } from '../../shared/iban-pipe';
+import { AmountField } from '../../shared/amount-field';
+import { ErrorSummary } from '../../shared/error-summary';
+import { IbanField, ibanProblem } from '../../shared/iban-field';
+import { compactIban, IbanPipe } from '../../shared/iban-pipe';
 import { LoadError } from '../../shared/load-error';
 import { AccountApi } from '../account/account-api';
-import { AccountResponse } from '../account/models';
+import { ACCOUNT_TYPE_LABELS, AccountResponse } from '../account/models';
 import { amountRules, toAmount } from './amount';
 import { TransferRequest, TransferResponse } from './models';
 import { moneyProblem } from './money-problem';
@@ -36,20 +50,25 @@ const EMPTY: TransferDetails = { fromIban: '', toIban: '', amount: '', descripti
 @Component({
   selector: 'iv-transfer-form',
   imports: [
+    AmountField,
     CurrencyPipe,
+    ErrorSummary,
     FormField,
     FormRoot,
+    IbanField,
     IbanPipe,
     LoadError,
     MatButton,
     MatError,
     MatFormField,
+    MatHint,
     MatIcon,
     MatInput,
     MatLabel,
     MatOption,
     MatProgressBar,
     MatSelect,
+    MatSelectTrigger,
     RouterLink,
   ],
   templateUrl: './transfer-form.html',
@@ -59,6 +78,10 @@ export class TransferForm {
   private readonly api = inject(TransactionApi);
   private readonly accountApi = inject(AccountApi);
   private readonly locale = inject(LOCALE_ID);
+  private readonly injector = inject(Injector);
+  private readonly stepHeading = viewChild<ElementRef<HTMLElement>>('stepHeading');
+  private readonly summary = viewChild(ErrorSummary);
+  protected readonly typeLabels = ACCOUNT_TYPE_LABELS;
 
   private readonly from = toSignal(
     inject(ActivatedRoute).queryParamMap.pipe(map((params) => params.get('from') ?? '')),
@@ -100,14 +123,11 @@ export class TransferForm {
       required(path.fromIban, { message: 'Choose the account to send from.' });
       required(path.toIban, { message: 'Enter the IBAN of the account that receives the money.' });
       validate(path.toIban, ({ value, valueOf }) => {
-        // Empty is the required rule's message; only spaces get the shape message below
-        if (value() === '') {
-          return undefined;
+        const problem = ibanProblem(value());
+        if (problem) {
+          return problem;
         }
-        if (!looksLikeIban(value())) {
-          return { kind: 'iban', message: 'Enter an IBAN such as ES91 2100 0418 4502 0005 1332.' };
-        }
-        if (compactIban(value()) === valueOf(path.fromIban)) {
+        if (value() !== '' && compactIban(value()) === valueOf(path.fromIban)) {
           return { kind: 'same', message: 'Choose an account other than the one you send from.' };
         }
         return undefined;
@@ -115,8 +135,16 @@ export class TransferForm {
       amountRules(path.amount);
       maxLength(path.description, 255, { message: 'Use at most 255 characters.' });
     },
-    { submission: { action: async () => this.review() } },
+    {
+      submission: {
+        action: async () => this.review(),
+        onInvalid: () => this.showSummary(),
+      },
+    },
   );
+
+  // Set by a refused Review: the summary on top lists what is left to fix until the review opens
+  protected readonly attempted = signal(false);
 
   protected readonly step = signal<'edit' | 'review' | 'done'>('edit');
   protected readonly problem = signal('');
@@ -148,7 +176,7 @@ export class TransferForm {
 
   protected changeDetails(): void {
     this.problem.set('');
-    this.step.set('edit');
+    this.showStep('edit');
   }
 
   protected async send(): Promise<void> {
@@ -160,14 +188,14 @@ export class TransferForm {
     try {
       const done = await this.api.transfer(this.request(), this.idempotencyKey());
       this.sent.set(done);
-      this.step.set('done');
+      this.showStep('done');
       this.idempotencyKey.set(crypto.randomUUID());
     } catch (error) {
       this.problem.set(moneyProblem(error, this.fromAccount()?.currency ?? '', this.locale));
       // No answer, a timeout or a server failure may still have moved the money: the review stays,
       // so Send tries again with the same key. A refusal of the API means the details must change
       if (error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500) {
-        this.step.set('edit');
+        this.showStep('edit');
       }
     } finally {
       this.sending.set(false);
@@ -180,12 +208,31 @@ export class TransferForm {
     this.sent.set(undefined);
     this.details.set({ ...EMPTY, fromIban: this.details().fromIban });
     this.transferForm().reset();
-    this.step.set('edit');
+    this.showStep('edit');
   }
 
   private review(): undefined {
     this.problem.set('');
-    this.step.set('review');
+    this.attempted.set(false);
+    this.showStep('review');
     return undefined;
+  }
+
+  private showSummary(): void {
+    this.attempted.set(true);
+    afterNextRender(() => this.summary()?.focus(), { injector: this.injector });
+  }
+
+  // The focus follows the step, so a screen reader reads what changed: the heading of the review and
+  // of the receipt, or the amount when the details are open again
+  private showStep(step: 'edit' | 'review' | 'done'): void {
+    this.step.set(step);
+    afterNextRender(
+      () =>
+        step === 'edit'
+          ? this.transferForm.amount().focusBoundControl()
+          : this.stepHeading()?.nativeElement.focus(),
+      { injector: this.injector },
+    );
   }
 }
