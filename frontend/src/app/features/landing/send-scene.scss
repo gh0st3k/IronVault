@@ -187,6 +187,8 @@
 }
 
 .tabs {
+  // Positioned like the phone, so the phone's shadow does not paint over the tabs
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -208,6 +210,17 @@
   &[aria-selected='true'] {
     background: var(--iv-color-on-media);
     color: var(--iv-color-ink);
+  }
+}
+
+@media (max-width: 56.24em) {
+  // Three pills in one row on a 360 px phone
+  .tabs {
+    gap: var(--iv-space-2);
+  }
+
+  .tab {
+    padding-inline: var(--iv-space-4);
   }
 }
 
