@@ -10,7 +10,12 @@ const isAdmin: CanMatchFn = () => inject(Session).isAdmin();
 
 // Mounted at /accounts by app.routes.ts and loaded the first time the user opens the section
 export default [
-  { path: '', title: 'Accounts', canMatch: [isAdmin], component: CustomerDirectory },
-  { path: '', title: 'Accounts', component: AccountList },
-  { path: ':iban', title: 'Account', component: AccountDetail },
+  {
+    path: '',
+    title: $localize`:@@accounts.title:Accounts`,
+    canMatch: [isAdmin],
+    component: CustomerDirectory,
+  },
+  { path: '', title: $localize`:@@accounts.title:Accounts`, component: AccountList },
+  { path: ':iban', title: $localize`:@@account.pageTitle:Account`, component: AccountDetail },
 ] satisfies Routes;

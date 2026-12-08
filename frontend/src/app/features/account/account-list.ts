@@ -69,9 +69,11 @@ export class AccountList {
         if (opened) {
           // The balances come from the API again, never from arithmetic in the browser
           this.accounts.reload();
-          this.snackBar.open(`Account ${formatIban(opened.iban)} is open.`, 'Dismiss', {
-            duration: 8000,
-          });
+          this.snackBar.open(
+            $localize`:@@accounts.opened:Account ${formatIban(opened.iban)}:iban: is open.`,
+            $localize`:@@action.dismiss:Dismiss`,
+            { duration: 8000 },
+          );
         }
       });
   }

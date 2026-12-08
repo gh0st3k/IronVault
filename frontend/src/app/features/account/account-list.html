@@ -1,20 +1,24 @@
-<h1>Accounts</h1>
-<p class="iv-lead">Your accounts, with what each one holds today.</p>
+<h1 i18n="@@accounts.title">Accounts</h1>
+<p class="iv-lead" i18n="@@accounts.lead">Your accounts, with what each one holds today.</p>
 
 <!-- The quick actions: in the hero of the total when there is one, on their own when there is none -->
 <ng-template #actions>
   <a matButton="filled" routerLink="/transfers/new">
     <mat-icon aria-hidden="true">swap_horiz</mat-icon>
-    Transfer
+    <ng-container i18n="@@action.transfer">Transfer</ng-container>
   </a>
   <button matButton="outlined" type="button" (click)="openAccount()">
     <mat-icon aria-hidden="true">add</mat-icon>
-    Open an account
+    <ng-container i18n="@@accounts.open">Open an account</ng-container>
   </button>
 </ng-template>
 
 @if (accounts.isLoading()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Loading your accounts" />
+  <mat-progress-bar
+    mode="indeterminate"
+    i18n-aria-label="@@accounts.loading"
+    aria-label="Loading your accounts"
+  />
 }
 
 @if (accounts.error(); as error) {
@@ -22,9 +26,13 @@
 } @else if (accounts.hasValue()) {
   @if (accounts.value().length === 0) {
     <section class="empty iv-panel">
-      <h2>No accounts yet</h2>
-      <p>Open your first account to deposit money and send transfers.</p>
-      <button matButton="outlined" type="button" (click)="openAccount()">Open an account</button>
+      <h2 i18n="@@accounts.empty">No accounts yet</h2>
+      <p i18n="@@accounts.empty.lead">
+        Open your first account to deposit money and send transfers.
+      </p>
+      <button matButton="outlined" type="button" (click)="openAccount()">
+        <ng-container i18n="@@accounts.open">Open an account</ng-container>
+      </button>
     </section>
   } @else {
     <!-- It gets the accounts to know when they were read again: a transfer that arrives, a new
