@@ -37,8 +37,9 @@ import java.nio.charset.StandardCharsets;
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    // Every request carries its own access token (course page 26): no session and no cookie, so there is no
-    // CSRF to protect against either. Open without a token: logging in, registering, the API docs, the health
+    // Every request carries its own access token (course page 26) and the server keeps no session. The one cookie
+    // is the refresh token's, SameSite=Strict and only for /api/auth, so another site cannot make the browser
+    // send it: CSRF protection can stay off. Open without a token: logging in, registering, the API docs, the health
     // check and Spring's error page. A failed public request is forwarded to /error, and without it there a
     // failed login would come back as 401 instead of its real error
     @Bean
