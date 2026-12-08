@@ -14,6 +14,7 @@ import ghostek.ironvault.transaction.dto.MovementRequest;
 import ghostek.ironvault.transaction.dto.TransferRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
@@ -43,8 +44,6 @@ import java.util.function.Supplier;
 @RequiredArgsConstructor
 public class DemoData implements ApplicationRunner {
 
-    // The demo logins are in the README; this password is for the demo profile only
-    static final String PASSWORD = "IronVault-Demo-26";
     static final String ANA_EMAIL = "ana@ironvault.example";
 
     private final CustomerService customerService;
@@ -54,6 +53,11 @@ public class DemoData implements ApplicationRunner {
     private final TransferService transferService;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactionTemplate;
+
+    // The demo logins are in the README, so this password is public. A run that others can reach sets
+    // DEMO_PASSWORD (application.properties) and the customers are created with that one instead
+    @Value("${app.demo.password}")
+    private String password;
 
     // One "today" for the whole seed, so a seed that runs across midnight keeps its order. Then the day being
     // written (days ago, oldest first) and how many movements that day already has
@@ -133,7 +137,7 @@ public class DemoData implements ApplicationRunner {
 
     private long register(DocumentType type, String country, String number, String firstName, String firstSurname,
                           String secondSurname, String email, String phone, String address, LocalDate birthDate) {
-        return customerService.registerCustomer(new CustomerRequest(type, country, number, PASSWORD, PASSWORD,
+        return customerService.registerCustomer(new CustomerRequest(type, country, number, password, password,
                 firstName, firstSurname, secondSurname, email, phone, address, birthDate)).id();
     }
 

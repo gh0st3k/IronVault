@@ -5,21 +5,27 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // The demo profile loads its data at startup, through the services. These tests read the database directly
 // to check that the data obeys the same rules as anything a customer does
 @SpringBootTest
+@AutoConfigureMockMvc
 @ActiveProfiles("demo")
 @Import(TestcontainersConfiguration.class)
 class DemoDataTest {
@@ -31,6 +37,9 @@ class DemoDataTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private MockMvc mockMvc;
 
     @Test
     void demo_createsThreeCustomersFiveAccountsAndTwoCards() {
@@ -91,6 +100,15 @@ class DemoDataTest {
                 select count(*) from transfers r join transactions t on t.transfer_id = r.id
                 where t.created_at <> r.created_at
                 """, Long.class)).isZero();
+    }
+
+    // Without DEMO_PASSWORD the logins in the README work
+    @Test
+    void demo_withoutDemoPassword_customersLogInWithTheReadmePassword() throws Exception {
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"%s\", \"password\": \"IronVault-Demo-26\"}"
+                                .formatted(DemoData.ANA_EMAIL)))
+                .andExpect(status().isOk());
     }
 
     @Test
