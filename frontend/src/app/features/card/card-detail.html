@@ -1,0 +1,109 @@
+<a class="back" routerLink="/cards">
+  <mat-icon aria-hidden="true">arrow_back</mat-icon>
+  Cards
+</a>
+
+@if (id() === undefined) {
+  <p class="iv-message iv-message--problem" role="alert">
+    <mat-icon aria-hidden="true">error</mat-icon>
+    <span>There is no card at this address.</span>
+  </p>
+} @else {
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading the card" />
+  }
+
+  @if (error(); as error) {
+    <iv-load-error [error]="error" (retry)="retry()" />
+  } @else if (card.hasValue() && limit.hasValue()) {
+    @let current = card.value();
+    @let today = limit.value();
+    <iv-card-tile [card]="current" [currency]="today.currency" />
+
+    @if (problem()) {
+      <p class="iv-message iv-message--problem" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <span>{{ problem() }}</span>
+      </p>
+    }
+
+    <!-- A cancelled card is final: nothing to offer -->
+    @if (current.status !== 'CANCELLED') {
+      <div class="actions">
+        @if (current.status === 'ACTIVE') {
+          <button
+            matButton="outlined"
+            type="button"
+            [attr.aria-label]="'Block card ending ' + lastFour(current.maskedNumber)"
+            [disabled]="busy()"
+            (click)="change(current, 'BLOCKED')"
+          >
+            Block
+          </button>
+        } @else {
+          <button
+            matButton="outlined"
+            type="button"
+            [attr.aria-label]="'Unblock card ending ' + lastFour(current.maskedNumber)"
+            [disabled]="busy()"
+            (click)="change(current, 'ACTIVE')"
+          >
+            Unblock
+          </button>
+        }
+        <button
+          matButton
+          type="button"
+          [attr.aria-label]="'Cancel card ending ' + lastFour(current.maskedNumber)"
+          [disabled]="busy()"
+          (click)="askToCancel(current)"
+        >
+          Cancel card
+        </button>
+      </div>
+    }
+
+    <section class="details iv-panel" aria-labelledby="details-heading">
+      <h2 id="details-heading">Details</h2>
+      <dl>
+        <div class="row">
+          <dt>Account</dt>
+          <dd>
+            <a class="iv-figures" [routerLink]="['/accounts', current.accountIban]">{{
+              current.accountIban | iban
+            }}</a>
+          </dd>
+        </div>
+        <div class="row">
+          <dt>Type</dt>
+          <dd>{{ typeLabels[current.type] }}</dd>
+        </div>
+        <div class="row">
+          <dt>Status</dt>
+          <dd>
+            <span class="iv-status" [attr.data-status]="current.status">{{
+              statusLabels[current.status]
+            }}</span>
+          </dd>
+        </div>
+        <div class="row">
+          <dt>Expires</dt>
+          <dd class="iv-figures">{{ current.expiry }}</dd>
+        </div>
+        <div class="row">
+          <dt>Daily limit</dt>
+          <dd class="iv-amount">{{ today.dailyLimit | currency: today.currency }}</dd>
+        </div>
+        <div class="row">
+          <dt>Paid today</dt>
+          <dd class="iv-amount">{{ today.paidToday | currency: today.currency }}</dd>
+        </div>
+        <div class="row">
+          <dt>Left today</dt>
+          <dd class="iv-amount">{{ today.left | currency: today.currency }}</dd>
+        </div>
+      </dl>
+      <p class="note">Today runs from midnight UTC. The full card number is never shown.</p>
+    </section>
+  }
+}

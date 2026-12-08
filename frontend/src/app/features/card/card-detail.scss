@@ -1,0 +1,107 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--iv-space-5);
+}
+
+// The tile keeps the proportions of a card; the rest of the page lines up under it
+iv-card-tile,
+.details {
+  align-self: stretch;
+}
+
+iv-card-tile {
+  align-self: flex-start;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--iv-space-1);
+  border-radius: var(--iv-radius-control);
+  color: var(--mat-sys-primary);
+  font-weight: var(--iv-font-weight-medium);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: var(--iv-focus-width) solid var(--mat-sys-primary);
+    outline-offset: var(--iv-space-1);
+  }
+}
+
+.iv-message,
+iv-load-error,
+mat-progress-bar {
+  align-self: stretch;
+}
+
+.iv-message {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--iv-space-3);
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-3);
+  max-inline-size: 36rem;
+
+  h2,
+  dl,
+  .note {
+    margin: 0;
+  }
+
+  dl {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--iv-space-1) var(--iv-space-4);
+  padding-block: var(--iv-space-2);
+  border-block-end: var(--iv-border-width) solid var(--iv-color-hairline);
+
+  &:last-child {
+    border-block-end: 0;
+  }
+
+  dt {
+    color: var(--iv-color-slate);
+    font-size: var(--iv-font-size-sm);
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  a {
+    border-radius: var(--iv-radius-control);
+    color: var(--mat-sys-primary);
+
+    &:focus-visible {
+      outline: var(--iv-focus-width) solid var(--mat-sys-primary);
+      outline-offset: var(--iv-space-1);
+    }
+  }
+}
+
+.note {
+  color: var(--iv-color-slate);
+  font-size: var(--iv-font-size-sm);
+}
