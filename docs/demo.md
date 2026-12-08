@@ -36,11 +36,14 @@ During the talk the classmates open IronVault on their phones through a Tailscal
 and get the welcome credit of 1,000.00 EUR. The passwords of the demo are public in this repository, so this run
 uses its own, and nobody can log in as Ana, Bruno, Carla or the administrator.
 
-1. Set the private passwords and the limits in the shell, never in a file of the repository, and start from an
-   empty database (this replaces step 2 of "Before the class"):
+1. Set the private passwords, a private secret for the tokens and the limits in the shell, never in a file of the
+   repository, and start from an empty database (this replaces step 2 of "Before the class"). The secret that
+   signs the access tokens has a public default in `compose.yaml` too: without a new one, anybody could sign a
+   token of the administrator.
 
    ```
    export DEMO_PASSWORD='<new password of the three customers>' ADMIN_PASSWORD='<new password of the admin>'
+   export JWT_SECRET="$(openssl rand -base64 48)"
    export APP_RATE_LIMIT_LOGIN_PER_MINUTE=30 APP_RATE_LIMIT_REGISTRATIONS_PER_MINUTE=30
    docker compose --profile app down -v
    docker compose --profile app up --build -d
