@@ -23,6 +23,7 @@ import { MatOption, MatSelect } from '@angular/material/select';
 import { problemMessage } from '../../core/problem-detail';
 import { AmountField } from '../../shared/amount-field';
 import { fieldErrorsOf } from '../../shared/field-errors';
+import { atMost } from '../../shared/form-messages';
 import { IbanField, ibanProblem } from '../../shared/iban-field';
 import { compactIban, formatIban } from '../../shared/iban-pipe';
 import { amountRules, toAmount } from '../transaction/amount';
@@ -102,17 +103,22 @@ export class StandingOrderDialog {
   protected readonly orderForm = form(
     this.order,
     (path) => {
-      required(path.toIban, { message: 'Enter the IBAN of the account that receives the money.' });
+      required(path.toIban, {
+        message: $localize`:@@transfer.toIban.required:Enter the IBAN of the account that receives the money.`,
+      });
       // Empty is the required rule's message; the shape and the check digits come first, like the
       // API checks them
       validate(path.toIban, ({ value }) => ibanProblem(value()));
       validate(path.toIban, ({ value }) =>
         value() !== '' && compactIban(value()) === this.data.iban
-          ? { kind: 'same', message: 'Choose an account other than the one that pays.' }
+          ? {
+              kind: 'same',
+              message: $localize`:@@orders.toIban.same:Choose an account other than the one that pays.`,
+            }
           : undefined,
       );
       amountRules(path.amount);
-      maxLength(path.description, 255, { message: 'Use at most 255 characters.' });
+      maxLength(path.description, 255, { message: atMost(255) });
     },
     { submission: { action: () => this.send() } },
   );
