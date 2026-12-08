@@ -26,6 +26,6 @@ export interface StandingOrderResponse {
 }
 
 export const RUN_STATUS_LABELS: Record<RunStatus, string> = {
-  PAID: 'Paid',
-  FAILED: 'Not paid',
+  PAID: $localize`:@@orders.status.paid:Paid`,
+  FAILED: $localize`:@@orders.status.failed:Not paid`,
 };
