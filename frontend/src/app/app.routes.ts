@@ -22,7 +22,7 @@ export const routes: Routes = [
     path: '',
     pathMatch: 'full',
     canMatch: [visitorGuard],
-    title: 'Money that holds its ground',
+    title: 'Every euro, accounted for',
     loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
   },
   {

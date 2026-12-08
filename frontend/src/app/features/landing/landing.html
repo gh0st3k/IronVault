@@ -1,78 +1,15 @@
-<section class="hero">
-  <img class="backdrop" src="landing/hero.jpg" alt="" />
-  @if (videoPlays()) {
-    <video class="backdrop" autoplay loop playsinline [muted]="true" aria-hidden="true">
-      <source src="landing/hero.mp4" type="video/mp4" />
-    </video>
-  }
-
-  <header class="bar">
-    <iv-brand />
-    <nav class="actions" aria-label="Account">
-      <a matButton class="log-in" routerLink="/login">Log in</a>
-      <a matButton="filled" class="accent" routerLink="/register">Register</a>
-    </nav>
-  </header>
-
-  <div class="hero-body">
-    <div class="pitch">
-      <h1>Money that holds its ground.</h1>
-      <p class="lead">
-        Open an account in a minute and get €1,000 to try everything: instant transfers, cards you
-        control, live alerts.
-      </p>
-      <div class="cta">
-        <a matButton="filled" class="accent big" routerLink="/register">Get €1,000 to start</a>
-        <a matButton class="log-in big" routerLink="/login">Log in</a>
-      </div>
-    </div>
-
-    @if (wide()) {
-      <aside class="qr-card">
-        @if (qr()) {
-          <img [src]="qr()" alt="QR code to open IronVault on your phone" />
-        } @else {
-          <div class="qr-wait" aria-hidden="true"></div>
-        }
-        <p>Scan to try it on your phone</p>
-      </aside>
-    }
-  </div>
-</section>
+<div class="top">
+  <iv-landing-hero [video]="videoPlays()" />
+  <iv-landing-header [wide]="wide()" [qr]="qr()" />
+</div>
 
 <main>
-  <h2 class="tiles-title">What you can try</h2>
-  <ul class="tiles">
-    <li class="tile">
-      <mat-icon aria-hidden="true">bolt</mat-icon>
-      <h3>Instant transfers, live alerts</h3>
-      <p>
-        Send money to another customer and it arrives at once. Their bell rings without a reload, the
-        moment the transfer is saved.
-      </p>
-    </li>
-    <li class="tile">
-      <mat-icon aria-hidden="true">credit_card</mat-icon>
-      <h3>Cards you control</h3>
-      <p>
-        Block a card, set its limit, pay with it, unblock it whenever you want. Only the last four
-        digits ever leave the server.
-      </p>
-    </li>
-    <li class="tile">
-      <mat-icon aria-hidden="true">redeem</mat-icon>
-      <h3>€1,000 to start</h3>
-      <p>
-        Every new customer gets a welcome credit, so there is money to move from the first minute.
-      </p>
-    </li>
-  </ul>
+  <iv-send-scene />
+  <iv-card-fan />
+  <iv-statement-sheet />
+  <iv-access-cards />
+  <iv-landing-security />
+  <iv-landing-closing [wide]="wide()" [qr]="qr()" />
 </main>
 
-<footer class="foot">
-  <p>Built with Spring Boot, Angular, PostgreSQL, gRPC and MCP.</p>
-  <p>
-    IronVault is a university project (USC, Enxeñaría de Servizos). The money is not real. Use a
-    password you use nowhere else.
-  </p>
-</footer>
+<iv-landing-footer />
