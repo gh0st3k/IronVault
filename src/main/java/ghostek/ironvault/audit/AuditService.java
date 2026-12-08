@@ -1,5 +1,6 @@
 package ghostek.ironvault.audit;
 
+import ghostek.ironvault.account.Iban;
 import ghostek.ironvault.audit.dto.AuditEntryResponse;
 import ghostek.ironvault.audit.dto.AuditFeed;
 import lombok.RequiredArgsConstructor;
@@ -23,16 +24,18 @@ public class AuditService {
 
     // Only an admin reads the audit log. Newest first: ids grow with every line, so the highest id is the
     // latest one. The client's sort is ignored, as in the customer list.
-    // With an IBAN only the lines where that account sent or received the money. The IBAN is compared as written
-    // and the account is not looked up: the log outlives the accounts it names, and no line is an empty page.
+    // With an IBAN only the lines where that account sent or received the money. The IBAN is normalized first, as
+    // everywhere else, so one typed with spaces or in lower case finds its lines; the account is not looked up:
+    // the log outlives the accounts it names, and no line is an empty page.
     // No IBAN, or a blank one, is every line, as before
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public Page<AuditEntryResponse> list(String iban, Pageable pageable) {
         Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by(Sort.Direction.DESC, "id"));
-        Page<AuditEntry> lines = StringUtils.hasText(iban)
-                ? auditEntryRepository.findByFromIbanOrToIban(iban, iban, newestFirst)
+        String normalized = Iban.normalize(iban);
+        Page<AuditEntry> lines = StringUtils.hasText(normalized)
+                ? auditEntryRepository.findByFromIbanOrToIban(normalized, normalized, newestFirst)
                 : auditEntryRepository.findAll(newestFirst);
         return lines.map(AuditEntryResponse::from);
     }

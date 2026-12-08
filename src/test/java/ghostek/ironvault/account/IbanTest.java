@@ -28,22 +28,23 @@ class IbanTest {
         assertEquals(expected, Iban.generate(accountNumber));
     }
 
+    // Account numbers come from a sequence that starts at 1, so 1 is the smallest and 0 is out of range (#351)
     @Test
     void givenSmallestAccountNumber_whenGenerated_thenItIsPaddedToTenDigits() {
-        String iban = Iban.generate(0);
+        String iban = Iban.generate(1);
 
         assertEquals(24, iban.length());
-        assertEquals("0000000000", iban.substring(14));
+        assertEquals("0000000001", iban.substring(14));
     }
 
     @ParameterizedTest
-    @ValueSource(longs = {-1, 10_000_000_000L})
+    @ValueSource(longs = {-1, 0, 10_000_000_000L})
     void givenNumberOutOfRange_whenGenerated_thenThrows(long accountNumber) {
         assertThrowsExactly(IllegalArgumentException.class, () -> Iban.generate(accountNumber));
     }
 
     @ParameterizedTest
-    @ValueSource(longs = {0, 1, 7, 42, 46, 85, 259, 999, 1234567890L, 9999999999L})
+    @ValueSource(longs = {1, 7, 42, 46, 85, 259, 999, 1234567890L, 9999999999L})
     void givenGeneratedIban_whenValidated_thenItIsValid(long accountNumber) {
         assertTrue(Iban.isValid(Iban.generate(accountNumber)));
     }
