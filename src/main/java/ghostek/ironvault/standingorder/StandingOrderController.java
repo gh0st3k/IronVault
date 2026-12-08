@@ -55,7 +55,9 @@ public class StandingOrderController {
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "The account is not the caller's",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "409", description = "The account is closed",
+            @ApiResponse(responseCode = "404", description = "No account with the destination IBAN",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "The account is closed, the destination cannot receive money (closed or frozen), or it is in another currency",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
     @PostMapping("/accounts/{iban}/standing-orders")

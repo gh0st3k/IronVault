@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -211,6 +212,54 @@ class StandingOrderApiTest {
                 .andExpect(status().isConflict());
     }
 
+    // The destination gets the checks of a transfer when the order is created (#350): an order that can never be
+    // paid is refused now, with the same answers as a transfer, instead of failing every month unnoticed
+    @Test
+    void create_unknownDestination_returns404AndSavesNothing() throws Exception {
+        long ana = registerCustomer();
+        String from = openAccount(ana);
+
+        create(ana, from, body(UNKNOWN_IBAN, "10.00", null, 5))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Account " + UNKNOWN_IBAN + " not found"));
+        assertThat(standingOrderRepository.count()).isZero();
+    }
+
+    @Test
+    void create_closedOrFrozenDestination_returns409() throws Exception {
+        long ana = registerCustomer();
+        String from = openAccount(ana);
+        long bea = registerCustomer();
+        String closed = openAccount(bea);
+        String frozen = openAccount(bea);
+        mockMvc.perform(delete("/api/accounts/{iban}", closed).with(asCustomer(bea)))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(put("/api/accounts/{iban}/status", frozen).with(asAdmin())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"FROZEN\"}"))
+                .andExpect(status().isOk());
+
+        for (String to : new String[]{closed, frozen}) {
+            create(ana, from, body(to, "10.00", null, 5))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail").value("The destination account cannot receive money"));
+        }
+        assertThat(standingOrderRepository.count()).isZero();
+    }
+
+    @Test
+    void create_destinationInAnotherCurrency_returns409() throws Exception {
+        long ana = registerCustomer();
+        String from = openAccount(ana);
+        String to = openAccount(registerCustomer(), "USD");
+
+        create(ana, from, body(to, "10.00", null, 5))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Account " + from + " is in EUR and account " + to
+                        + " in USD: transfers need the same currency"));
+        assertThat(standingOrderRepository.count()).isZero();
+    }
+
     @Test
     void cancel_owner_returns204AndTheListIsEmptyAndAgain204() throws Exception {
         long ana = registerCustomer();
@@ -352,10 +401,14 @@ class StandingOrderApiTest {
     }
 
     private String openAccount(long customerId) throws Exception {
+        return openAccount(customerId, "EUR");
+    }
+
+    private String openAccount(long customerId, String currency) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/customers/{id}/accounts", customerId)
                         .with(asCustomer(customerId))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\": \"CHECKING\", \"currency\": \"EUR\"}"))
+                        .content("{\"type\": \"CHECKING\", \"currency\": \"%s\"}".formatted(currency)))
                 .andExpect(status().isCreated())
                 .andReturn();
         return JsonPath.read(result.getResponse().getContentAsString(), "$.iban");

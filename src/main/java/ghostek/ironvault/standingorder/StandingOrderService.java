@@ -46,8 +46,10 @@ public class StandingOrderService {
     // Accounts belong to another module: we ask its service for the entity, never its repository
     private final AccountService accountService;
 
-    // Only the owner sets up payments from an account, as only the owner moves its money (#55). The checks
-    // on the destination are the ones a transfer makes, so an order that would always fail is refused now
+    // Only the owner sets up payments from an account, as only the owner moves its money (#55). The destination
+    // gets the checks TransferService makes, with the same answers: a valid IBAN other than the source (400), an
+    // account that exists (404), is ACTIVE and has the source's currency (409). An order that could never be
+    // paid is refused now, instead of failing every month without anybody noticing
     @Transactional
     @PreAuthorize("@accountAccess.isOwner(#iban, authentication)")
     public StandingOrderResponse create(String iban, StandingOrderRequest request) {
@@ -61,6 +63,16 @@ public class StandingOrderService {
         }
         if (account.getStatus() == AccountStatus.CLOSED) {
             throw new BusinessRuleException("Account " + account.getIban() + " is closed");
+        }
+        Account destination = accountService.getEntityByIban(toIban);
+        // The destination is usually someone else's: say it cannot receive, not what state it is in
+        if (destination.getStatus() != AccountStatus.ACTIVE) {
+            throw new BusinessRuleException("The destination account cannot receive money");
+        }
+        if (account.getCurrency() != destination.getCurrency()) {
+            throw new BusinessRuleException("Account " + account.getIban() + " is in " + account.getCurrency()
+                    + " and account " + toIban + " in " + destination.getCurrency()
+                    + ": transfers need the same currency");
         }
 
         StandingOrder order = new StandingOrder();
