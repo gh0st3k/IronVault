@@ -85,6 +85,7 @@
     "language.picker": "Idioma",
     "password.show": "Mostrar contraseña",
     "password.ruleMet": "(cumplido)",
-    "password.label": "Contraseña"
+    "password.label": "Contraseña",
+    "steps.count": "Paso {$INTERPOLATION} de {$INTERPOLATION_1}"
   }
 }

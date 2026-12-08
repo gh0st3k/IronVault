@@ -85,6 +85,7 @@
     "language.picker": "Idioma",
     "password.show": "Amosar contrasinal",
     "password.ruleMet": "(cumprido)",
-    "password.label": "Contrasinal"
+    "password.label": "Contrasinal",
+    "steps.count": "Paso {$INTERPOLATION} de {$INTERPOLATION_1}"
   }
 }
