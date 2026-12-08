@@ -44,10 +44,11 @@
   cursor: inherit;
 }
 
+// The symbol sits close to the figures, as an amount is printed: €12.50
 .figure {
   display: flex;
   align-items: baseline;
-  gap: var(--iv-space-2);
+  gap: var(--iv-space-1);
   color: var(--iv-color-ink);
   font-size: var(--iv-amount-input-size);
   font-weight: var(--iv-font-weight-bold);
