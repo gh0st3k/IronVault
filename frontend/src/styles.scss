@@ -376,6 +376,14 @@ h3 {
   box-shadow: inset 0 0 0 var(--iv-focus-width) var(--mat-sys-error);
 }
 
+// Nearly every field is required, so an asterisk on each is noise: the few optional fields say
+// "(optional)" in their label. The input keeps its required attribute for screen readers. Done here
+// and not with MAT_FORM_FIELD_DEFAULT_OPTIONS, whose import would bring the whole form field into the
+// first download of the app, before any page needs it
+.mat-mdc-form-field-required-marker {
+  display: none;
+}
+
 // Material Symbols from npm (angular.json). MatIconRegistry uses this class as the default font set
 .material-symbols-outlined {
   font-family: 'Material Symbols Outlined';
