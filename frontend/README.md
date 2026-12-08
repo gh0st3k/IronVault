@@ -86,6 +86,7 @@ the money is.
 | Paper | `#F4F4F5` | Background of the content area, a neutral grey |
 | Ink | `#191C1F` | Text on paper; Slate `#5F6168` for secondary text |
 | Credit | `#1E6B47` | Incoming money only. Red (`#BA1A1A`) is kept for errors and warnings, not for debits |
+| Night | `#0A3D9E`, `#0B1D4D` | Only behind the log in and register forms: a deep blue and a navy glow on black, blurred until they read as light. White text keeps 9.7:1 on the brighter one |
 
 The Material 3 palettes come from the seeds with the `@angular/material:theme-color` schematic
 (`src/_theme-colors.scss`). Every color, size and font used by a component is a token in

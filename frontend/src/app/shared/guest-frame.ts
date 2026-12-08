@@ -2,105 +2,58 @@ import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Brand } from './brand';
 
-// The frame of the pages for someone not logged in (log in, register). From 960 px up it is split: an
-// iron panel with the landing poster and its headline on the left, the page on the paper on the right.
-// On a phone the panel folds away and the brand stays as a small bar above the page. The brand always
-// links back to the landing page
+// The frame of the pages for someone not logged in (log in, register): the brand at the top, linking back
+// to the landing page, and the page's form on its white panel in the middle of a night of blurred blue light.
+// The light is a picture only: it is fixed behind the page, so a long form scrolls over it
 @Component({
   selector: 'iv-guest-frame',
   imports: [Brand, RouterLink],
   template: `
-    <aside class="panel">
-      <img class="poster" src="landing/hero.jpg" alt="" />
-      <p class="headline">Every euro, accounted for.</p>
-      <a class="back" routerLink="/">Back to the home page</a>
-    </aside>
+    <div class="backdrop" aria-hidden="true"></div>
     <header class="bar">
       <a class="home" routerLink="/" aria-label="IronVault, back to the home page">
         <iv-brand />
       </a>
     </header>
-    <main class="paper">
+    <main class="stage">
       <ng-content />
     </main>
   `,
   styles: `
     :host {
-      display: grid;
-      grid-template-areas: 'panel paper';
-      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      position: relative;
+      isolation: isolate;
+      display: flex;
+      flex-direction: column;
       min-height: 100dvh;
+      background: var(--iv-color-iron);
       --iv-focus-color: var(--iv-color-blue-bright);
     }
 
-    .panel {
-      position: sticky;
-      top: 0;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      gap: var(--iv-space-5);
-      box-sizing: border-box;
-      grid-area: panel;
-      align-self: start;
-      height: 100dvh;
-      padding: var(--iv-space-7) var(--iv-space-6);
+    /* Black, with a deep blue glow high on the right and a navy one low on the left. The layer is larger
+       than the screen, so the blur does not fade its edges */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
       overflow: hidden;
       background: var(--iv-color-iron);
-      color: var(--iv-color-on-media);
 
-      /* The same veil as the landing hero, so the headline reads on any part of the photo */
-      &::after {
+      &::before {
         content: '';
         position: absolute;
-        inset: 0;
-        background: linear-gradient(
-          to bottom,
-          var(--iv-color-overlay-clear),
-          var(--iv-color-overlay-end)
-        );
+        inset: -20%;
+        background:
+          radial-gradient(40% 45% at 72% 22%, var(--iv-color-glow-blue), transparent),
+          radial-gradient(45% 50% at 24% 82%, var(--iv-color-glow-navy), transparent);
+        filter: blur(var(--iv-backdrop-blur));
       }
     }
 
-    .poster {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .headline,
-    .back {
-      position: relative;
-      z-index: 1;
-      margin: 0;
-    }
-
-    .headline {
-      max-width: 12ch;
-      font-size: var(--iv-guest-headline-size);
-      font-weight: var(--iv-font-weight-bold);
-      line-height: 0.98;
-      letter-spacing: -0.03em;
-    }
-
-    .back {
-      width: fit-content;
-      color: var(--iv-color-on-media);
-      font-weight: var(--iv-font-weight-medium);
-      text-decoration: underline;
-      text-underline-offset: var(--iv-space-1);
-    }
-
-    /* On the poster the bar has no background: the brand sits on the photo, top left */
     .bar {
-      position: absolute;
-      z-index: 1;
-      top: 0;
-      left: 0;
       display: flex;
       align-items: center;
+      flex: none;
       height: var(--iv-topbar-height);
       padding-inline: var(--iv-space-6);
       color: var(--iv-color-on-iron);
@@ -118,38 +71,24 @@ import { Brand } from './brand';
       outline-offset: var(--iv-space-1);
     }
 
-    .paper {
+    /* The form keeps the middle of the screen, with room under it so it does not sit low */
+    .stage {
       display: grid;
-      grid-area: paper;
+      flex: 1;
       place-items: center;
-      padding: var(--iv-space-7) var(--iv-space-6);
+      padding: var(--iv-space-5) var(--iv-space-6) var(--iv-space-8);
     }
 
-    /* The same breakpoint as the shell (59.99em is 959.98 px at the default font size) */
+    /* The same breakpoint as the shell (59.99em is 959.98 px at the default font size). A phone starts the
+       form under the bar instead of floating it in the middle */
     @media (max-width: 59.99em) {
-      :host {
-        grid-template-areas:
-          'bar'
-          'paper';
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: var(--iv-topbar-height) 1fr;
-      }
-
-      .panel {
-        display: none;
-      }
-
       .bar {
-        position: static;
-        grid-area: bar;
-        background: var(--iv-color-iron);
         padding-inline: var(--iv-space-4);
       }
 
-      /* A phone starts the form under the bar instead of floating it in the middle */
-      .paper {
+      .stage {
         place-items: start center;
-        padding: var(--iv-space-5) var(--iv-space-4);
+        padding: var(--iv-space-2) var(--iv-space-4) var(--iv-space-6);
       }
     }
   `,
