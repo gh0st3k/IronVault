@@ -119,6 +119,11 @@ pre {
     font-size: var(--iv-font-size-xs);
   }
 
+  // The IBAN may wrap between its groups on a narrow card instead of leaving the bubble
+  .iv-figures {
+    white-space: normal;
+  }
+
   .quiet {
     color: var(--iv-color-on-iron-muted);
   }
