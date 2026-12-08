@@ -68,11 +68,13 @@ a {
 @media (max-width: 56.24em) {
   .bar {
     align-items: center;
+    gap: var(--iv-space-3);
     padding-top: var(--iv-space-4);
   }
 
   .way-in {
     align-items: center;
+    gap: var(--iv-space-3);
   }
 
   .iv-pill {
