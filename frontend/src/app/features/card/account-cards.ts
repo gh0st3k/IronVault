@@ -1,4 +1,4 @@
-import { Component, inject, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
@@ -32,7 +32,10 @@ export class AccountCards {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
-  protected readonly cards = this.api.cardsOf(() => this.account().iban);
+  // The page hands over a new account object after every balance change. Its IBAN is the same text,
+  // so the cards are not read again for that, and the tiles and the focus stay in place
+  private readonly iban = computed(() => this.account().iban);
+  protected readonly cards = this.api.cardsOf(this.iban);
   // The detail of the API when an action fails. The page is reused from one account to the next, so
   // it starts again with each account
   protected readonly problem = linkedSignal({ source: () => this.account().iban, computation: () => '' });

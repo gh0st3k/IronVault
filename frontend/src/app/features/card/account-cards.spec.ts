@@ -119,6 +119,17 @@ describe('AccountCards', () => {
     expect(page().querySelector('mat-progress-bar')).toBeNull();
   });
 
+  it('does not read the cards again when the page reads the same account again', async () => {
+    await show([card()]);
+
+    fixture.componentRef.setInput('account', account({ balance: 85 }));
+    await settle();
+
+    backend.expectNone(URL);
+    expect(tiles().length).toBe(1);
+    expect(page().querySelector('mat-progress-bar')).toBeNull();
+  });
+
   it('says there are no cards yet and offers to issue one', async () => {
     await show([]);
 
