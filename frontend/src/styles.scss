@@ -1,6 +1,7 @@
 // The theme and the design tokens of IronVault: the plan is in frontend/README.md, under "Look".
 // Components take every color, size and font from here (the --iv-* properties below and the Material
 // --mat-sys-* system variables), never from a literal value of their own.
+@use '@angular/cdk';
 @use '@angular/material' as mat;
 @use './theme-colors' as palettes;
 
@@ -474,6 +475,10 @@ h3 {
     border-radius: var(--iv-radius-pill);
   }
 }
+
+// Text for screen readers only, such as the state of a rule in the password field. Material loads this
+// class only with the components that need it, so it is defined here once for the app's own
+@include cdk.a11y-visually-hidden();
 
 // Nearly every field is required, so an asterisk on each is noise: the few optional fields say
 // "(optional)" in their label. The input keeps its required attribute for screen readers. Done here
