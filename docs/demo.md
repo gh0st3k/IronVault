@@ -44,7 +44,7 @@ uses its own, and nobody can log in as Ana, Bruno, Carla or the administrator.
    ```
    export DEMO_PASSWORD='<new password of the three customers>' ADMIN_PASSWORD='<new password of the admin>'
    export JWT_SECRET="$(openssl rand -base64 48)"
-   export APP_RATE_LIMIT_LOGIN_PER_MINUTE=30 APP_RATE_LIMIT_REGISTRATIONS_PER_MINUTE=30
+   export APP_RATE_LIMIT_LOGIN_PER_MINUTE=60 APP_RATE_LIMIT_REGISTRATIONS_PER_MINUTE=60
    docker compose --profile app down -v
    docker compose --profile app up --build -d
    docker compose --profile app logs api | grep "Demo data"
@@ -52,7 +52,7 @@ uses its own, and nobody can log in as Ana, Bruno, Carla or the administrator.
 
    Through the Funnel each visitor is counted by their own public address (the Funnel replaces any
    `X-Forwarded-For` a client writes with the real one, and #268 reads it), but every phone on the faculty
-   Wi-Fi shares one address, and registering logs in at once: hence 30 a minute for this run.
+   Wi-Fi shares one address, and registering logs in at once: hence 60 a minute for this run.
 2. The same passwords for `demo.http`: copy `docs/http-client.env.json` to
    `docs/http-client.private.env.json` (git ignores it), write the two new passwords there, and pick the
    environment `demo`. The windows A, B and C log in with them too.
@@ -222,10 +222,10 @@ by the freeze:
   gRPC as for REST, with the same login token in the `authorization` metadata. *Page 28.*
 - rate limiting (#65), always last: the fifth way to cheat the bank, guessing a password. Six wrong logins
   and the sixth is 429 with `Retry-After`. It blocks logins from the laptop for up to a minute, which is why
-  it goes at the end. In the public run the limit is 30, and the bucket refills one attempt every two seconds
-  while the slow logins run, so send 40 from a terminal and count the answers (some 401, then 429):
-  `for i in $(seq 40); do curl -s -o /dev/null -w "%{http_code}\n" -H "Content-Type: application/json" -d
-  '{"email":"ana@ironvault.example","password":"not-her-password"}' localhost:8080/api/auth/login; done | uniq -c`.
+  it goes at the end. In the public run the limit is 60, and the bucket refills one attempt a second, so send
+  100 logins, ten at a time, and count the answers (about 60 `401`, then `429`; it takes two seconds):
+  `seq 100 | xargs -P 10 -I{} curl -s -o /dev/null -w "%{http_code}\n" -H "Content-Type: application/json" -d
+  '{"email":"ana@ironvault.example","password":"not-her-password"}' localhost:8080/api/auth/login | sort | uniq -c`.
   *Page 30.*
 
 **N5, only with network: asking the bank in plain words** (a terminal with an MCP client). The requests of
