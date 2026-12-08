@@ -1,10 +1,10 @@
 <section class="orders" aria-labelledby="orders-heading">
   <header class="heading">
-    <h2 id="orders-heading">Standing orders</h2>
+    <h2 id="orders-heading" i18n="@@orders.title">Standing orders</h2>
     @if (!isAdmin() && account().status === 'ACTIVE') {
       <button matButton="outlined" type="button" (click)="setUp()">
         <mat-icon aria-hidden="true">event_repeat</mat-icon>
-        New standing order
+        <ng-container i18n="@@orders.new">New standing order</ng-container>
       </button>
     }
   </header>
@@ -12,7 +12,11 @@
   <!-- Only the first load shows the bar: the reads that follow keep the list on screen, and the
        bar would flash at each of them -->
   @if (orders.isLoading() && !orders.hasValue()) {
-    <mat-progress-bar mode="indeterminate" aria-label="Loading the standing orders" />
+    <mat-progress-bar
+      mode="indeterminate"
+      i18n-aria-label="@@orders.loading"
+      aria-label="Loading the standing orders"
+    />
   }
 
   @if (problem()) {
@@ -27,13 +31,19 @@
   } @else if (orders.hasValue()) {
     @if (orders.value().length === 0) {
       <p class="empty iv-panel">
-        <strong>No standing orders</strong>
+        <strong i18n="@@orders.empty">No standing orders</strong>
         @if (isAdmin()) {
-          This account pays nothing on a schedule.
+          <ng-container i18n="@@orders.empty.admin"
+            >This account pays nothing on a schedule.</ng-container
+          >
         } @else if (account().status === 'ACTIVE') {
-          Set one up and the bank pays it for you every month.
+          <ng-container i18n="@@orders.empty.lead"
+            >Set one up and the bank pays it for you every month.</ng-container
+          >
         } @else {
-          Standing orders can only be set up on an active account.
+          <ng-container i18n="@@orders.empty.onlyActive"
+            >Standing orders can only be set up on an active account.</ng-container
+          >
         }
       </p>
     } @else {
@@ -43,7 +53,7 @@
           <li class="item iv-panel">
             <div class="what">
               <span class="amount">{{ order.amount | currency: account().currency }}</span>
-              <span class="quiet">
+              <span class="quiet" i18n="@@orders.to">
                 to <span class="iv-figures">{{ order.toIban | iban }}</span>
               </span>
               @if (order.description) {
@@ -52,25 +62,35 @@
             </div>
 
             <div class="when">
-              <span>Every month on day {{ order.dayOfMonth }}</span>
+              <span i18n="@@orders.every">Every month on day {{ order.dayOfMonth }}</span>
               @if (isDue(order)) {
                 <span class="row">
-                  <span class="iv-status" data-status="DUE">Due today</span>
+                  <span class="iv-status" data-status="DUE" i18n="@@orders.due">Due today</span>
                   @if (waiting()) {
-                    <span class="quiet">The bank pays it within a minute</span>
+                    <span class="quiet" i18n="@@orders.paysSoon"
+                      >The bank pays it within a minute</span
+                    >
                   } @else {
                     <!-- The section stopped reading by itself: no promise it cannot keep -->
-                    <span class="quiet">The bank has not paid it yet</span>
+                    <span class="quiet" i18n="@@orders.notPaidYet"
+                      >The bank has not paid it yet</span
+                    >
                   }
                 </span>
                 @if (waiting()) {
-                  <mat-progress-bar mode="indeterminate" aria-label="Waiting for the bank to pay" />
+                  <mat-progress-bar
+                    mode="indeterminate"
+                    i18n-aria-label="@@orders.waiting"
+                    aria-label="Waiting for the bank to pay"
+                  />
                 }
               } @else {
-                <span class="quiet">Next payment {{ order.nextRunOn | date: 'mediumDate' }}</span>
+                <span class="quiet" i18n="@@orders.next"
+                  >Next payment {{ order.nextRunOn | date: 'mediumDate' }}</span
+                >
               }
               @if (order.lastStatus; as last) {
-                <span class="row quiet">
+                <span class="row quiet" i18n="@@orders.lastRun">
                   <span class="iv-status" [attr.data-status]="last">{{ statusLabels[last] }}</span>
                   on {{ order.lastRunOn | date: 'mediumDate' }}
                 </span>
@@ -80,16 +100,11 @@
             <button
               matButton
               type="button"
-              [attr.aria-label]="
-                'Cancel order of ' +
-                (order.amount | currency: account().currency) +
-                ' to ' +
-                (order.toIban | iban)
-              "
+              [attr.aria-label]="cancelLabel(order)"
               [disabled]="busyId() !== undefined"
               (click)="askToCancel(order)"
             >
-              Cancel order
+              <ng-container i18n="@@orders.cancel">Cancel order</ng-container>
             </button>
           </li>
         }

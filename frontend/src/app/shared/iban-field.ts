@@ -21,13 +21,22 @@ export function ibanProblem(value: string): ValidationResult {
     return undefined;
   }
   if (!looksLikeIban(value)) {
-    return { kind: 'iban', message: 'Enter an IBAN such as ES91 2100 0418 4502 0005 1332.' };
+    return {
+      kind: 'iban',
+      message: $localize`:@@iban.format:Enter an IBAN such as ES91 2100 0418 4502 0005 1332.`,
+    };
   }
   if (compactIban(value).startsWith('ES') && !ibanComplete(value)) {
-    return { kind: 'length', message: 'A Spanish IBAN has 24 characters: ES and 22 digits.' };
+    return {
+      kind: 'length',
+      message: $localize`:@@iban.length:A Spanish IBAN has 24 characters: ES and 22 digits.`,
+    };
   }
   if (!ibanChecksumOk(value)) {
-    return { kind: 'checksum', message: 'This IBAN is not valid. Check each character.' };
+    return {
+      kind: 'checksum',
+      message: $localize`:@@iban.checksum:This IBAN is not valid. Check each character.`,
+    };
   }
   return undefined;
 }
@@ -65,7 +74,7 @@ export function ibanProblem(value: string): ValidationResult {
       @if (verified()) {
         <mat-hint class="verified">
           <mat-icon aria-hidden="true">check_circle</mat-icon>
-          The check digits are right
+          <ng-container i18n="@@iban.verified">The check digits are right</ng-container>
         </mat-hint>
       } @else if (hint()) {
         <mat-hint>{{ hint() }}</mat-hint>

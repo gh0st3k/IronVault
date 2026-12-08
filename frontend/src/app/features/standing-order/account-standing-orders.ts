@@ -148,12 +148,18 @@ export class AccountStandingOrders {
         if (order) {
           this.reads = 0;
           this.readNow();
-          const first = this.isDue(order)
-            ? 'The bank makes the first payment within a minute.'
-            : 'The bank pays it on its day.';
-          this.snackBar.open(`Standing order set up. ${first}`, 'Dismiss', { duration: 8000 });
+          const done = this.isDue(order)
+            ? $localize`:@@orders.setUp.dueToday:Standing order set up. The bank makes the first payment within a minute.`
+            : $localize`:@@orders.setUp:Standing order set up. The bank pays it on its day.`;
+          this.snackBar.open(done, $localize`:@@action.dismiss:Dismiss`, { duration: 8000 });
         }
       });
+  }
+
+  // What a screen reader calls the cancel button of an order: its amount and account tell them apart
+  protected cancelLabel(order: StandingOrderResponse): string {
+    const amount = formatMoney(order.amount, this.account().currency, this.locale);
+    return $localize`:@@orders.cancelLabel:Cancel order of ${amount}:amount: to ${formatIban(order.toIban)}:iban:`;
   }
 
   protected askToCancel(order: StandingOrderResponse): void {
@@ -165,10 +171,10 @@ export class AccountStandingOrders {
     this.dialog
       .open<ConfirmDialog, ConfirmData, boolean>(ConfirmDialog, {
         data: {
-          title: 'Cancel this standing order?',
-          message: `The bank stops paying ${amount} to ${formatIban(order.toIban)} every month. The payments already made stay as they are.`,
-          confirm: 'Cancel order',
-          dismiss: 'Keep order',
+          title: $localize`:@@orders.cancel.title:Cancel this standing order?`,
+          message: $localize`:@@orders.cancel.message:The bank stops paying ${amount}:amount: to ${formatIban(order.toIban)}:iban: every month. The payments already made stay as they are.`,
+          confirm: $localize`:@@orders.cancel:Cancel order`,
+          dismiss: $localize`:@@orders.keep:Keep order`,
         },
         width: '28rem',
       })
@@ -189,7 +195,11 @@ export class AccountStandingOrders {
     this.busyId.set(order.id);
     try {
       await this.api.cancel(order.id);
-      this.snackBar.open('Standing order cancelled.', 'Dismiss', { duration: 8000 });
+      this.snackBar.open(
+        $localize`:@@orders.cancelled:Standing order cancelled.`,
+        $localize`:@@action.dismiss:Dismiss`,
+        { duration: 8000 },
+      );
     } catch (error) {
       this.problem.set(problemMessage(error));
     } finally {

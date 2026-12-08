@@ -32,7 +32,7 @@
           @for (entry of found.content; track entry.id) {
             <li class="entry">
               <span class="when">
-                #{{ entry.transferId }} · {{ entry.recordedAt | date: 'MMM d, y' }}
+                #{{ entry.transferId }} · {{ entry.recordedAt | date: 'mediumDate' }}
               </span>
               <span class="amount iv-amount">{{ entry.amount | currency: entry.currency }}</span>
               <span class="account iv-figures">From {{ entry.fromIban | iban }}</span>
@@ -45,7 +45,7 @@
           <ng-container matColumnDef="recorded">
             <th mat-header-cell *matHeaderCellDef>Recorded</th>
             <td mat-cell *matCellDef="let entry" class="when">
-              {{ entry.recordedAt | date: 'MMM d, y, h:mm:ss a' }}
+              {{ entry.recordedAt | date: 'medium' }}
             </td>
           </ng-container>
 

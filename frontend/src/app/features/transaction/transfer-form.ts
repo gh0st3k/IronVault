@@ -25,6 +25,7 @@ import { Session } from '../../core/auth/session';
 import { reloadOnTransfer } from '../../core/notifications/reload-on-transfer';
 import { AmountField } from '../../shared/amount-field';
 import { ErrorSummary } from '../../shared/error-summary';
+import { atMost } from '../../shared/form-messages';
 import { IbanField, ibanProblem } from '../../shared/iban-field';
 import { compactIban, IbanPipe } from '../../shared/iban-pipe';
 import { LoadError } from '../../shared/load-error';
@@ -120,20 +121,27 @@ export class TransferForm {
   protected readonly transferForm = form(
     this.details,
     (path) => {
-      required(path.fromIban, { message: 'Choose the account to send from.' });
-      required(path.toIban, { message: 'Enter the IBAN of the account that receives the money.' });
+      required(path.fromIban, {
+        message: $localize`:@@transfer.from.required:Choose the account to send from.`,
+      });
+      required(path.toIban, {
+        message: $localize`:@@transfer.toIban.required:Enter the IBAN of the account that receives the money.`,
+      });
       validate(path.toIban, ({ value, valueOf }) => {
         const problem = ibanProblem(value());
         if (problem) {
           return problem;
         }
         if (value() !== '' && compactIban(value()) === valueOf(path.fromIban)) {
-          return { kind: 'same', message: 'Choose an account other than the one you send from.' };
+          return {
+            kind: 'same',
+            message: $localize`:@@transfer.toIban.same:Choose an account other than the one you send from.`,
+          };
         }
         return undefined;
       });
       amountRules(path.amount);
-      maxLength(path.description, 255, { message: 'Use at most 255 characters.' });
+      maxLength(path.description, 255, { message: atMost(255) });
     },
     {
       submission: {

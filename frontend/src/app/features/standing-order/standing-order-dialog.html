@@ -1,7 +1,7 @@
-<h2 mat-dialog-title>New standing order</h2>
+<h2 mat-dialog-title i18n="@@orders.new">New standing order</h2>
 <form [formRoot]="orderForm">
   <mat-dialog-content>
-    <p class="iv-lead">
+    <p class="iv-lead" i18n="@@orders.dialog.lead">
       From <span class="iv-figures">{{ iban }}</span>. The bank pays it on its own every month until
       you cancel it.
     </p>
@@ -17,13 +17,15 @@
 
     <iv-iban-field
       class="to-iban"
+      i18n-label="@@transfer.toIban"
       label="To IBAN"
+      i18n-hint="@@transfer.toIban.hint"
       hint="The account that receives the money"
       [formField]="orderForm.toIban"
     />
 
     <mat-form-field>
-      <mat-label>Day of the month</mat-label>
+      <mat-label i18n="@@orders.day">Day of the month</mat-label>
       <mat-select [formField]="orderForm.dayOfMonth">
         @for (day of days; track day) {
           <mat-option [value]="day">{{ day }}</mat-option>
@@ -31,16 +33,20 @@
       </mat-select>
       <mat-hint>
         @if (paysToday()) {
-          That is today: the bank makes the first payment within a minute.
+          <ng-container i18n="@@orders.day.today"
+            >That is today: the bank makes the first payment within a minute.</ng-container
+          >
         } @else {
-          The bank pays it on that day, every month.
+          <ng-container i18n="@@orders.day.hint"
+            >The bank pays it on that day, every month.</ng-container
+          >
         }
       </mat-hint>
       <mat-error>{{ orderForm.dayOfMonth().errors()[0]?.message }}</mat-error>
     </mat-form-field>
 
     <mat-form-field>
-      <mat-label>Description (optional)</mat-label>
+      <mat-label i18n="@@orders.description">Description (optional)</mat-label>
       <input matInput class="description" autocomplete="off" [formField]="orderForm.description" />
       <mat-error>{{ orderForm.description().errors()[0]?.message }}</mat-error>
     </mat-form-field>
@@ -48,7 +54,7 @@
 
   <mat-dialog-actions class="iv-actions">
     <button matButton type="button" mat-dialog-close [disabled]="orderForm().submitting()">
-      Cancel
+      <ng-container i18n="@@dialog.cancel">Cancel</ng-container>
     </button>
     <!-- Not disabled while it waits: a disabled button drops the focus, and submit ignores a second
          press by itself -->
@@ -59,9 +65,9 @@
     >
       @if (orderForm().submitting()) {
         <span class="iv-spinner" aria-hidden="true"></span>
-        Setting up
+        <ng-container i18n="@@orders.settingUp">Setting up</ng-container>
       } @else {
-        Set up
+        <ng-container i18n="@@orders.setUpAction">Set up</ng-container>
       }
     </button>
   </mat-dialog-actions>

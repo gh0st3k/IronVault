@@ -1,8 +1,22 @@
-<h2 mat-dialog-title>{{ deposit ? 'Deposit money' : 'Withdraw money' }}</h2>
+<h2 mat-dialog-title>
+  @if (deposit) {
+    <ng-container i18n="@@movement.deposit.title">Deposit money</ng-container>
+  } @else {
+    <ng-container i18n="@@movement.withdraw.title">Withdraw money</ng-container>
+  }
+</h2>
 <form [formRoot]="movementForm">
   <mat-dialog-content>
     <p class="iv-lead">
-      {{ deposit ? 'Into' : 'From' }} <span class="iv-figures">{{ iban }}</span>
+      @if (deposit) {
+        <ng-container i18n="@@movement.into"
+          >Into <span class="iv-figures">{{ iban }}</span></ng-container
+        >
+      } @else {
+        <ng-container i18n="@@movement.from"
+          >From <span class="iv-figures">{{ iban }}</span></ng-container
+        >
+      }
     </p>
 
     @if (problem()) {
@@ -20,7 +34,7 @@
     />
 
     <mat-form-field>
-      <mat-label>Description (optional)</mat-label>
+      <mat-label i18n="@@movement.description">Description (optional)</mat-label>
       <input
         matInput
         class="description"
@@ -33,7 +47,7 @@
 
   <mat-dialog-actions class="iv-actions">
     <button matButton type="button" mat-dialog-close [disabled]="movementForm().submitting()">
-      Cancel
+      <ng-container i18n="@@dialog.cancel">Cancel</ng-container>
     </button>
     <!-- Not disabled while it waits: a disabled button drops the focus, and submit ignores a second
          press by itself -->
@@ -44,9 +58,15 @@
     >
       @if (movementForm().submitting()) {
         <span class="iv-spinner" aria-hidden="true"></span>
-        {{ deposit ? 'Depositing' : 'Withdrawing' }}
+        @if (deposit) {
+          <ng-container i18n="@@movement.depositing">Depositing</ng-container>
+        } @else {
+          <ng-container i18n="@@movement.withdrawing">Withdrawing</ng-container>
+        }
+      } @else if (deposit) {
+        <ng-container i18n="@@action.deposit">Deposit</ng-container>
       } @else {
-        {{ deposit ? 'Deposit' : 'Withdraw' }}
+        <ng-container i18n="@@action.withdraw">Withdraw</ng-container>
       }
     </button>
   </mat-dialog-actions>

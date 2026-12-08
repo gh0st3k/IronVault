@@ -2,6 +2,7 @@ import { formatDate } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { provideLanguage } from '../../core/i18n/provide-language';
 import { TransactionResponse, TransactionType } from './models';
 import { MovementTable } from './movement-table';
 
@@ -46,6 +47,14 @@ describe('MovementTable', () => {
     );
     expect(cell(first, 'description')).toContain('Salary');
     expect(cell(first, 'balance')).toBe('€1,250.50');
+  });
+
+  it('writes the date and the time the way the language of the app does', async () => {
+    TestBed.configureTestingModule({ providers: [provideLanguage('es')] });
+    await show([movement()]);
+
+    // Day before month, and a 24-hour clock
+    expect(cell(rows()[0], 'date')).toMatch(/^5 dic 2026, \d{1,2}:\d{2}$/);
   });
 
   it('prints the other account of a transfer in groups of four', async () => {
