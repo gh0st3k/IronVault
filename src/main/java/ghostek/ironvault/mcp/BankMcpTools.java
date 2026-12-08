@@ -7,6 +7,8 @@ import ghostek.ironvault.transaction.dto.TransactionResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -65,7 +67,28 @@ public class BankMcpTools {
                 .toList();
     }
 
-    // What get_balance answers: only what an agent needs, no ids or owner
+    // The first tool an agent needs: the others ask for an IBAN, and this one gives the caller's IBANs. No parameter:
+    // the customer comes from the token, whose sub is the customer id, and listByCustomer's @PreAuthorize still
+    // decides. An administrator's sub is "admin", not a customer: it owns no accounts, so the answer is empty
+    @McpTool(name = "list_accounts",
+            annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false,
+                    idempotentHint = true, openWorldHint = false),
+            description = "List the bank accounts of the signed-in customer, each with its IBAN, type, currency, "
+                    + "balance and status. Call it first when the user does not give an IBAN, then use the IBAN "
+                    + "with get_balance or list_recent_transactions.")
+    public List<Balance> listAccounts() {
+        Authentication caller = SecurityContextHolder.getContext().getAuthentication();
+        boolean admin = caller.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+        if (admin) {
+            return List.of();
+        }
+        return accountService.listByCustomer(Long.valueOf(caller.getName())).stream()
+                .map(Balance::from)
+                .toList();
+    }
+
+    // What get_balance and list_accounts answer: only what an agent needs, no ids or owner
     public record Balance(String iban, String type, String currency, BigDecimal balance, String status) {
         static Balance from(AccountResponse account) {
             return new Balance(account.iban(), account.type().name(), account.currency().name(), account.balance(),

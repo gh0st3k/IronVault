@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.util.Locale;
 import java.util.UUID;
 
+import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -53,19 +54,19 @@ class BankMcpToolsTest {
     }
 
     @Test
-    void toolsList_withToken_listsBothToolsWithTheirInputSchemas() throws Exception {
+    void toolsList_withToken_listsTheThreeToolsWithTheirInputSchemas() throws Exception {
         long ana = registerCustomer();
 
         rpc(mcp("tools/list", "{}").with(asCustomer(ana)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.tools[*].name")
-                        .value(containsInAnyOrder("get_balance", "list_recent_transactions")))
+                        .value(containsInAnyOrder("get_balance", "list_recent_transactions", "list_accounts")))
                 .andExpect(jsonPath("$.result.tools[?(@.name == 'get_balance')].inputSchema.properties.iban")
                         .exists())
                 .andExpect(jsonPath("$.result.tools[?(@.name == 'list_recent_transactions')]"
                         + ".inputSchema.properties.limit").exists())
-                .andExpect(jsonPath("$.result.tools[*].annotations.readOnlyHint").value(contains(true, true)))
-                .andExpect(jsonPath("$.result.tools[*].annotations.destructiveHint").value(contains(false, false)));
+                .andExpect(jsonPath("$.result.tools[*].annotations.readOnlyHint").value(contains(true, true, true)))
+                .andExpect(jsonPath("$.result.tools[*].annotations.destructiveHint").value(contains(false, false, false)));
     }
 
     @Test
@@ -125,6 +126,39 @@ class BankMcpToolsTest {
         rpc(callTool("list_recent_transactions", "{\"iban\": \"%s\", \"limit\": 50}".formatted(iban))
                 .with(asCustomer(ana)))
                 .andExpect(jsonPath("$.result.isError").value(true));
+    }
+
+    // No IBAN needed: the caller's accounts come from the token
+    @Test
+    void listAccounts_customerWithTwoAccounts_returnsBoth() throws Exception {
+        long ana = registerCustomer();
+        String first = openAccount(ana);
+        String second = openAccount(ana);
+        deposit(ana, first, "125.50");
+
+        MvcResult result = rpc(callTool("list_accounts", "{}").with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.isError").value(false))
+                .andReturn();
+
+        String text = JsonPath.read(result.getResponse().getContentAsString(), "$.result.content[0].text");
+        assertThat(JsonPath.<Integer>read(text, "$.length()")).isEqualTo(2);
+        assertThat(JsonPath.<String>read(text, "$[0].iban")).isEqualTo(first);
+        assertThat(JsonPath.<String>read(text, "$[0].currency")).isEqualTo("EUR");
+        assertThat(JsonPath.<Double>read(text, "$[0].balance")).isEqualTo(125.5);
+        assertThat(JsonPath.<String>read(text, "$[1].iban")).isEqualTo(second);
+    }
+
+    // An administrator is not a customer and owns no accounts
+    @Test
+    void listAccounts_admin_returnsAnEmptyList() throws Exception {
+        MvcResult result = rpc(callTool("list_accounts", "{}").with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.isError").value(false))
+                .andReturn();
+
+        String text = JsonPath.read(result.getResponse().getContentAsString(), "$.result.content[0].text");
+        assertThat(JsonPath.<Integer>read(text, "$.length()")).isZero();
     }
 
     @Test
