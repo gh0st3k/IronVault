@@ -1,9 +1,13 @@
 package ghostek.ironvault.common.ratelimit;
 
 import ghostek.ironvault.TestcontainersConfiguration;
+import io.github.bucket4j.TimeMeter;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -29,8 +33,30 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {"app.rate-limit.login-per-minute=5", "app.rate-limit.transfers-per-minute=2",
         "app.rate-limit.registrations-per-minute=3", "app.rate-limit.statements-per-minute=2"})
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, RateLimitApiTest.StoppedClock.class})
 class RateLimitApiTest {
+
+    // The buckets read this clock instead of the system's, and it never moves: no token comes back during a test,
+    // however slow the machine is, so "the sixth attempt is 429" holds every time. Retry-After is still worked
+    // out from the refill rate, so it stays above 0
+    @TestConfiguration
+    static class StoppedClock {
+        @Bean
+        @Primary
+        TimeMeter stoppedTimeMeter() {
+            return new TimeMeter() {
+                @Override
+                public long currentTimeNanos() {
+                    return 0;
+                }
+
+                @Override
+                public boolean isWallClockBased() {
+                    return false;
+                }
+            };
+        }
+    }
 
     // An IBAN no test customer owns: asking for its statement is 403 after the limit has counted
     private static final String NOT_THEIR_IBAN = "ES8099990001459999999999";
