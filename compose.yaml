@@ -18,6 +18,9 @@ services:
 
   # The defaults below are for the demo on one machine only. Anywhere else, put real values in a .env file
   # next to this one (git ignores it): JWT_SECRET of at least 32 bytes, ADMIN_EMAIL, ADMIN_PASSWORD.
+  # DEMO_PASSWORD is the password of the demo customers (the README one when unset). A run that others can reach
+  # puts its own in .env or in the shell (DEMO_PASSWORD=... docker compose --profile app up), together with a
+  # new ADMIN_PASSWORD
   # API_PORT, GRPC_PORT and WEB_PORT change the ports on this machine when 8080, 9090 or 4200 are taken
   api:
     profiles: [app]
@@ -30,6 +33,7 @@ services:
       JWT_SECRET: '${JWT_SECRET:-demo-only-secret-do-not-use-elsewhere-0123456789}'
       ADMIN_EMAIL: '${ADMIN_EMAIL:-admin@ironvault.example}'
       ADMIN_PASSWORD: '${ADMIN_PASSWORD:-IronVault-Admin-26}'
+      DEMO_PASSWORD: '${DEMO_PASSWORD:-IronVault-Demo-26}'
     ports:
       - '${API_PORT:-8080}:8080'
       - '${GRPC_PORT:-9090}:9090'
