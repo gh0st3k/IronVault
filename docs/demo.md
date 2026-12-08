@@ -102,6 +102,23 @@ that change one balance at the same time cannot be shown by hand: `@Version` on 
 update into a 409, and `TransferApiTest` sends ten transfers at the same time and checks that no money appears
 or disappears.
 
+**H7, optional: the same API with another issuer** (a terminal, only if the stack runs with the keycloak profile,
+see "Signing in with Keycloak" in the README). Ana gets her token from Keycloak instead of from the API, and
+the API accepts it as long as it is signed by Keycloak's keys, has the right issuer and has `ironvault-api` as
+audience:
+
+```
+TOKEN=$(curl -s http://localhost:8180/realms/ironvault/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=ironvault-cli -d username=ana -d password=IronVault-Demo-26 \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/accounts/ES8099990001450000000001
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/accounts/ES8899990001440000000003
+```
+
+The first answers `200`, Ana reading herself; the second `403`, Ana reading Bruno. Nothing in the services
+changed: a converter reads the roles in `realm_access.roles` and the `customer_id` claim, and
+`@PreAuthorize` decides as for our own tokens. *Page 27.*
+
 ## Nico
 
 **N1. A new account** (window A). Accounts, open an account: savings in USD. It appears in the list with a
