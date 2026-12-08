@@ -107,11 +107,16 @@ describe('RecentActivity', () => {
     expect(loadMore()).toBeDefined();
   });
 
-  it('keeps the rows on screen while a refresh reads the newest movements again', async () => {
+  // The customer read down to movement 4; a new movement 6 arrives
+  async function readTwoPages(): Promise<void> {
     await answer(feedRequest(), { data: [movement(5)], nextCursor: 5 });
     loadMore()!.click();
     await settle();
-    await answer(feedRequest(), { data: [movement(4)], nextCursor: 4 });
+    await answer(feedRequest(), { data: [movement(4)], nextCursor: 3 });
+  }
+
+  it('adds only the new movements on top and keeps the older pages already read', async () => {
+    await readTwoPages();
 
     fixture.componentInstance.refresh();
     await settle();
@@ -120,7 +125,47 @@ describe('RecentActivity', () => {
     const newest = feedRequest();
     expect(newest.request.params.has('cursor')).toBe(false);
     await answer(newest, { data: [movement(6), movement(5)], nextCursor: 5 });
-    expect(descriptions()).toEqual(['Movement 6', 'Movement 5']);
+    await settle();
+    expect(descriptions()).toEqual(['Movement 6', 'Movement 5', 'Movement 4']);
+  });
+
+  it('goes on loading from where the customer had read to after a refresh', async () => {
+    await readTwoPages();
+    fixture.componentInstance.refresh();
+    await settle();
+    await answer(feedRequest(), { data: [movement(6), movement(5)], nextCursor: 5 });
+
+    loadMore()!.click();
+    await settle();
+    const older = feedRequest();
+    expect(older.request.params.get('cursor')).toBe('3');
+    await answer(older, { data: [movement(3)], nextCursor: null });
+    expect(descriptions()).toEqual(['Movement 6', 'Movement 5', 'Movement 4', 'Movement 3']);
+  });
+
+  it('keeps the rows when the refresh cannot be read', async () => {
+    await readTwoPages();
+
+    fixture.componentInstance.refresh();
+    await settle();
+    feedRequest().flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(descriptions()).toEqual(['Movement 5', 'Movement 4']);
+  });
+
+  // More new movements than a page holds: the rows read so far would leave a hole, so it starts again
+  it('starts again from the newest page when the new movements leave a gap', async () => {
+    await readTwoPages();
+
+    fixture.componentInstance.refresh();
+    await settle();
+    await answer(feedRequest(), { data: [movement(9), movement(8)], nextCursor: 8 });
+    await settle();
+
+    await answer(feedRequest(), { data: [movement(9), movement(8)], nextCursor: 8 });
+    expect(descriptions()).toEqual(['Movement 9', 'Movement 8']);
+    expect(loadMore()).toBeDefined();
   });
 
   it('says so when the account has no movements yet', async () => {
