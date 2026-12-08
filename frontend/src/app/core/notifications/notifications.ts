@@ -305,9 +305,11 @@ export class Notifications {
     if (received) {
       this.unreadCount.update((count) => count + 1);
       const money = formatMoney(notice.amount, notice.currency, this.locale);
-      this.snackBar.open(`${money} received from ${formatIban(notice.otherIban)}`, 'Dismiss', {
-        duration: 8000,
-      });
+      this.snackBar.open(
+        $localize`:@@notice.received:${money}:amount: received from ${formatIban(notice.otherIban)}:iban:`,
+        $localize`:@@action.dismiss:Dismiss`,
+        { duration: 8000 },
+      );
     }
   }
 }
