@@ -204,15 +204,17 @@ public class CardController {
     @GetMapping(path = "/cards/{id}", version = "1.0")
     public ResponseEntity<CardResponse> getById(
             @Parameter(description = "Id of the card", example = "1") @PathVariable Long id) {
-        return withETag(cardService.getById(id));
+        VersionedCard<CardResponse> card = cardService.getById(id);
+        return withETag(card, String.valueOf(card.version()));
     }
 
-    // The same card in version 2.0, with the same ETag and Cache-Control, so 304 works as in 1.0
+    // The same card in version 2.0, with the same Cache-Control, so 304 works as in 1.0. Its ETag ends in -v2: the
+    // body differs, so an ETag of the 1.0 answer must not earn a 304 here
     @Operation(summary = "Get a card by id, version 2.0",
-            description = "Sent with API-Version: 2.0. The same card, with the daily limit as {amount, currency} in the currency of its account. The same ETag as 1.0, and 304 with it in If-None-Match.")
+            description = "Sent with API-Version: 2.0. The same card, with the daily limit as {amount, currency} in the currency of its account. Its ETag ends in -v2, and 304 with it in If-None-Match.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Card found. ETag is its version, to send back in If-None-Match",
-                    headers = @Header(name = "ETag", description = "Version of the card, for example \"3\""),
+                    headers = @Header(name = "ETag", description = "Version of the card, for example \"3-v2\""),
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = CardV2Response.class))),
             @ApiResponse(responseCode = "304", description = "The card has not changed since that ETag", content = @Content),
             @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
@@ -225,17 +227,20 @@ public class CardController {
     @GetMapping(path = "/cards/{id}", version = "2.0")
     public ResponseEntity<CardV2Response> getByIdV2(
             @Parameter(description = "Id of the card", example = "1") @PathVariable Long id) {
-        return withETag(cardService.getByIdV2(id));
+        VersionedCard<CardV2Response> card = cardService.getByIdV2(id);
+        return withETag(card, card.version() + "-v2");
     }
 
     // HTTP caching, the explicit way of course page 22: the ETag is the card's version. When the request's
     // If-None-Match is the same, Spring answers 304 with no body by itself. private + no-cache, not the
     // course's public max-age: a browser may keep the bank data of one customer but must ask before using it,
-    // and no shared cache keeps it
-    private static <T> ResponseEntity<T> withETag(VersionedCard<T> card) {
+    // and no shared cache keeps it. Vary: API-Version tells that cache the header picks the body, so it never
+    // hands one version's answer to a request for the other
+    private static <T> ResponseEntity<T> withETag(VersionedCard<T> card, String eTag) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noCache().cachePrivate())
-                .eTag(String.valueOf(card.version()))
+                .eTag(eTag)
+                .varyBy("API-Version")
                 .body(card.card());
     }
 
