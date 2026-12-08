@@ -17,8 +17,10 @@ public class ExchangeRateClient {
 
     private final ExchangeRateProvider provider;
 
-    // @ConcurrencyLimit(5): at most five calls to the provider at the same time; a sixth thread waits for a
-    // free place instead of piling more load on a slow service.
+    // @ConcurrencyLimit(5): at most five calls to the provider at the same time; a sixth thread would wait for a
+    // free place instead of piling more load on a slow service. Today it is never reached: the only caller is
+    // ExchangeRateService.getRates, @Cacheable(sync = true) per base, so at most one call per currency runs at
+    // once, three in all. It stays as a guard for a future caller.
     // @Retryable: when the provider fails, wait and call again, up to 3 retries (4 calls in all). Each wait
     // doubles (200 ms, 400 ms, 800 ms) and jitter moves it a little, so many clients do not retry at once.
     // Only the provider's failure is retried; any other exception would fail the same way again
