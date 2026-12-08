@@ -40,3 +40,39 @@
 .balance {
   font-weight: var(--iv-font-weight-regular);
 }
+
+// On a phone: a list of two-line rows. The description and its type and date on the left, the amount
+// on the right, centred between the two lines
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  .movement {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--iv-space-4);
+    align-items: center;
+    padding: var(--iv-space-3) var(--iv-space-4);
+
+    & + .movement {
+      border-block-start: var(--iv-border-width) solid var(--iv-color-hairline);
+    }
+  }
+
+  .text {
+    grid-column: 1;
+    overflow-wrap: anywhere;
+  }
+
+  .amount {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .meta {
+    grid-column: 1;
+    color: var(--iv-color-slate);
+    font-size: var(--iv-font-size-sm);
+  }
+}

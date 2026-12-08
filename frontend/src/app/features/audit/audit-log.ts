@@ -25,6 +25,7 @@ import {
 import { IbanPipe } from '../../shared/iban-pipe';
 import { LoadError } from '../../shared/load-error';
 import { PageRequest, Paged } from '../../shared/paged';
+import { onPhone } from '../../shared/phone';
 import { AuditApi } from './audit-api';
 import { AuditEntryResponse } from './models';
 
@@ -67,6 +68,7 @@ export class AuditLog {
   private readonly polling = inject(AUDIT_LOG_POLLING);
   private readonly document = inject(DOCUMENT);
 
+  protected readonly phone = onPhone();
   protected readonly columns = ['recorded', 'transfer', 'from', 'to', 'amount'];
   protected readonly pageSizes = [10, 20, 50];
   private readonly pageRequest = signal<PageRequest>({ page: 0, size: 20 });
