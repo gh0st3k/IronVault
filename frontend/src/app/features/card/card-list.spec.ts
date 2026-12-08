@@ -104,6 +104,19 @@ describe('CardList', () => {
     expect(page().querySelector('mat-progress-bar')).toBeNull();
   });
 
+  it('opens each card on its own page from a link that names the card', async () => {
+    await answerAccounts([account(MAIN)]);
+    await answerCards(MAIN, [card(1, MAIN, '1111'), card(2, MAIN, '2222')]);
+
+    const links = Array.from(page().querySelectorAll<HTMLAnchorElement>('a.tile-link'));
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/cards/1', '/cards/2']);
+    expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
+      'Open card ending 1111',
+      'Open card ending 2222',
+    ]);
+    expect(links[0].querySelector('iv-card-tile')).not.toBeNull();
+  });
+
   it('leaves out the accounts that have no cards', async () => {
     await answerAccounts([account(MAIN), account(SAVINGS)]);
     backend.expectOne(`/api/accounts/${MAIN}/cards`).flush([]);
