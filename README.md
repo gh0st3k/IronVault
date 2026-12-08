@@ -372,7 +372,8 @@ A statement in `2.0` sends its four figures (`openingBalance`, `closingBalance`,
 way, as `{"amount": 250.00, "currency": "EUR"}` in the currency of its account; until it is `READY` they are left
 out, as in `1.0`. Asking for a statement (`POST`) has no version: its answer is always `PENDING`, with no figures.
 A card in `2.0` sends its `dailyLimit` as `{"amount": 1000.00, "currency": "EUR"}` in the currency of its account,
-with the same `ETag` as in `1.0`.
+with its own `ETag` (`"3-v2"` where `1.0` sends `"3"`) and `Vary: API-Version`, so a cached answer of one version
+is never used for the other.
 
 Every other endpoint answers the same in both versions. A version that does not exist (`3.0`, `abc`) is a
 `400` problem.
