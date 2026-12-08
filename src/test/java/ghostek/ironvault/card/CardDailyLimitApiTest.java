@@ -17,11 +17,16 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
@@ -57,6 +62,9 @@ class CardDailyLimitApiTest {
 
     @Autowired
     private AccountRepository accountRepository;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     private long ana;
     private long cardId;
@@ -150,6 +158,38 @@ class CardDailyLimitApiTest {
         dailyLimit(asAdmin(), Long.MAX_VALUE).andExpect(status().isNotFound());
         dailyLimit(asCustomer(ana), Long.MAX_VALUE).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/cards/{id}/daily-limit", cardId)).andExpect(status().isUnauthorized());
+    }
+
+    // Two payments of one card at the same moment (#425). The other payment is played by a transaction that holds
+    // the card's row, as a payment does, and moves 80.00 paid yesterday into today. The new payment must wait for it
+    // and count those 80.00: 30.00 more would pass the limit of 100.00
+    @Test
+    void pay_whileAnotherPaymentHoldsTheCard_waitsForItAndCountsIt() throws Exception {
+        pay("80.00");
+        jdbcTemplate.update("update card_payments set created_at = created_at - interval '1 day' where card_id = ?",
+                cardId);
+        CountDownLatch holding = new CountDownLatch(1);
+        CompletableFuture<Void> otherPayment = CompletableFuture.runAsync(() ->
+                new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                    jdbcTemplate.queryForObject("select id from cards where id = ? for update", Long.class, cardId);
+                    jdbcTemplate.update("update card_payments set created_at = now() where card_id = ?", cardId);
+                    holding.countDown();
+                    try {
+                        Thread.sleep(1000);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }));
+        assertThat(holding.await(10, TimeUnit.SECONDS)).isTrue();
+
+        mockMvc.perform(post("/api/cards/{id}/payments", cardId)
+                        .with(asCustomer(ana))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\": 30.00, \"merchant\": \"Shop\"}"))
+                .andExpect(status().isConflict());
+
+        otherPayment.get(10, TimeUnit.SECONDS);
+        dailyLimit(asCustomer(ana), cardId).andExpect(jsonPath("$.paidToday").value(80.00));
     }
 
     private ResultActions dailyLimit(RequestPostProcessor caller, long card) throws Exception {
