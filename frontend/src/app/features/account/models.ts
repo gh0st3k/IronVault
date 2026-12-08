@@ -31,20 +31,27 @@ export interface AccountStatusRequest {
 
 // How the screens name the values of the API, in sentence case
 export const ACCOUNT_TYPE_LABELS: Readonly<Record<AccountType, string>> = {
-  CHECKING: 'Checking',
-  SAVINGS: 'Savings',
+  CHECKING: $localize`:@@account.type.checking:Checking`,
+  SAVINGS: $localize`:@@account.type.savings:Savings`,
+};
+
+// The whole name of an account of each type, as a line about one reads it: "Checking account · EUR".
+// Whole, because Spanish and Galician put the type after the word: "Cuenta corriente"
+export const ACCOUNT_NAMES: Readonly<Record<AccountType, string>> = {
+  CHECKING: $localize`:@@account.name.checking:Checking account`,
+  SAVINGS: $localize`:@@account.name.savings:Savings account`,
 };
 
 export const ACCOUNT_CURRENCY_LABELS: Readonly<Record<AccountCurrency, string>> = {
-  EUR: 'EUR, euro',
-  USD: 'USD, US dollar',
-  GBP: 'GBP, pound sterling',
+  EUR: $localize`:@@currency.eur:EUR, euro`,
+  USD: $localize`:@@currency.usd:USD, US dollar`,
+  GBP: $localize`:@@currency.gbp:GBP, pound sterling`,
 };
 
 export const ACCOUNT_STATUS_LABELS: Readonly<Record<AccountStatus, string>> = {
-  ACTIVE: 'Active',
-  FROZEN: 'Frozen',
-  CLOSED: 'Closed',
+  ACTIVE: $localize`:@@account.status.active:Active`,
+  FROZEN: $localize`:@@account.status.frozen:Frozen`,
+  CLOSED: $localize`:@@account.status.closed:Closed`,
 };
 
 // One row of GET /api/customers, the administrator's list: closedAt is null while the customer is active

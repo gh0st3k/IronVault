@@ -32,8 +32,8 @@ import { MovementData, MovementDialog } from '../transaction/movement-dialog';
 import { RecentActivity } from '../transaction/recent-activity';
 import { AccountApi } from './account-api';
 import {
+  ACCOUNT_NAMES,
   ACCOUNT_STATUS_LABELS,
-  ACCOUNT_TYPE_LABELS,
   AccountResponse,
   AccountStatusRequest,
 } from './models';
@@ -80,7 +80,7 @@ export class AccountDetail {
   protected readonly isAdmin = inject(Session).isAdmin;
   private readonly activity = viewChild(RecentActivity);
 
-  protected readonly typeLabels = ACCOUNT_TYPE_LABELS;
+  protected readonly accountNames = ACCOUNT_NAMES;
   protected readonly statusLabels = ACCOUNT_STATUS_LABELS;
   // The detail of the API when an action on the account fails; empty when there is nothing to say.
   // The router reuses this page from one IBAN to the next, so both start again with each account
@@ -143,8 +143,11 @@ export class AccountDetail {
           this.readAgain();
           this.activity()?.refresh();
           const balance = formatMoney(movement.balanceAfter, movement.currency, this.locale);
-          const done = kind === 'deposit' ? 'Deposit done' : 'Withdrawal done';
-          this.snackBar.open(`${done}. New balance: ${balance}.`, 'Dismiss', { duration: 8000 });
+          const done =
+            kind === 'deposit'
+              ? $localize`:@@account.deposited:Deposit done. New balance: ${balance}:balance:.`
+              : $localize`:@@account.withdrawn:Withdrawal done. New balance: ${balance}:balance:.`;
+          this.snackBar.open(done, $localize`:@@action.dismiss:Dismiss`, { duration: 8000 });
         }
       });
   }
@@ -153,9 +156,9 @@ export class AccountDetail {
     this.dialog
       .open<ConfirmDialog, ConfirmData, boolean>(ConfirmDialog, {
         data: {
-          title: 'Close this account?',
-          message: `${formatIban(account.iban)} will be closed for good and its cards cancelled. Only an account with a zero balance can be closed.`,
-          confirm: 'Close account',
+          title: $localize`:@@account.close.title:Close this account?`,
+          message: $localize`:@@account.close.message:${formatIban(account.iban)}:iban: will be closed for good and its cards cancelled. Only an account with a zero balance can be closed.`,
+          confirm: $localize`:@@account.close:Close account`,
         },
         width: '28rem',
       })
@@ -200,9 +203,9 @@ export class AccountDetail {
     this.dialog
       .open<ConfirmDialog, ConfirmData, boolean>(ConfirmDialog, {
         data: {
-          title: 'Freeze this account?',
-          message: `${formatIban(account.iban)} will refuse deposits, withdrawals, transfers in and out, and new cards until it is unfrozen. Its balance stays as it is.`,
-          confirm: 'Freeze account',
+          title: $localize`:@@account.freeze.title:Freeze this account?`,
+          message: $localize`:@@account.freeze.message:${formatIban(account.iban)}:iban: will refuse deposits, withdrawals, transfers in and out, and new cards until it is unfrozen. Its balance stays as it is.`,
+          confirm: $localize`:@@account.freeze:Freeze account`,
         },
         width: '28rem',
       })
@@ -222,21 +225,29 @@ export class AccountDetail {
     status: AccountStatusRequest['status'],
   ): Promise<void> {
     const stillShown = () => !this.gone && this.iban() === account.iban;
-    const name = `Account ${formatIban(account.iban)}`;
+    const iban = formatIban(account.iban);
     this.problem.set('');
     this.changingStatus.set(true);
     try {
       await this.api.changeStatus(account.iban, status);
-      const now = status === 'FROZEN' ? 'is frozen' : 'is active again';
-      this.snackBar.open(`${name} ${now}.`, 'Dismiss', { duration: 8000 });
+      const done =
+        status === 'FROZEN'
+          ? $localize`:@@account.frozen:Account ${iban}:iban: is frozen.`
+          : $localize`:@@account.unfrozen:Account ${iban}:iban: is active again.`;
+      this.snackBar.open(done, $localize`:@@action.dismiss:Dismiss`, { duration: 8000 });
     } catch (error) {
       if (stillShown()) {
         this.problem.set(problemMessage(error));
       } else {
-        const not = status === 'FROZEN' ? 'was not frozen' : 'was not unfrozen';
-        this.snackBar.open(`${name} ${not}. ${problemMessage(error)}`, 'Dismiss', {
-          duration: 8000,
-        });
+        const failed =
+          status === 'FROZEN'
+            ? $localize`:@@account.notFrozen:Account ${iban}:iban: was not frozen.`
+            : $localize`:@@account.notUnfrozen:Account ${iban}:iban: was not unfrozen.`;
+        this.snackBar.open(
+          `${failed} ${problemMessage(error)}`,
+          $localize`:@@action.dismiss:Dismiss`,
+          { duration: 8000 },
+        );
       }
     } finally {
       if (stillShown()) {
@@ -257,9 +268,11 @@ export class AccountDetail {
     this.closing.set(true);
     try {
       await this.api.close(account.iban);
-      this.snackBar.open(`Account ${formatIban(account.iban)} is closed.`, 'Dismiss', {
-        duration: 8000,
-      });
+      this.snackBar.open(
+        $localize`:@@account.closed:Account ${formatIban(account.iban)}:iban: is closed.`,
+        $localize`:@@action.dismiss:Dismiss`,
+        { duration: 8000 },
+      );
       if (stillShown()) {
         await this.router.navigateByUrl('/accounts');
       }
@@ -267,9 +280,10 @@ export class AccountDetail {
       if (stillShown()) {
         this.problem.set(problemMessage(error));
       } else {
+        const failed = $localize`:@@account.notClosed:Account ${formatIban(account.iban)}:iban: was not closed.`;
         this.snackBar.open(
-          `Account ${formatIban(account.iban)} was not closed. ${problemMessage(error)}`,
-          'Dismiss',
+          `${failed} ${problemMessage(error)}`,
+          $localize`:@@action.dismiss:Dismiss`,
           { duration: 8000 },
         );
       }

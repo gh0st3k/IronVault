@@ -38,13 +38,13 @@ export interface CardStatusRequest {
 }
 
 export const CARD_TYPE_LABELS: Readonly<Record<CardType, string>> = {
-  DEBIT: 'Debit card',
+  DEBIT: $localize`:@@card.type.debit:Debit card`,
 };
 
 export const CARD_STATUS_LABELS: Readonly<Record<CardStatus, string>> = {
-  ACTIVE: 'Active',
-  BLOCKED: 'Blocked',
-  CANCELLED: 'Cancelled',
+  ACTIVE: $localize`:@@card.status.active:Active`,
+  BLOCKED: $localize`:@@card.status.blocked:Blocked`,
+  CANCELLED: $localize`:@@card.status.cancelled:Cancelled`,
 };
 
 // The number as the screens print it: dots instead of the asterisks of the API
@@ -55,4 +55,30 @@ export function displayNumber(maskedNumber: string): string {
 // The last four digits, for the name a screen reader gives the card
 export function lastFour(maskedNumber: string): string {
   return maskedNumber.slice(-4);
+}
+
+// What a screen reader calls the link and the buttons of one card: the last four digits tell the cards
+// apart
+export const CARD_ACTION_LABELS = {
+  open: (card: CardResponse) =>
+    $localize`:@@card.action.open:Open card ending ${lastFour(card.maskedNumber)}:last4:`,
+  block: (card: CardResponse) =>
+    $localize`:@@card.action.block:Block card ending ${lastFour(card.maskedNumber)}:last4:`,
+  unblock: (card: CardResponse) =>
+    $localize`:@@card.action.unblock:Unblock card ending ${lastFour(card.maskedNumber)}:last4:`,
+  cancel: (card: CardResponse) =>
+    $localize`:@@card.action.cancel:Cancel card ending ${lastFour(card.maskedNumber)}:last4:`,
+};
+
+// The snack bar after a card changes state: one whole sentence for each state
+export function cardChanged(card: CardResponse, status: CardStatus): string {
+  const last4 = lastFour(card.maskedNumber);
+  switch (status) {
+    case 'ACTIVE':
+      return $localize`:@@card.changed.active:Card ending ${last4}:last4: is active.`;
+    case 'BLOCKED':
+      return $localize`:@@card.changed.blocked:Card ending ${last4}:last4: is blocked.`;
+    case 'CANCELLED':
+      return $localize`:@@card.changed.cancelled:Card ending ${last4}:last4: is cancelled.`;
+  }
 }

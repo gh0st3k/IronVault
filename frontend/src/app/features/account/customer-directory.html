@@ -1,10 +1,15 @@
-<h1>Accounts</h1>
-<p class="iv-lead">
-  As the administrator you hold no accounts. Pick a customer to see theirs, and open one to manage it.
+<h1 i18n="@@accounts.title">Accounts</h1>
+<p class="iv-lead" i18n="@@directory.lead">
+  As the administrator you hold no accounts. Pick a customer to see theirs, and open one to manage
+  it.
 </p>
 
 @if (customers.isLoading()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Loading the customers" />
+  <mat-progress-bar
+    mode="indeterminate"
+    i18n-aria-label="@@directory.loading"
+    aria-label="Loading the customers"
+  />
 }
 
 @if (customers.error(); as error) {
@@ -12,42 +17,47 @@
 } @else if (shown(); as found) {
   @if (found.page.totalElements === 0) {
     <section class="empty iv-panel">
-      <h2>No customers yet</h2>
-      <p>Customers appear here once they register.</p>
+      <h2 i18n="@@directory.empty">No customers yet</h2>
+      <p i18n="@@directory.empty.lead">Customers appear here once they register.</p>
     </section>
   } @else {
     <div class="customers iv-panel">
       <table mat-table [dataSource]="found.content">
         <ng-container matColumnDef="id">
-          <th mat-header-cell *matHeaderCellDef>Customer</th>
+          <th mat-header-cell *matHeaderCellDef i18n="@@directory.customer">Customer</th>
           <td mat-cell *matCellDef="let customer" class="iv-figures">{{ customer.id }}</td>
         </ng-container>
 
         <ng-container matColumnDef="name">
-          <th mat-header-cell *matHeaderCellDef>First name</th>
+          <th mat-header-cell *matHeaderCellDef i18n="@@directory.firstName">First name</th>
           <td mat-cell *matCellDef="let customer" class="name">{{ customer.firstName }}</td>
         </ng-container>
 
         <ng-container matColumnDef="status">
-          <th mat-header-cell *matHeaderCellDef>Status</th>
+          <th mat-header-cell *matHeaderCellDef i18n="@@directory.status">Status</th>
           <td mat-cell *matCellDef="let customer">
             @if (customer.closedAt) {
-              <span class="iv-status" data-status="CLOSED">Closed</span>
-              <span class="since">since {{ customer.closedAt | date: 'mediumDate' }}</span>
+              <span class="iv-status" data-status="CLOSED" i18n="@@directory.closed">Closed</span>
+              <span class="since" i18n="@@directory.since"
+                >since {{ customer.closedAt | date: 'mediumDate' }}</span
+              >
             } @else {
-              <span class="iv-status" data-status="ACTIVE">Active</span>
+              <span class="iv-status" data-status="ACTIVE" i18n="@@directory.active">Active</span>
             }
           </td>
         </ng-container>
 
         <ng-container matColumnDef="actions">
-          <th mat-header-cell *matHeaderCellDef><span class="cdk-visually-hidden">Actions</span></th>
+          <th mat-header-cell *matHeaderCellDef>
+            <span class="cdk-visually-hidden" i18n="@@directory.actions">Actions</span>
+          </th>
           <td mat-cell *matCellDef="let customer" class="actions">
             <button
               matButton
               type="button"
               [attr.aria-pressed]="selected()?.id === customer.id"
               (click)="selected.set(customer)"
+              i18n="@@directory.show"
             >
               Show accounts
             </button>
@@ -63,6 +73,7 @@
         ></tr>
       </table>
       <mat-paginator
+        i18n-aria-label="@@directory.pages"
         aria-label="Pages of customers"
         [length]="found.page.totalElements"
         [pageIndex]="found.page.number"
@@ -76,15 +87,19 @@
 
 @if (selected(); as customer) {
   <section class="accounts" aria-live="polite">
-    <h2>Accounts of {{ customer.firstName }}</h2>
+    <h2 i18n="@@directory.accountsOf">Accounts of {{ customer.firstName }}</h2>
     @if (accounts.isLoading()) {
-      <mat-progress-bar mode="indeterminate" aria-label="Loading the accounts" />
+      <mat-progress-bar
+        mode="indeterminate"
+        i18n-aria-label="@@directory.accounts.loading"
+        aria-label="Loading the accounts"
+      />
     }
     @if (accounts.error(); as error) {
       <iv-load-error [error]="error" (retry)="accounts.reload()" />
     } @else if (accounts.hasValue()) {
       @if (accounts.value().length === 0) {
-        <p class="none">{{ customer.firstName }} has no accounts.</p>
+        <p class="none" i18n="@@directory.noAccounts">{{ customer.firstName }} has no accounts.</p>
       } @else {
         <iv-account-table [accounts]="accounts.value()" />
       }

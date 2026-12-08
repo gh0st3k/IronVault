@@ -12,7 +12,9 @@ import { problemMessage } from '../core/problem-detail';
     <div class="iv-message iv-message--problem" role="alert">
       <mat-icon aria-hidden="true">error</mat-icon>
       <span class="text">{{ message() }}</span>
-      <button matButton type="button" (click)="retry.emit()">Try again</button>
+      <button matButton type="button" (click)="retry.emit()" i18n="@@action.retry">
+        Try again
+      </button>
     </div>
   `,
   styles: `

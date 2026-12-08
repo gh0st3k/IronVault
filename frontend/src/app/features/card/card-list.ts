@@ -6,10 +6,10 @@ import { Session } from '../../core/auth/session';
 import { IbanPipe } from '../../shared/iban-pipe';
 import { LoadError } from '../../shared/load-error';
 import { AccountApi } from '../account/account-api';
-import { ACCOUNT_TYPE_LABELS, AccountResponse } from '../account/models';
+import { ACCOUNT_NAMES, AccountResponse } from '../account/models';
 import { CardApi } from './card-api';
 import { CardTile } from './card-tile';
-import { CardResponse, lastFour } from './models';
+import { CARD_ACTION_LABELS, CardResponse } from './models';
 
 interface CardGroup {
   readonly account: AccountResponse;
@@ -52,8 +52,8 @@ export class CardList {
     },
   });
 
-  protected readonly typeLabels = ACCOUNT_TYPE_LABELS;
-  protected readonly lastFour = lastFour;
+  protected readonly accountNames = ACCOUNT_NAMES;
+  protected readonly actionLabels = CARD_ACTION_LABELS;
   protected readonly loading = computed(() => this.accounts.isLoading() || this.read.isLoading());
   protected readonly error = computed(() => this.accounts.error() ?? this.read.error());
   protected readonly groups = computed(() => (this.read.hasValue() ? this.read.value() : undefined));

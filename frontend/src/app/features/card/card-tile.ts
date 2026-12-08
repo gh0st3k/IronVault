@@ -14,11 +14,7 @@ import {
   selector: 'iv-card-tile',
   imports: [CurrencyPipe],
   template: `
-    <article
-      class="card"
-      [attr.data-status]="card().status"
-      [attr.aria-label]="typeLabel() + ' ending ' + last4() + ', ' + statusLabel()"
-    >
+    <article class="card" [attr.data-status]="card().status" [attr.aria-label]="label()">
       <header class="top">
         <span class="type">{{ typeLabel() }}</span>
         <span class="iv-status" [attr.data-status]="card().status">{{ statusLabel() }}</span>
@@ -27,11 +23,11 @@ import {
       <span class="number iv-figures">{{ number() }}</span>
       <footer class="bottom">
         <span class="field">
-          <span class="field__label">Expires</span>
+          <span class="field__label" i18n="@@card.expires">Expires</span>
           <span class="expiry iv-figures">{{ card().expiry }}</span>
         </span>
         <span class="field field--end">
-          <span class="field__label">Daily limit</span>
+          <span class="field__label" i18n="@@card.dailyLimit">Daily limit</span>
           <span class="limit iv-amount">{{ card().dailyLimit | currency: currency() }}</span>
         </span>
       </footer>
@@ -48,4 +44,9 @@ export class CardTile {
   protected readonly last4 = computed(() => lastFour(this.card().maskedNumber));
   protected readonly typeLabel = computed(() => CARD_TYPE_LABELS[this.card().type]);
   protected readonly statusLabel = computed(() => CARD_STATUS_LABELS[this.card().status]);
+  // What a screen reader calls the card: "Debit card ending 5678, Blocked"
+  protected readonly label = computed(
+    () =>
+      $localize`:@@card.tile:${this.typeLabel()}:type: ending ${this.last4()}:last4:, ${this.statusLabel()}:status:`,
+  );
 }

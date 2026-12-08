@@ -141,9 +141,9 @@ describe('AccountList', () => {
       await answerTotal();
 
       const actions = Array.from(totalLine()!.querySelectorAll<HTMLElement>('.actions > *'));
-      expect(actions.map((action) => action.textContent?.trim())).toEqual([
-        'swap_horiz Transfer',
-        'add Open an account',
+      expect(actions.map((action) => action.textContent)).toEqual([
+        expect.stringContaining('Transfer'),
+        expect.stringContaining('Open an account'),
       ]);
       expect(actions[0].getAttribute('href')).toBe('/transfers/new');
     });

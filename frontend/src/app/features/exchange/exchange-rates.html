@@ -1,10 +1,11 @@
-<h1>Exchange</h1>
-<p class="iv-lead">
+<h1 i18n="@@exchange.title">Exchange</h1>
+<p class="iv-lead" i18n="@@exchange.lead">
   Today's rates between the currencies IronVault holds. The bank reads them from its provider and
   keeps them for a minute.
 </p>
 
 <mat-button-toggle-group
+  i18n-aria-label="@@exchange.base"
   aria-label="Base currency"
   hideSingleSelectionIndicator
   [value]="base()"
@@ -16,7 +17,11 @@
 </mat-button-toggle-group>
 
 @if (rates.isLoading()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Loading the rates" />
+  <mat-progress-bar
+    mode="indeterminate"
+    i18n-aria-label="@@exchange.loading"
+    aria-label="Loading the rates"
+  />
 }
 
 @if (rates.error(); as error) {
@@ -27,9 +32,9 @@
 <div class="result" aria-live="polite">
   @if (!rates.error() && rates.hasValue()) {
     <section class="iv-panel rates" aria-labelledby="rates-heading">
-      <h2 id="rates-heading">1 {{ rates.value().base }} buys</h2>
+      <h2 id="rates-heading" i18n="@@exchange.buys">1 {{ rates.value().base }} buys</h2>
       @if (rows().length === 0) {
-        <p>The provider gave no rates for this currency.</p>
+        <p i18n="@@exchange.none">The provider gave no rates for this currency.</p>
       } @else {
         <dl>
           @for (row of rows(); track row.currency) {
@@ -41,10 +46,17 @@
         </dl>
       }
       <footer class="rates__footer">
-        <span class="fetched"
+        <span class="fetched" i18n="@@exchange.fetched"
           >From the provider at {{ rates.value().fetchedAt | date: 'HH:mm:ss' }}</span
         >
-        <button matButton="outlined" type="button" (click)="rates.reload()">Refresh</button>
+        <button
+          matButton="outlined"
+          type="button"
+          (click)="rates.reload()"
+          i18n="@@exchange.refresh"
+        >
+          Refresh
+        </button>
       </footer>
     </section>
   }

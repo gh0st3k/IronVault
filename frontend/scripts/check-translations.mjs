@@ -1,12 +1,14 @@
 // Checks that the Spanish and Galician files translate every text the app marks, and nothing more, after
 // ng extract-i18n has written the English source to dist/i18n/messages.json (npm run check-translations).
 // A translation must keep the placeholders of its source, such as {$INTERPOLATION} for an amount or
-// {$START_TAG_STRONG} for a bold part: $localize shows the English text when they do not match
+// {$START_TAG_STRONG} for a bold part: $localize shows the English text when they do not match. Inside a
+// plural or select (ICU) message they lose the $: {VAR_PLURAL, plural, ... {INTERPOLATION} ...}
 import { readFileSync } from 'node:fs';
 
 const [source = 'dist/i18n/messages.json', folder = 'public/i18n'] = process.argv.slice(2);
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
-const placeholders = (text) => (text.match(/\{\$[^}]+\}/g) ?? []).sort().join(' ');
+const placeholders = (text) =>
+  (text.match(/\{\$[^}]+\}|\{[A-Z][A-Z0-9_]*\}|\{VAR_[A-Z]+/g) ?? []).sort().join(' ');
 
 const english = read(source).translations;
 const ids = Object.keys(english);

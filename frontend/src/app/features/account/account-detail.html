@@ -1,10 +1,14 @@
 <a class="back" routerLink="/accounts">
   <mat-icon aria-hidden="true">arrow_back</mat-icon>
-  Accounts
+  <ng-container i18n="@@accounts.title">Accounts</ng-container>
 </a>
 
 @if (account.isLoading()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Loading the account" />
+  <mat-progress-bar
+    mode="indeterminate"
+    i18n-aria-label="@@account.loading"
+    aria-label="Loading the account"
+  />
 }
 
 @if (account.error(); as error) {
@@ -13,17 +17,19 @@
   @let current = account.value();
   <header class="summary iv-panel">
     <div class="what">
-      <span class="type">{{ typeLabels[current.type] }} account · {{ current.currency }}</span>
+      <span class="type">{{ accountNames[current.type] }} · {{ current.currency }}</span>
       <h1 class="iv-figures">{{ current.iban | iban }}</h1>
       <span class="opened">
         <span class="iv-status" [attr.data-status]="current.status">{{
           statusLabels[current.status]
         }}</span>
-        Opened {{ current.createdAt | date: 'mediumDate' }}
+        <ng-container i18n="@@account.openedOn"
+          >Opened {{ current.createdAt | date: 'mediumDate' }}</ng-container
+        >
       </span>
     </div>
     <div class="balance">
-      <span class="label">Balance</span>
+      <span class="label" i18n="@@account.balance">Balance</span>
       <span class="iv-amount">{{ current.balance | currency: current.currency }}</span>
     </div>
   </header>
@@ -45,7 +51,7 @@
         (click)="move(current, 'deposit')"
       >
         <mat-icon aria-hidden="true">south_west</mat-icon>
-        Deposit
+        <ng-container i18n="@@action.deposit">Deposit</ng-container>
       </button>
       <button
         matButton="outlined"
@@ -54,7 +60,7 @@
         (click)="move(current, 'withdrawal')"
       >
         <mat-icon aria-hidden="true">north_east</mat-icon>
-        Withdraw
+        <ng-container i18n="@@action.withdraw">Withdraw</ng-container>
       </button>
       @if (current.status === 'ACTIVE') {
         <a
@@ -64,12 +70,12 @@
           [queryParams]="{ from: current.iban }"
         >
           <mat-icon aria-hidden="true">swap_horiz</mat-icon>
-          Transfer
+          <ng-container i18n="@@action.transfer">Transfer</ng-container>
         </a>
       } @else {
         <button matButton="outlined" type="button" disabled>
           <mat-icon aria-hidden="true">swap_horiz</mat-icon>
-          Transfer
+          <ng-container i18n="@@action.transfer">Transfer</ng-container>
         </button>
       }
     }
@@ -84,7 +90,11 @@
         (click)="pressStatus(current)"
         (keydown)="ignoreHeldEnter($event)"
       >
-        {{ current.status === 'ACTIVE' ? 'Freeze account' : 'Unfreeze account' }}
+        @if (current.status === 'ACTIVE') {
+          <ng-container i18n="@@account.freeze">Freeze account</ng-container>
+        } @else {
+          <ng-container i18n="@@account.unfreeze">Unfreeze account</ng-container>
+        }
       </button>
     }
     <button
@@ -94,7 +104,7 @@
       [disabled]="current.status === 'CLOSED' || closing() || changingStatus()"
       (click)="askToClose(current)"
     >
-      Close account
+      <ng-container i18n="@@account.close">Close account</ng-container>
     </button>
   </div>
 

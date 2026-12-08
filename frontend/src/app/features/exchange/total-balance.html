@@ -1,11 +1,15 @@
 <section class="hero" aria-labelledby="total-balance-heading">
   <div class="figures">
-    <h2 id="total-balance-heading">Total balance</h2>
+    <h2 id="total-balance-heading" i18n="@@total.title">Total balance</h2>
 
     <!-- The room of the bar is always there, so the total does not move when the bar comes and goes -->
     <div class="bar">
       @if (waiting()) {
-        <mat-progress-bar mode="indeterminate" aria-label="Loading the total" />
+        <mat-progress-bar
+          mode="indeterminate"
+          i18n-aria-label="@@total.loading"
+          aria-label="Loading the total"
+        />
       }
     </div>
 
@@ -20,9 +24,15 @@
       @if (shown(); as value) {
         <p class="total iv-amount">{{ value.total | currency: value.currency }}</p>
         <p class="detail">
-          Across {{ value.accounts }} open {{ value.accounts === 1 ? 'account' : 'accounts' }}
+          <ng-container i18n="@@total.accounts">{value.accounts, plural,
+            =1 {Across 1 open account}
+            other {Across {{ value.accounts }} open accounts}
+          }</ng-container>
           @if (value.fetchedAt) {
-            · Converted with the rates of {{ value.fetchedAt | date: 'HH:mm:ss' }}
+            ·
+            <ng-container i18n="@@total.rates"
+              >Converted with the rates of {{ value.fetchedAt | date: 'HH:mm:ss' }}</ng-container
+            >
           }
         </p>
       } @else if (!total.error()) {
@@ -36,6 +46,7 @@
 
   <div class="side">
     <mat-button-toggle-group
+      i18n-aria-label="@@total.currency"
       aria-label="Currency of the total"
       hideSingleSelectionIndicator
       [value]="currency()"
