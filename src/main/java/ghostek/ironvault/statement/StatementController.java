@@ -15,6 +15,9 @@ import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -27,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.YearMonth;
 
 // @RestController = @Controller + @ResponseBody: what each method returns is written as JSON
@@ -157,6 +161,40 @@ public class StatementController {
     public StatementV2Response getByIdV2(
             @Parameter(description = "Id of the statement", example = "1") @PathVariable Long id) {
         return statementService.getByIdV2(id);
+    }
+
+    // The same statement as a CSV file when the client sends Accept: text/csv (content negotiation): the same URL,
+    // another representation. produces makes Spring choose this mapping for that Accept and the JSON ones for the
+    // rest; a type no mapping produces, such as application/xml, is 406. No version: a file has no 1.0 and 2.0.
+    // Content-Disposition: attachment tells a browser to save it under that name instead of showing it
+    @Operation(summary = "Download a statement as CSV",
+            description = "Sent with Accept: text/csv. The movements of the statement's month, oldest first: date (ISO 8601, UTC), type, description, amount and balance after it, with two decimals and a point. Text fields follow RFC 4180. Only a READY statement. The owner of its account or an admin.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The file, with a header line and one line per movement",
+                    headers = @Header(name = "Content-Disposition", description = "attachment; filename=\"statement-<IBAN>-<yyyy-MM>.csv\""),
+                    content = @Content(mediaType = "text/csv", schema = @Schema(type = "string",
+                            example = "date,type,description,amount,balance_after\r\n2026-12-01T09:30:00Z,DEPOSIT,Salary,100.00,100.00\r\n"))),
+            @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "403", description = "The caller does not own the statement (also for an id that does not exist)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "404", description = "No statement with that id (admin only sees this)",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "406", description = "The Accept header asks for a type the API does not produce",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409", description = "The statement is PENDING or FAILED: it has no movements to give",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    @GetMapping(path = "/statements/{id}", produces = "text/csv")
+    public ResponseEntity<String> getCsv(
+            @Parameter(description = "Id of the statement", example = "1") @PathVariable Long id) {
+        StatementCsv csv = statementService.getCsv(id);
+        // The charset is written by hand: a String is otherwise sent as ISO-8859-1, and descriptions may have accents
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(csv.filename()).build().toString())
+                .body(csv.content());
     }
 
     // DELETE /api/statements/{id}: 204 with no body. The row is removed, so the statement is not there any more
