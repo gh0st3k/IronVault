@@ -103,9 +103,9 @@ Scale in rem: 0.75, 0.875, 1, 1.25, 1.5, 2. Sentence case everywhere, no capital
 
 ### The mark
 
-The wordmark is the name in Inter bold with the vault wheel as its o (`shared/brand.ts`): the wheel is drawn at
-the size of Inter's o and stands on the baseline, so the name reads as one word, and screen readers hear
-"IronVault". Wheel and letters take the text color of their ground: white on the frame, ink on paper. The
+The wordmark is the name in spaced Inter bold capitals, IRON VAULT, with the vault wheel as its O
+(`shared/brand.ts`): the wheel is drawn at the size of Inter's capital O and stands on the baseline, and screen
+readers hear "IronVault". Wheel and letters take the text color of their ground: white on the frame, ink on paper. The
 wheel alone is the favicon, white on a black tile, and sits in the middle of the landing page's QR code.
 
 ### Layout
@@ -117,7 +117,7 @@ folds away behind a menu button and opens over the content.
 ```
 wide (960 px and more)                          narrow (down to 360 px)
 +--------------------------------------------+  +----------------------------+
-| Ir(o)nVault                         [ HG ] |  | [=] Ir(o)nVault     [ HG ] |
+| IR(O)N VAULT                        [ HG ] |  | [=] IR(O)N VAULT    [ HG ] |
 +------------+-------------------------------+  +----------------------------+
 | | Accounts |  Accounts                     |  |  Accounts                  |
 |   Cards    |                               |  |                            |
