@@ -29,7 +29,8 @@ export class RecentActivity {
     source: this.iban,
     computation: () => undefined,
   });
-  protected readonly page = inject(TransactionApi).feed(() => ({
+  private readonly api = inject(TransactionApi);
+  protected readonly page = this.api.feed(() => ({
     iban: this.iban(),
     limit: FEED_LIMIT,
     cursor: this.cursor(),
@@ -55,13 +56,36 @@ export class RecentActivity {
     },
   });
 
-  // After a movement on the account: back to the newest page, read again
+  // After a movement on the account. With only the newest page shown it is read again. With older pages
+  // loaded the newest page is read apart and only its new rows go on top, so what the customer has
+  // scrolled to stays; "Load more" goes on from the oldest page read
   refresh(): void {
     if (this.cursor() === undefined) {
       this.page.reload();
     } else {
-      this.cursor.set(undefined);
+      void this.addNewest();
     }
+  }
+
+  private async addNewest(): Promise<void> {
+    const iban = this.iban();
+    let newest: TransactionFeed;
+    try {
+      newest = await this.api.latest(iban, FEED_LIMIT);
+    } catch {
+      return; // the rows on screen stay; the next movement tries again
+    }
+    if (this.iban() !== iban) {
+      return;
+    }
+    const first = this.movements()[0]?.id ?? 0;
+    const added = newest.data.filter((movement) => movement.id > first);
+    // A whole page of new rows may leave a hole under it: then it starts again from the newest page
+    if (newest.nextCursor !== null && added.length === newest.data.length) {
+      this.cursor.set(undefined);
+      return;
+    }
+    this.movements.update((shown) => [...added, ...shown]);
   }
 
   protected loadMore(nextCursor: number): void {

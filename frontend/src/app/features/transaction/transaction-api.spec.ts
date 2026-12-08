@@ -99,6 +99,16 @@ describe('TransactionApi', () => {
     });
   });
 
+  it('reads the newest page of the feed once, for a refresh', async () => {
+    const read = api.latest(IBAN, 10);
+
+    const request = backend.expectOne((r) => r.url === `/api/accounts/${IBAN}/transactions/feed`);
+    expect(request.request.params.get('limit')).toBe('10');
+    expect(request.request.params.has('cursor')).toBe(false);
+    request.flush({ data: [MOVEMENT], nextCursor: null });
+    expect((await read).data).toEqual([MOVEMENT]);
+  });
+
   it('sends a transfer with its Idempotency-Key header', async () => {
     const transfer: TransferResponse = {
       id: 3,
