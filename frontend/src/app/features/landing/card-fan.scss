@@ -1,0 +1,70 @@
+:host {
+  display: block;
+}
+
+// Sizes are in cqw, a share of the media block, so the fan keeps its shape from a phone to a wide screen
+.card {
+  position: absolute;
+  left: 50%;
+  top: calc(4% + var(--n) * 31%);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 52cqw;
+  aspect-ratio: 1.586;
+  padding: 3.4cqw;
+  border: var(--iv-border-width) solid var(--iv-card-edge);
+  border-radius: 2.6cqw;
+  background: var(--iv-card-face);
+  color: var(--iv-card-ink);
+  box-shadow: 0 1.4cqw 3cqw rgb(0 0 0 / 0.18);
+  font-size: 2.6cqw;
+  transform: translateX(var(--shift)) rotate(var(--tilt));
+}
+
+.mark {
+  font-weight: var(--iv-font-weight-bold);
+  letter-spacing: -0.01em;
+}
+
+.chip {
+  width: 7cqw;
+  height: 5.2cqw;
+  border-radius: 1cqw;
+  background: var(--iv-card-chip);
+}
+
+.number {
+  font-size: 3cqw;
+  font-weight: var(--iv-font-weight-medium);
+  letter-spacing: 0.08em;
+}
+
+// Each card has its own tilt and its own sideways shift; the last one is in front
+.iron {
+  --iv-card-face: var(--iv-color-iron);
+  --iv-card-edge: var(--iv-color-iron-raised);
+  --iv-card-ink: var(--iv-color-on-iron);
+  --iv-card-chip: var(--iv-color-brass-bright);
+  --shift: -62%;
+  --tilt: -9deg;
+}
+
+.brass {
+  --iv-card-face: var(--iv-color-brass-bright);
+  --iv-card-edge: var(--iv-color-brass);
+  --iv-card-ink: var(--iv-color-iron);
+  --iv-card-chip: var(--iv-color-iron);
+  --shift: -40%;
+  --tilt: 5deg;
+}
+
+.white {
+  --iv-card-face: var(--iv-color-surface);
+  --iv-card-edge: var(--iv-color-hairline);
+  --iv-card-ink: var(--iv-color-ink);
+  --iv-card-chip: var(--iv-color-brass);
+  --shift: -56%;
+  --tilt: -4deg;
+}

@@ -1,0 +1,25 @@
+import { Component } from '@angular/core';
+
+type CardTone = 'iron' | 'brass' | 'white';
+
+interface FanCard {
+  tone: CardTone;
+  lastFour: string;
+}
+
+// "Cards you control": three bank cards drawn in CSS, fanned and tilted, and the four things a customer
+// can do with one. The cards are a picture of the product, so they are hidden from screen readers and
+// the media block carries one description
+@Component({
+  selector: 'iv-card-fan',
+  templateUrl: './card-fan.html',
+  styleUrl: './card-fan.scss',
+})
+export class CardFan {
+  // The fan is only a picture: the numbers are made up and masked like the real ones
+  protected readonly cards: FanCard[] = [
+    { tone: 'iron', lastFour: '4821' },
+    { tone: 'brass', lastFour: '7305' },
+    { tone: 'white', lastFour: '1196' },
+  ];
+}
