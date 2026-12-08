@@ -4,6 +4,6 @@ import { CardList } from './card-list';
 
 // Mounted at /cards by app.routes.ts and loaded the first time the user opens the section
 export default [
-  { path: '', title: 'Cards', component: CardList },
-  { path: ':id', title: 'Card', component: CardDetail },
+  { path: '', title: $localize`:@@cards.title:Cards`, component: CardList },
+  { path: ':id', title: $localize`:@@card.pageTitle:Card`, component: CardDetail },
 ] satisfies Routes;

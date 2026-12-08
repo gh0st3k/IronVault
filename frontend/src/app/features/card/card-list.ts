@@ -9,7 +9,7 @@ import { AccountApi } from '../account/account-api';
 import { ACCOUNT_NAMES, AccountResponse } from '../account/models';
 import { CardApi } from './card-api';
 import { CardTile } from './card-tile';
-import { CardResponse, lastFour } from './models';
+import { CARD_ACTION_LABELS, CardResponse } from './models';
 
 interface CardGroup {
   readonly account: AccountResponse;
@@ -53,7 +53,7 @@ export class CardList {
   });
 
   protected readonly accountNames = ACCOUNT_NAMES;
-  protected readonly lastFour = lastFour;
+  protected readonly actionLabels = CARD_ACTION_LABELS;
   protected readonly loading = computed(() => this.accounts.isLoading() || this.read.isLoading());
   protected readonly error = computed(() => this.accounts.error() ?? this.read.error());
   protected readonly groups = computed(() => (this.read.hasValue() ? this.read.value() : undefined));

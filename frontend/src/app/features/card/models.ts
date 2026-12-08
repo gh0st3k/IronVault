@@ -57,6 +57,13 @@ export function lastFour(maskedNumber: string): string {
   return maskedNumber.slice(-4);
 }
 
+// What a screen reader calls the link and the buttons of one card: the last four digits tell the cards
+// apart
+export const CARD_ACTION_LABELS = {
+  open: (card: CardResponse) =>
+    $localize`:@@card.action.open:Open card ending ${lastFour(card.maskedNumber)}:last4:`,
+};
+
 // The snack bar after a card changes state: one whole sentence for each state
 export function cardChanged(card: CardResponse, status: CardStatus): string {
   const last4 = lastFour(card.maskedNumber);

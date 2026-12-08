@@ -1,8 +1,14 @@
-<h1>Cards</h1>
-<p class="iv-lead">Your cards, by account. A card is always shown masked; open its account to block or cancel it.</p>
+<h1 i18n="@@cards.title">Cards</h1>
+<p class="iv-lead" i18n="@@cards.lead">
+  Your cards, by account. A card is always shown masked; open its account to block or cancel it.
+</p>
 
 @if (loading()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Loading your cards" />
+  <mat-progress-bar
+    mode="indeterminate"
+    i18n-aria-label="@@cards.loading"
+    aria-label="Loading your cards"
+  />
 }
 
 @if (error(); as error) {
@@ -10,9 +16,11 @@
 } @else if (groups(); as groups) {
   @if (groups.length === 0) {
     <section class="empty iv-panel">
-      <h2>No cards yet</h2>
-      <p>Issue a card from the page of one of your active accounts.</p>
-      <a matButton="outlined" routerLink="/accounts">Go to your accounts</a>
+      <h2 i18n="@@cards.empty">No cards yet</h2>
+      <p i18n="@@cards.empty.lead">Issue a card from the page of one of your active accounts.</p>
+      <a matButton="outlined" routerLink="/accounts" i18n="@@cards.toAccounts"
+        >Go to your accounts</a
+      >
     </section>
   } @else {
     @for (group of groups; track group.account.iban) {
@@ -34,7 +42,7 @@
                 <a
                   class="tile-link"
                   [routerLink]="['/cards', card.id]"
-                  [attr.aria-label]="'Open card ending ' + lastFour(card.maskedNumber)"
+                  [attr.aria-label]="actionLabels.open(card)"
                 >
                   <iv-card-tile [card]="card" [currency]="group.account.currency" />
                 </a>
