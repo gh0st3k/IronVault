@@ -7,8 +7,10 @@ services:
       - 'POSTGRES_DB=mydatabase'
       - 'POSTGRES_PASSWORD=secret'
       - 'POSTGRES_USER=myuser'
+    # Every port is published on localhost only: the passwords in this file are public, so nobody on the same
+    # network may reach the stack. The public run reaches the web app through localhost too (docs/demo.md)
     ports:
-      - '5432'
+      - '127.0.0.1::5432'
     # Lets the API wait until PostgreSQL accepts connections
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U myuser -d mydatabase']
@@ -45,8 +47,8 @@ services:
       APP_RATE_LIMIT_LOGIN_PER_MINUTE: '${APP_RATE_LIMIT_LOGIN_PER_MINUTE:-5}'
       APP_RATE_LIMIT_REGISTRATIONS_PER_MINUTE: '${APP_RATE_LIMIT_REGISTRATIONS_PER_MINUTE:-3}'
     ports:
-      - '${API_PORT:-8080}:8080'
-      - '${GRPC_PORT:-9090}:9090'
+      - '127.0.0.1:${API_PORT:-8080}:8080'
+      - '127.0.0.1:${GRPC_PORT:-9090}:9090'
     depends_on:
       postgres:
         condition: service_healthy
@@ -56,7 +58,7 @@ services:
     profiles: [app]
     build: frontend
     ports:
-      - '${WEB_PORT:-4200}:4200'
+      - '127.0.0.1:${WEB_PORT:-4200}:4200'
     depends_on:
       - api
 
@@ -75,6 +77,6 @@ services:
       # The address clients see; it becomes the iss of the tokens
       KC_HOSTNAME: 'http://localhost:8180'
     ports:
-      - '8180:8180'
+      - '127.0.0.1:8180:8180'
     volumes:
       - './keycloak/ironvault-realm.json:/opt/keycloak/data/import/ironvault-realm.json:ro'
