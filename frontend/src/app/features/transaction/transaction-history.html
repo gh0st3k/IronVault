@@ -1,8 +1,14 @@
-<h1>Transactions</h1>
-<p class="iv-lead">Every movement of one of your accounts, newest first.</p>
+<h1 i18n="@@transactions.title">Transactions</h1>
+<p class="iv-lead" i18n="@@transactions.lead">
+  Every movement of one of your accounts, newest first.
+</p>
 
 @if (accounts.isLoading()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Loading your accounts" />
+  <mat-progress-bar
+    mode="indeterminate"
+    i18n-aria-label="@@accounts.loading"
+    aria-label="Loading your accounts"
+  />
 }
 
 @if (accounts.error(); as error) {
@@ -10,14 +16,16 @@
 } @else if (accounts.hasValue()) {
   @if (accounts.value().length === 0) {
     <section class="empty iv-panel">
-      <h2>No accounts yet</h2>
-      <p>Open an account to see its movements here.</p>
-      <a matButton="outlined" routerLink="/accounts">Go to your accounts</a>
+      <h2 i18n="@@accounts.empty">No accounts yet</h2>
+      <p i18n="@@transactions.noAccounts">Open an account to see its movements here.</p>
+      <a matButton="outlined" routerLink="/accounts" i18n="@@transactions.toAccounts"
+        >Go to your accounts</a
+      >
     </section>
   } @else {
     <div class="filters iv-on-paper">
       <mat-form-field class="account" subscriptSizing="dynamic">
-        <mat-label>Account</mat-label>
+        <mat-label i18n="@@transactions.account">Account</mat-label>
         <mat-select [formField]="filterForm.iban">
           @for (account of accounts.value(); track account.iban) {
             <mat-option [value]="account.iban">
@@ -31,9 +39,9 @@
       </mat-form-field>
 
       <mat-form-field class="type" subscriptSizing="dynamic">
-        <mat-label>Type</mat-label>
+        <mat-label i18n="@@transactions.type">Type</mat-label>
         <mat-select [formField]="filterForm.type">
-          <mat-option value="">All types</mat-option>
+          <mat-option value="" i18n="@@transactions.allTypes">All types</mat-option>
           @for (option of types; track option.type) {
             <mat-option [value]="option.type">{{ option.label }}</mat-option>
           }
@@ -41,13 +49,17 @@
       </mat-form-field>
 
       <mat-form-field class="description" subscriptSizing="dynamic">
-        <mat-label>Description contains</mat-label>
+        <mat-label i18n="@@transactions.descriptionContains">Description contains</mat-label>
         <input matInput type="search" autocomplete="off" [formField]="filterForm.description" />
       </mat-form-field>
     </div>
 
     @if (history.isLoading()) {
-      <mat-progress-bar mode="indeterminate" aria-label="Loading the movements" />
+      <mat-progress-bar
+        mode="indeterminate"
+        i18n-aria-label="@@transactions.loading"
+        aria-label="Loading the movements"
+      />
     }
 
     @if (history.error(); as error) {
@@ -56,17 +68,22 @@
       @if (found.page.totalElements === 0) {
         <section class="empty iv-panel">
           @if (filtered()) {
-            <h2>No movements match</h2>
-            <p>Try another type or description, or another account.</p>
+            <h2 i18n="@@transactions.noMatch">No movements match</h2>
+            <p i18n="@@transactions.noMatch.lead">
+              Try another type or description, or another account.
+            </p>
           } @else {
-            <h2>No movements yet</h2>
-            <p>Deposits, withdrawals and transfers of this account will appear here.</p>
+            <h2 i18n="@@transactions.none">No movements yet</h2>
+            <p i18n="@@transactions.none.lead">
+              Deposits, withdrawals and transfers of this account will appear here.
+            </p>
           }
         </section>
       } @else {
         <div class="movements iv-panel">
           <iv-movement-table [movements]="found.content" />
           <mat-paginator
+            i18n-aria-label="@@transactions.pages"
             aria-label="Pages of movements"
             [length]="found.page.totalElements"
             [pageIndex]="found.page.number"
