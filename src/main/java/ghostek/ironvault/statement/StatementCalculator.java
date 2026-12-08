@@ -4,6 +4,7 @@ import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.transaction.Transaction;
 import ghostek.ironvault.transaction.TransactionService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.resilience.annotation.ConcurrencyLimit;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,7 +24,13 @@ public class StatementCalculator {
     private final TransactionService transactionService;
 
     // The statement is changed inside the transaction, so Hibernate writes the changes at commit (dirty
-    // checking) without a save call
+    // checking) without a save call.
+    // @ConcurrencyLimit (course page 29, the bulkhead): at most app.statements.max-concurrent months are read at the
+    // same time, however many statements were asked for. Here because this is where the month's movements are read,
+    // and StatementGenerator, another bean, calls it, so the proxy applies. It works with @Async: the request already
+    // got its 202, and the job's thread waits here for a free place, in the default BLOCK policy. Spring puts this
+    // advice before the one of @Transactional, so a waiting thread holds no database connection
+    @ConcurrencyLimit(limitString = "${app.statements.max-concurrent}")
     @Transactional
     public void fill(Long statementId) {
         Statement statement = findStatement(statementId);
