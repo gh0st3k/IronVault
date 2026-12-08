@@ -1,7 +1,9 @@
-<h2 mat-dialog-title>Open an account</h2>
+<h2 mat-dialog-title i18n="@@accounts.open">Open an account</h2>
 <form [formRoot]="openForm">
   <mat-dialog-content>
-    <p class="iv-lead">It starts empty and active, with its own IBAN.</p>
+    <p class="iv-lead" i18n="@@accounts.open.lead">
+      It starts empty and active, with its own IBAN.
+    </p>
 
     @if (problem()) {
       <p class="iv-message iv-message--problem" role="alert">
@@ -12,7 +14,7 @@
 
     <!-- Two or three values each: segments show them all at once, where a select hides them -->
     <div class="choice">
-      <span id="account-type-label" class="choice-label">Type</span>
+      <span id="account-type-label" class="choice-label" i18n="@@accounts.open.type">Type</span>
       <mat-button-toggle-group
         hideSingleSelectionIndicator
         aria-labelledby="account-type-label"
@@ -25,7 +27,9 @@
     </div>
 
     <div class="choice">
-      <span id="account-currency-label" class="choice-label">Currency</span>
+      <span id="account-currency-label" class="choice-label" i18n="@@accounts.open.currency"
+        >Currency</span
+      >
       <mat-button-toggle-group
         hideSingleSelectionIndicator
         aria-labelledby="account-currency-label"
@@ -43,15 +47,15 @@
   </mat-dialog-content>
 
   <mat-dialog-actions class="iv-actions">
-    <button matButton type="button" mat-dialog-close>Cancel</button>
+    <button matButton type="button" mat-dialog-close i18n="@@dialog.cancel">Cancel</button>
     <!-- Not disabled while it waits: a disabled button drops the focus, and submit ignores a second
          press by itself -->
     <button matButton="filled" type="submit" [attr.aria-disabled]="openForm().submitting() || null">
       @if (openForm().submitting()) {
         <span class="iv-spinner" aria-hidden="true"></span>
-        Opening
+        <ng-container i18n="@@accounts.open.submitting">Opening</ng-container>
       } @else {
-        Open account
+        <ng-container i18n="@@accounts.open.submit">Open account</ng-container>
       }
     </button>
   </mat-dialog-actions>
