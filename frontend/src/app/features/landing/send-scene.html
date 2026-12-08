@@ -1,13 +1,20 @@
 <section class="scene" id="accounts">
-  <h2 class="iv-lp-title">Send money in seconds</h2>
-  <p class="lead">
+  <h2 class="iv-lp-title" i18n="@@landing.send.title">Send money in seconds</h2>
+  <p class="lead" i18n="@@landing.send.lead">
     Send to any IBAN in the bank. The other side hears the bell before you put your phone away.
   </p>
-  <a class="iv-pill iv-pill--white" routerLink="/register">Open an account</a>
+  <a class="iv-pill iv-pill--white" routerLink="/register" i18n="@@landing.send.open"
+    >Open an account</a
+  >
 
   <iv-phone-screen [scene]="selected()" />
 
-  <div class="tabs" role="tablist" aria-label="What you can do with IronVault">
+  <div
+    class="tabs"
+    role="tablist"
+    i18n-aria-label="@@landing.send.tabs"
+    aria-label="What you can do with IronVault"
+  >
     @for (scene of scenes; track scene.id; let i = $index) {
       <button
         #tab

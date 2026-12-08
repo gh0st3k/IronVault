@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, input } from '@angular/core';
 import { IbanPipe } from '../../shared/iban-pipe';
 import { PhoneBar } from './phone-bar';
@@ -10,7 +10,7 @@ export type SceneId = 'send' | 'get-paid' | 'every-month';
 // the chosen one fades in over the others. The tabs that choose are in the section around it
 @Component({
   selector: 'iv-phone-screen',
-  imports: [IbanPipe, NgTemplateOutlet, PhoneBar],
+  imports: [CurrencyPipe, IbanPipe, NgTemplateOutlet, PhoneBar],
   templateUrl: './phone-screen.html',
   styleUrl: './phone-screen.scss',
 })

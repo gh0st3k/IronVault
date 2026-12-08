@@ -1,8 +1,9 @@
-<!-- The account card is the same on every screen, only the balance changes -->
+<!-- The account card is the same on every screen, only the balance changes. Amounts go through the
+     currency pipe, so they read 990,00 € in Spanish and Galician -->
 <ng-template #account let-balance>
   <div class="account">
-    <span class="account-type">Current account · EUR</span>
-    <span class="account-balance iv-figures">{{ balance }}</span>
+    <span class="account-type" i18n="@@landing.phone.accountType">Current account · EUR</span>
+    <span class="account-balance iv-figures">{{ balance | currency: 'EUR' }}</span>
     <span class="account-iban iv-figures">ES80 … 0001</span>
   </div>
 </ng-template>
@@ -24,21 +25,23 @@
         [class.active]="scene() === 'send'"
         [attr.inert]="scene() === 'send' ? null : ''"
       >
-        <ng-container *ngTemplateOutlet="account; context: { $implicit: '€990.00' }" />
+        <ng-container *ngTemplateOutlet="account; context: { $implicit: 990 }" />
         <div class="recipient iv-panel">
           <span class="avatar" aria-hidden="true">CM</span>
           <div class="who">
-            <p class="to">To <strong>Carla Méndez</strong></p>
+            <p class="to" i18n="@@landing.phone.to">To <strong>Carla Méndez</strong></p>
             <p class="iban iv-figures">{{ carlaIban | iban }}</p>
           </div>
         </div>
-        <p class="amount iv-figures">€10.00</p>
-        <span class="send-button iv-pill iv-pill--black">Send</span>
+        <p class="amount iv-figures">{{ 10 | currency: 'EUR' }}</p>
+        <span class="send-button iv-pill iv-pill--black" i18n="@@landing.phone.send">Send</span>
         <p class="strip">
           <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
             <path d="m5 12.5 4.5 4.5L19 7.5" />
           </svg>
-          Sent: €10.00 to Carla
+          <ng-container i18n="@@landing.phone.sent"
+            >Sent: {{ 10 | currency: 'EUR' }} to Carla</ng-container
+          >
         </p>
       </div>
 
@@ -50,23 +53,27 @@
         [class.active]="scene() === 'get-paid'"
         [attr.inert]="scene() === 'get-paid' ? null : ''"
       >
-        <ng-container *ngTemplateOutlet="account; context: { $implicit: '€1,025.00' }" />
-        <p class="heading">New money</p>
+        <ng-container *ngTemplateOutlet="account; context: { $implicit: 1025 }" />
+        <p class="heading" i18n="@@landing.phone.newMoney">New money</p>
         <ul class="rows iv-panel">
           <li>
             <span class="avatar" aria-hidden="true">BC</span>
             <span class="what">
-              <strong>Bruno Costa sent you €15.00</strong>
-              <span class="note">Gym</span>
+              <strong i18n="@@landing.phone.fromBruno"
+                >Bruno Costa sent you {{ 15 | currency: 'EUR' }}</strong
+              >
+              <span class="note" i18n="@@landing.phone.gym">Gym</span>
             </span>
-            <span class="iv-amount iv-amount--credit">+€15.00</span>
+            <span class="iv-amount iv-amount--credit">+{{ 15 | currency: 'EUR' }}</span>
           </li>
           <li>
             <span class="avatar" aria-hidden="true">CM</span>
             <span class="what">
-              <strong>Carla Méndez sent you €10.00</strong>
+              <strong i18n="@@landing.phone.fromCarla"
+                >Carla Méndez sent you {{ 10 | currency: 'EUR' }}</strong
+              >
             </span>
-            <span class="iv-amount iv-amount--credit">+€10.00</span>
+            <span class="iv-amount iv-amount--credit">+{{ 10 | currency: 'EUR' }}</span>
           </li>
         </ul>
       </div>
@@ -79,23 +86,25 @@
         [class.active]="scene() === 'every-month'"
         [attr.inert]="scene() === 'every-month' ? null : ''"
       >
-        <ng-container *ngTemplateOutlet="account; context: { $implicit: '€1,025.00' }" />
-        <p class="heading">Standing orders</p>
+        <ng-container *ngTemplateOutlet="account; context: { $implicit: 1025 }" />
+        <p class="heading" i18n="@@landing.phone.standingOrders">Standing orders</p>
         <div class="order iv-panel">
           <div class="what">
-            <strong class="order-name">Gym</strong>
-            <span class="note">€15.00, on the 9th of every month</span>
-            <span class="note">Next run 9 December 2026</span>
+            <strong class="order-name" i18n="@@landing.phone.gym">Gym</strong>
+            <span class="note" i18n="@@landing.phone.orderWhen"
+              >{{ 15 | currency: 'EUR' }}, on the 9th of every month</span
+            >
+            <span class="note" i18n="@@landing.phone.nextRun">Next run 9 December 2026</span>
           </div>
-          <span class="iv-status" data-status="ACTIVE">Paid</span>
+          <span class="iv-status" data-status="ACTIVE" i18n="@@landing.phone.paid">Paid</span>
         </div>
       </div>
     </div>
 
     <nav class="nav" aria-hidden="true">
-      <span class="nav-item nav-item--current">Accounts</span>
-      <span class="nav-item">Cards</span>
-      <span class="nav-item">Transfers</span>
+      <span class="nav-item nav-item--current" i18n="@@landing.nav.accounts">Accounts</span>
+      <span class="nav-item" i18n="@@landing.nav.cards">Cards</span>
+      <span class="nav-item" i18n="@@landing.phone.transfers">Transfers</span>
       <span class="home-bar"></span>
     </nav>
   </div>
