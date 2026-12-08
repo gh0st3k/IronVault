@@ -62,6 +62,12 @@ export function lastFour(maskedNumber: string): string {
 export const CARD_ACTION_LABELS = {
   open: (card: CardResponse) =>
     $localize`:@@card.action.open:Open card ending ${lastFour(card.maskedNumber)}:last4:`,
+  block: (card: CardResponse) =>
+    $localize`:@@card.action.block:Block card ending ${lastFour(card.maskedNumber)}:last4:`,
+  unblock: (card: CardResponse) =>
+    $localize`:@@card.action.unblock:Unblock card ending ${lastFour(card.maskedNumber)}:last4:`,
+  cancel: (card: CardResponse) =>
+    $localize`:@@card.action.cancel:Cancel card ending ${lastFour(card.maskedNumber)}:last4:`,
 };
 
 // The snack bar after a card changes state: one whole sentence for each state

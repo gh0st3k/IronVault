@@ -12,7 +12,7 @@ import { LoadError } from '../../shared/load-error';
 import { AccountResponse } from '../account/models';
 import { CardApi } from './card-api';
 import { CardTile } from './card-tile';
-import { cardChanged, CardResponse, CardStatus, lastFour } from './models';
+import { CARD_ACTION_LABELS, cardChanged, CardResponse, CardStatus, lastFour } from './models';
 
 // The cards section of the account page: the cards of one account as tiles, with what the owner may do
 // with each one. The API decides what is allowed (a cancelled card is final); the buttons only offer
@@ -40,7 +40,7 @@ export class AccountCards {
   // it starts again with each account
   protected readonly problem = linkedSignal({ source: () => this.account().iban, computation: () => '' });
   protected readonly issuing = signal(false);
-  protected readonly lastFour = lastFour;
+  protected readonly actionLabels = CARD_ACTION_LABELS;
   // The card whose request is on its way: the buttons of every card wait for the answer, since only one
   // request runs at a time
   protected readonly busyId = signal<number | undefined>(undefined);
@@ -54,9 +54,11 @@ export class AccountCards {
     this.issuing.set(true);
     try {
       const issued = await this.api.issue(iban);
-      this.snackBar.open(`Card ending ${lastFour(issued.maskedNumber)} is issued.`, 'Dismiss', {
-        duration: 8000,
-      });
+      this.snackBar.open(
+        $localize`:@@card.issued:Card ending ${lastFour(issued.maskedNumber)}:last4: is issued.`,
+        $localize`:@@action.dismiss:Dismiss`,
+        { duration: 8000 },
+      );
       this.cards.reload();
     } catch (error) {
       if (this.account().iban === iban) {
@@ -78,10 +80,10 @@ export class AccountCards {
     this.dialog
       .open<ConfirmDialog, ConfirmData, boolean>(ConfirmDialog, {
         data: {
-          title: 'Cancel this card?',
-          message: `The card ending ${lastFour(card.maskedNumber)} will be cancelled. This is final and cannot be undone: a cancelled card can never be used or unblocked again.`,
-          confirm: 'Cancel card',
-          dismiss: 'Keep card',
+          title: $localize`:@@card.cancel.title:Cancel this card?`,
+          message: $localize`:@@card.cancel.message:The card ending ${lastFour(card.maskedNumber)}:last4: will be cancelled. This is final and cannot be undone: a cancelled card can never be used or unblocked again.`,
+          confirm: $localize`:@@card.cancel:Cancel card`,
+          dismiss: $localize`:@@card.keep:Keep card`,
         },
         width: '28rem',
       })

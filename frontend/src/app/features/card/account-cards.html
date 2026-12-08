@@ -1,16 +1,20 @@
 <section class="cards" aria-labelledby="cards-heading">
   <header class="heading">
-    <h2 id="cards-heading">Cards</h2>
+    <h2 id="cards-heading" i18n="@@cards.title">Cards</h2>
     @if (account().status === 'ACTIVE') {
       <button matButton="outlined" type="button" [disabled]="issuing()" (click)="issue()">
         <mat-icon aria-hidden="true">add</mat-icon>
-        Issue a card
+        <ng-container i18n="@@cards.issue">Issue a card</ng-container>
       </button>
     }
   </header>
 
   @if (cards.isLoading()) {
-    <mat-progress-bar mode="indeterminate" aria-label="Loading the cards" />
+    <mat-progress-bar
+      mode="indeterminate"
+      i18n-aria-label="@@account.cards.loading"
+      aria-label="Loading the cards"
+    />
   }
 
   @if (problem()) {
@@ -25,11 +29,15 @@
   } @else if (cards.hasValue()) {
     @if (cards.value().length === 0) {
       <p class="empty iv-panel">
-        <strong>No cards yet</strong>
+        <strong i18n="@@account.cards.empty">No cards yet</strong>
         @if (account().status === 'ACTIVE') {
-          Issue a card to pay with this account.
+          <ng-container i18n="@@account.cards.issueHint"
+            >Issue a card to pay with this account.</ng-container
+          >
         } @else {
-          Cards can only be issued on an active account.
+          <ng-container i18n="@@account.cards.onlyActive"
+            >Cards can only be issued on an active account.</ng-container
+          >
         }
       </p>
     } @else {
@@ -43,7 +51,7 @@
               <a
                 class="tile-link"
                 [routerLink]="['/cards', card.id]"
-                [attr.aria-label]="'Open card ending ' + lastFour(card.maskedNumber)"
+                [attr.aria-label]="actionLabels.open(card)"
               >
                 <iv-card-tile [card]="card" [currency]="account().currency" />
               </a>
@@ -55,31 +63,31 @@
                   <button
                     matButton="outlined"
                     type="button"
-                    [attr.aria-label]="'Block card ending ' + lastFour(card.maskedNumber)"
+                    [attr.aria-label]="actionLabels.block(card)"
                     [disabled]="busyId() !== undefined"
                     (click)="change(card, 'BLOCKED')"
                   >
-                    Block
+                    <ng-container i18n="@@card.block">Block</ng-container>
                   </button>
                 } @else {
                   <button
                     matButton="outlined"
                     type="button"
-                    [attr.aria-label]="'Unblock card ending ' + lastFour(card.maskedNumber)"
+                    [attr.aria-label]="actionLabels.unblock(card)"
                     [disabled]="busyId() !== undefined"
                     (click)="change(card, 'ACTIVE')"
                   >
-                    Unblock
+                    <ng-container i18n="@@card.unblock">Unblock</ng-container>
                   </button>
                 }
                 <button
                   matButton
                   type="button"
-                  [attr.aria-label]="'Cancel card ending ' + lastFour(card.maskedNumber)"
+                  [attr.aria-label]="actionLabels.cancel(card)"
                   [disabled]="busyId() !== undefined"
                   (click)="askToCancel(card)"
                 >
-                  Cancel card
+                  <ng-container i18n="@@card.cancel">Cancel card</ng-container>
                 </button>
               </div>
             }
