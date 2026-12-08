@@ -25,19 +25,20 @@ describe('GuestFrame', () => {
     expect(page.querySelector('.rail')).toBeNull();
   });
 
-  it('shows the poster and the headline in the iron panel', async () => {
+  it('lays the page over a backdrop that screen readers skip, with no photo or side panel', async () => {
     const page = await render();
-    const panel = page.querySelector('aside.panel');
 
-    expect(panel?.querySelector('img.poster')?.getAttribute('src')).toBe('landing/hero.jpg');
-    expect(panel?.querySelector('.headline')?.textContent).toBe('Every euro, accounted for.');
+    expect(page.querySelector('.backdrop')?.getAttribute('aria-hidden')).toBe('true');
+    expect(page.querySelector('img')).toBeNull();
+    expect(page.querySelector('aside')).toBeNull();
   });
 
-  it('links the brand and the panel back to the landing page', async () => {
+  it('links the brand back to the landing page', async () => {
     const page = await render();
+    const home = page.querySelector('header a.home');
 
-    expect(page.querySelector('header a.home iv-brand')).not.toBeNull();
-    expect(page.querySelector('header a.home')?.getAttribute('href')).toBe('/');
-    expect(page.querySelector('aside.panel a.back')?.getAttribute('href')).toBe('/');
+    expect(home?.querySelector('iv-brand')).not.toBeNull();
+    expect(home?.getAttribute('href')).toBe('/');
+    expect(home?.getAttribute('aria-label')).toBe('IronVault, back to the home page');
   });
 });

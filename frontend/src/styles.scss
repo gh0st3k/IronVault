@@ -78,7 +78,6 @@
   --iv-color-overlay-end: rgb(0 0 0 / 0.8);
   --iv-reading-width: 40rem;
   --iv-hero-amount-size: clamp(2.5rem, 6vw, 4.5rem);
-  --iv-guest-headline-size: clamp(2.5rem, 4vw, 4rem);
   --iv-landing-margin: 3rem;
   --iv-landing-section-space: 8rem;
   --iv-landing-hero-size: clamp(3rem, 8.5vw, 7.5rem);
@@ -95,6 +94,13 @@
   --iv-landing-card-height: 30rem;
   --iv-qr-small: 6rem;
   --iv-qr-large: 9rem;
+
+  // The log in and register pages: the form on a white panel over the night. Two deep blue glows on black,
+  // blurred until they read as light and not as shapes. White text keeps 9.7:1 on the brighter one, the
+  // bright blue focus ring 3.2:1
+  --iv-color-glow-blue: #0a3d9e;
+  --iv-color-glow-navy: #0b1d4d;
+  --iv-backdrop-blur: 5rem;
 }
 
 @media (max-width: 56.24em) {
