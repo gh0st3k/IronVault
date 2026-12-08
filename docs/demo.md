@@ -18,7 +18,8 @@ does not show are in [`demo.http`](demo.http), numbered like the steps here.
 
    The last line must say `Demo data loaded`. If it says `Demo data not loaded`, the database was not empty:
    run the two commands again.
-3. Window A, a normal browser window: http://localhost:4200, log in as Ana. Window B, a private window: log in
+3. Window A, a normal browser window: http://localhost:4200, which opens on the landing page: press `Log in`
+   and log in as Ana. Window B, a private window: log in
    as Bruno. Window C, another browser or another browser profile: log in as the administrator and open Audit
    log. The session cookie is per browser profile, so two users in two tabs of one window would share it, and
    so would two private windows. Zoom the three to 125 % for the projector.

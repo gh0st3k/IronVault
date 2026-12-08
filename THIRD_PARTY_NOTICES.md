@@ -17,6 +17,13 @@ as published, with their own license field or file.
 | `angular-new-app` | https://github.com/angular/skills (commit d934700), Angular Team @ Google, unchanged | MIT |
 | `frontend-design` | https://github.com/anthropics/skills (commit 41bbe19), unchanged, license text in its folder | Apache License 2.0 |
 
+## Web app
+
+| Item | Source | License |
+|---|---|---|
+| `frontend/public/landing/hero.mp4` and `hero.jpg` (landing page video and its poster), "Women talking while looking at the laptop" by Kampus Production | https://www.pexels.com/video/women-talking-while-looking-at-the-laptop-8631874/ | Pexels License (free to use, no attribution required) |
+| `qrcode` (npm package that draws the QR code) | https://github.com/soldair/node-qrcode | MIT |
+
 ## MIT License
 
 The copyright notices are the ones of each source repository above.

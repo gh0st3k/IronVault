@@ -1,0 +1,202 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  // The footer stays at the bottom of a tall window
+  min-height: 100dvh;
+  background: var(--iv-color-paper);
+}
+
+// The hero: the video fills it, a dark gradient sits on the video, the text on the gradient
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: var(--iv-hero-min-height);
+  overflow: hidden;
+  background: var(--iv-color-iron);
+  color: var(--iv-color-on-iron);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    // Darker on the left, where the text is, and toward the bottom
+    background:
+      linear-gradient(to right, var(--iv-color-overlay-bottom), transparent 75%),
+      linear-gradient(to bottom, var(--iv-color-overlay-top), var(--iv-color-overlay-bottom));
+  }
+
+  > .bar,
+  > .hero-body {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--iv-space-3);
+  padding: var(--iv-space-4) var(--iv-space-5);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+}
+
+// Brass is the one accent: filled buttons on the dark hero take it, with iron letters
+.accent {
+  --mat-button-filled-container-color: var(--iv-color-brass-bright);
+  --mat-button-filled-label-text-color: var(--iv-color-iron);
+}
+
+.log-in {
+  --mat-button-text-label-text-color: var(--iv-color-on-iron);
+}
+
+.hero-body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--iv-space-8);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--iv-content-max-width);
+  margin-inline: auto;
+  padding: var(--iv-space-7) var(--iv-space-5) var(--iv-space-8);
+}
+
+.pitch {
+  max-width: var(--iv-hero-text-max-width);
+
+  h1 {
+    font-size: var(--iv-font-size-display);
+    line-height: var(--iv-line-height-heading);
+    letter-spacing: -0.02em;
+  }
+}
+
+.lead {
+  margin: var(--iv-space-5) 0 var(--iv-space-6);
+  font-size: var(--iv-font-size-lg);
+  color: var(--iv-color-on-iron);
+}
+
+.cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--iv-space-3);
+}
+
+// A bigger tap target for the two buttons that matter most
+.big {
+  --mat-button-filled-container-height: calc(var(--iv-space-7) + var(--iv-space-1));
+  --mat-button-text-container-height: calc(var(--iv-space-7) + var(--iv-space-1));
+  padding-inline: var(--iv-space-6);
+  font-size: var(--iv-font-size-md);
+}
+
+// The QR card: light and quiet, only on wide screens (the template does not render it elsewhere)
+.qr-card {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--iv-qr-card-width);
+  padding: var(--iv-space-5);
+  border-radius: var(--iv-radius-panel);
+  background: var(--iv-color-surface);
+  color: var(--iv-color-ink);
+  text-align: center;
+
+  img,
+  .qr-wait {
+    display: block;
+    width: var(--iv-qr-size);
+    height: var(--iv-qr-size);
+    margin-inline: auto;
+  }
+
+  p {
+    margin: var(--iv-space-4) 0 0;
+    font-size: var(--iv-font-size-sm);
+    font-weight: var(--iv-font-weight-medium);
+  }
+}
+
+main {
+  flex: 1;
+  width: 100%;
+  box-sizing: border-box;
+  max-width: var(--iv-content-max-width);
+  margin-inline: auto;
+  padding: var(--iv-space-8) var(--iv-space-5);
+}
+
+.tiles-title {
+  margin-bottom: var(--iv-space-6);
+  color: var(--iv-color-slate);
+  font-size: var(--iv-font-size-lg);
+  font-weight: var(--iv-font-weight-medium);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--iv-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  padding: var(--iv-space-6);
+  border: var(--iv-border-width) solid var(--iv-color-hairline);
+  border-radius: var(--iv-radius-panel);
+  background: var(--iv-color-surface);
+
+  mat-icon {
+    margin-bottom: var(--iv-space-5);
+    color: var(--iv-color-brass-deep);
+  }
+
+  p {
+    margin: var(--iv-space-3) 0 0;
+    color: var(--iv-color-slate);
+  }
+}
+
+.foot {
+  padding: var(--iv-space-6) var(--iv-space-5);
+  background: var(--iv-color-iron);
+  color: var(--iv-color-on-iron-muted);
+  font-size: var(--iv-font-size-sm);
+  text-align: center;
+
+  p {
+    margin: 0 auto var(--iv-space-2);
+    max-width: var(--iv-hero-text-max-width);
+  }
+}
+
+@media (max-width: 56.24em) {
+  .hero-body {
+    align-items: flex-start;
+    padding-block: var(--iv-space-6) var(--iv-space-7);
+  }
+
+  main {
+    padding-block: var(--iv-space-7);
+  }
+}
