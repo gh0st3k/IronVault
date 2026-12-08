@@ -150,9 +150,7 @@ export class Session {
     try {
       await firstValueFrom(this.http.post<void>('/api/auth/logout', null));
     } catch {
-      notice =
-        'You are logged out here, but the server could not be reached. ' +
-        'Close the browser on a shared computer.';
+      notice = $localize`:@@session.logoutOffline:You are logged out here, but the server could not be reached. Close the browser on a shared computer.`;
     } finally {
       this.current.set(null);
       this.noticeText.set(notice);
@@ -169,7 +167,7 @@ export class Session {
   expire(): void {
     this.generation++;
     this.current.set(null);
-    this.noticeText.set('Your session has ended. Log in again.');
+    this.noticeText.set($localize`:@@session.expired:Your session has ended. Log in again.`);
   }
 }
 

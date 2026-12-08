@@ -2,6 +2,8 @@
   "locale": "es",
   "translations": {
     "landing.pageTitle": "Cada euro, en su sitio",
+    "session.logoutOffline": "Has cerrado la sesión aquí, pero no se ha podido conectar con el servidor. Si el ordenador es compartido, cierra el navegador.",
+    "session.expired": "Tu sesión ha terminado. Vuelve a iniciar sesión.",
     "problem.unreachable": "Ahora mismo no se puede conectar con IronVault. Comprueba tu conexión y vuelve a intentarlo.",
     "problem.unexpected": "Algo ha fallado por nuestra parte. Vuelve a intentarlo en un momento.",
     "landing.developers.title": "Hecho como un banco de verdad",
