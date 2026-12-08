@@ -79,20 +79,20 @@
   --iv-card-edge: var(--iv-color-iron-raised);
   --iv-card-ink: var(--iv-color-on-iron);
   --iv-card-quiet: var(--iv-color-on-iron-muted);
-  --iv-card-chip: var(--iv-color-brass-bright);
+  --iv-card-chip: var(--iv-color-blue-bright);
   --shift: -58%;
   --tilt: 2deg;
 }
 
-.brass {
-  // A soft sheen: the brass lightens toward the middle and comes back
+.blue {
+  // A soft sheen: the blue lightens toward the middle and comes back
   --iv-card-face: linear-gradient(
     125deg,
-    var(--iv-color-brass-bright) 0%,
-    color-mix(in srgb, var(--iv-color-brass-bright), var(--iv-color-on-media) 28%) 45%,
-    var(--iv-color-brass-bright) 100%
+    var(--iv-color-blue-bright) 0%,
+    color-mix(in srgb, var(--iv-color-blue-bright), var(--iv-color-on-media) 28%) 45%,
+    var(--iv-color-blue-bright) 100%
   );
-  --iv-card-edge: var(--iv-color-brass);
+  --iv-card-edge: var(--iv-color-blue);
   --iv-card-ink: var(--iv-color-iron);
   --iv-card-quiet: var(--iv-color-iron);
   --iv-card-chip: var(--iv-color-iron);
@@ -105,7 +105,7 @@
   --iv-card-edge: var(--iv-color-hairline);
   --iv-card-ink: var(--iv-color-ink);
   --iv-card-quiet: var(--iv-color-slate);
-  --iv-card-chip: var(--iv-color-brass);
+  --iv-card-chip: var(--iv-color-blue);
   --shift: -54%;
   --tilt: 1deg;
 }

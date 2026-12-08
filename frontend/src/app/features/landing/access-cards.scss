@@ -2,7 +2,7 @@
   display: block;
   background: var(--iv-color-paper);
   // The cards are iron, so a link inside one needs the bright ring
-  --iv-focus-color: var(--iv-color-brass-deep);
+  --iv-focus-color: var(--iv-color-blue-deep);
 }
 
 .access {
@@ -59,7 +59,7 @@ h3 {
 }
 
 .docs {
-  --iv-focus-color: var(--iv-color-brass-bright);
+  --iv-focus-color: var(--iv-color-blue-bright);
   align-self: flex-start;
   margin-top: var(--iv-space-4);
   color: var(--iv-color-on-iron);

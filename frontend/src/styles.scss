@@ -5,24 +5,26 @@
 @use './theme-colors' as palettes;
 
 :root {
-  // The frame: top bar and navigation rail
-  --iv-color-iron: #18222d;
-  --iv-color-iron-raised: #243344;
-  --iv-color-on-iron: #e6ebf1;
-  --iv-color-on-iron-muted: #a9b4c2;
-  // Brass is the only accent. The bright tone is for marks on iron, the deep one for marks on paper
-  --iv-color-brass: #b8893a;
-  --iv-color-brass-bright: #d5a351;
-  --iv-color-brass-deep: #7e5706;
-  // The selected toggle: a light brass tint, readable with ink on it
-  --iv-color-brass-tint: #f1e4c8;
+  // Black and white are the main colors, as Revolut's. The frame (top bar, navigation rail, dark sections)
+  // is black with white text; the iron names stay, it is still the vault's frame
+  --iv-color-iron: #000000;
+  --iv-color-iron-raised: #1f1f22;
+  --iv-color-on-iron: #ffffff;
+  --iv-color-on-iron-muted: #a1a1a8;
+  // Blue, Revolut's, only for details: links, focus, the current page, the logo, a chip, a dot. The bright
+  // tone is for marks on black, the deep one for marks on white
+  --iv-color-blue: #0666eb;
+  --iv-color-blue-bright: #4d94ff;
+  --iv-color-blue-deep: #0550c2;
+  // The selected toggle on white: a light blue tint, readable with ink on it
+  --iv-color-blue-tint: #e6effd;
 
-  // The paper: where everything a customer reads sits
-  --iv-color-paper: #f3f5f7;
+  // The paper: where everything a customer reads sits. A neutral grey, white panels, near-black ink
+  --iv-color-paper: #f4f4f5;
   --iv-color-surface: #ffffff;
-  --iv-color-ink: #16202b;
-  --iv-color-slate: #55606e;
-  --iv-color-hairline: #dde2e8;
+  --iv-color-ink: #191c1f;
+  --iv-color-slate: #5f6168;
+  --iv-color-hairline: #e3e3e6;
   // Incoming money only; errors use the Material error color
   --iv-color-credit: #1e6b47;
 
@@ -71,9 +73,9 @@
 
   // The landing page, second version. One page margin, one rhythm between sections
   --iv-color-on-media: #ffffff;
-  --iv-color-bezel: #0f161d;
-  --iv-color-overlay-clear: rgb(24 34 45 / 0.2);
-  --iv-color-overlay-end: rgb(24 34 45 / 0.85);
+  --iv-color-bezel: #0d0d0f;
+  --iv-color-overlay-clear: rgb(0 0 0 / 0.15);
+  --iv-color-overlay-end: rgb(0 0 0 / 0.8);
   --iv-reading-width: 40rem;
   --iv-hero-amount-size: clamp(2.5rem, 6vw, 4.5rem);
   --iv-guest-headline-size: clamp(2.5rem, 4vw, 4rem);
@@ -141,26 +143,26 @@ html {
     )
   );
 
-  // Iron instead of the palette's blue: links and the focused field take the raised iron, filled
-  // buttons the iron itself, and a selected toggle a light brass tint. The system tokens reach every
+  // Blue for the details: links, the focused field, progress and checked controls take the blue, a
+  // selected toggle a light blue tint. Buttons stay black and white (below). The system tokens reach every
   // Material component and every link at once
   @include mat.theme-overrides(
     (
-      primary: var(--iv-color-iron-raised),
+      primary: var(--iv-color-blue),
       on-primary: var(--iv-color-on-media),
-      primary-container: var(--iv-color-brass-tint),
+      primary-container: var(--iv-color-blue-tint),
       on-primary-container: var(--iv-color-ink),
-      secondary-container: var(--iv-color-brass-tint),
+      secondary-container: var(--iv-color-blue-tint),
       on-secondary-container: var(--iv-color-ink),
-      surface-tint: var(--iv-color-iron-raised),
+      surface-tint: var(--iv-color-blue),
     )
   );
 
-  // Focus rings in deep brass, which keeps 3:1 on paper and on white
+  // Focus rings in deep blue, which keeps 3:1 on paper and on white
   @include mat.strong-focus-indicators(
     (
       border-width: var(--iv-focus-width),
-      border-color: var(--iv-color-brass-deep),
+      border-color: var(--iv-color-blue-deep),
     )
   );
 
@@ -197,6 +199,8 @@ html {
     (
       filled-container-color: var(--iv-color-iron),
       filled-label-text-color: var(--iv-color-on-media),
+      outlined-label-text-color: var(--iv-color-ink),
+      text-label-text-color: var(--iv-color-ink),
       filled-container-shape: var(--iv-radius-control),
       outlined-container-shape: var(--iv-radius-control),
       protected-container-shape: var(--iv-radius-control),
@@ -436,9 +440,9 @@ h3 {
   cursor: pointer;
 }
 
-.iv-pill--brass {
-  background: var(--iv-color-brass-bright);
-  color: var(--iv-color-iron);
+.iv-pill--black {
+  background: var(--iv-color-iron);
+  color: var(--iv-color-on-iron);
 }
 
 .iv-pill--white {
@@ -452,9 +456,9 @@ h3 {
   color: var(--iv-color-on-media);
 }
 
-// A brass ring on dark sections, a deep brass one on light ones, so it keeps 3:1 against both
+// A blue ring on dark sections, a deep blue one on light ones, so it keeps 3:1 against both
 iv-landing :focus-visible {
-  outline: var(--iv-focus-width) solid var(--iv-focus-color, var(--iv-color-brass-deep));
+  outline: var(--iv-focus-width) solid var(--iv-focus-color, var(--iv-color-blue-deep));
   outline-offset: 0.25rem;
 }
 

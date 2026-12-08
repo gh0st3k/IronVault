@@ -13,7 +13,7 @@
   padding: var(--iv-space-2) var(--iv-space-4);
   border: 0;
   border-radius: var(--iv-radius-control);
-  background: var(--iv-color-brass-bright);
+  background: var(--iv-color-blue-bright);
   color: var(--iv-color-iron);
   font: inherit;
   font-weight: var(--iv-font-weight-medium);
@@ -41,7 +41,7 @@
   text-decoration: none;
 
   &:focus-visible {
-    outline: var(--iv-focus-width) solid var(--iv-color-brass-bright);
+    outline: var(--iv-focus-width) solid var(--iv-color-blue-bright);
     outline-offset: var(--iv-space-1);
   }
 }
@@ -63,7 +63,7 @@
   list-style: none;
 }
 
-// The brass bar on the left marks the current page; the rest of the rail stays quiet
+// The blue bar on the left marks the current page; the rest of the rail stays quiet
 .rail-link {
   display: flex;
   align-items: center;
@@ -83,13 +83,13 @@
   }
 
   &:focus-visible {
-    outline: var(--iv-focus-width) solid var(--iv-color-brass-bright);
+    outline: var(--iv-focus-width) solid var(--iv-color-blue-bright);
     outline-offset: calc(var(--iv-focus-width) * -1);
   }
 }
 
 .rail-link--current {
-  border-inline-start-color: var(--iv-color-brass-bright);
+  border-inline-start-color: var(--iv-color-blue-bright);
   background: var(--iv-color-iron-raised);
   color: var(--iv-color-on-iron);
 }

@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 
-type CardTone = 'iron' | 'brass' | 'white';
+type CardTone = 'iron' | 'blue' | 'white';
 
 interface FanCard {
   tone: CardTone;
@@ -20,7 +20,7 @@ export class CardFan {
   // The fan is only a picture: the numbers are made up and masked like the real ones
   protected readonly cards: FanCard[] = [
     { tone: 'iron', lastFour: '4821', expiry: '09/29' },
-    { tone: 'brass', lastFour: '7305', expiry: '03/30' },
+    { tone: 'blue', lastFour: '7305', expiry: '03/30' },
     { tone: 'white', lastFour: '1196', expiry: '11/28' },
   ];
 }

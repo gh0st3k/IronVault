@@ -1,6 +1,6 @@
 :host {
   display: block;
-  --iv-focus-color: var(--iv-color-brass-bright);
+  --iv-focus-color: var(--iv-color-blue-bright);
 }
 
 .bar {
@@ -25,8 +25,12 @@ iv-brand,
   margin-inline-end: auto;
 }
 
-a {
+// The text links take the bar's white; the Register pill keeps its own colors
+a:not(.iv-pill) {
   color: inherit;
+}
+
+a {
   white-space: nowrap;
   font-weight: var(--iv-font-weight-medium);
   text-decoration: none;

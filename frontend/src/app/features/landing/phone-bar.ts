@@ -10,6 +10,6 @@ import { Brand } from '../../shared/brand';
   styleUrl: './phone-bar.scss',
 })
 export class PhoneBar {
-  // A brass dot on the bell: something new arrived
+  // A blue dot on the bell: something new arrived
   readonly alert = input(false);
 }

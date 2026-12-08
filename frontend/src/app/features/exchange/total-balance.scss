@@ -3,18 +3,18 @@
 :host {
   display: block;
   margin-block-end: var(--iv-space-5);
-  --iv-focus-color: var(--iv-color-brass-bright);
+  --iv-focus-color: var(--iv-color-blue-bright);
   --mat-button-toggle-text-color: var(--iv-color-on-iron);
   --mat-button-toggle-divider-color: var(--iv-color-on-iron-muted);
   --mat-button-toggle-state-layer-color: var(--iv-color-on-iron);
-  --mat-button-toggle-selected-state-background-color: var(--iv-color-brass-bright);
+  --mat-button-toggle-selected-state-background-color: var(--iv-color-on-media);
   --mat-button-toggle-selected-state-text-color: var(--iv-color-iron);
-  --mat-button-filled-container-color: var(--iv-color-brass-bright);
+  --mat-button-filled-container-color: var(--iv-color-on-media);
   --mat-button-filled-label-text-color: var(--iv-color-iron);
   --mat-button-outlined-label-text-color: var(--iv-color-on-media);
   --mat-button-outlined-outline-color: var(--iv-color-on-media);
   --mat-button-outlined-state-layer-color: var(--iv-color-on-media);
-  --mat-progress-bar-active-indicator-color: var(--iv-color-brass-bright);
+  --mat-progress-bar-active-indicator-color: var(--iv-color-blue-bright);
   --mat-progress-bar-track-color: var(--iv-color-iron-raised);
 }
 
