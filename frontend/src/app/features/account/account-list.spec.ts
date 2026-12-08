@@ -136,6 +136,25 @@ describe('AccountList', () => {
       expect(page().querySelector('iv-total-balance + iv-account-table')).not.toBeNull();
     });
 
+    it('holds the quick actions to transfer and to open an account', async () => {
+      await answerAccounts([account({ balance: 1000 })]);
+      await answerTotal();
+
+      const actions = Array.from(totalLine()!.querySelectorAll<HTMLElement>('.actions > *'));
+      expect(actions.map((action) => action.textContent?.trim())).toEqual([
+        'swap_horiz Transfer',
+        'add Open an account',
+      ]);
+      expect(actions[0].getAttribute('href')).toBe('/transfers/new');
+    });
+
+    it('keeps the actions on their own when every account is closed', async () => {
+      await answer([account({ status: 'CLOSED' })]);
+
+      expect(totalLine()).toBeNull();
+      expect(page().querySelector('.actions')?.textContent).toContain('Open an account');
+    });
+
     it('is not asked for a customer without accounts', async () => {
       await answer([]);
 

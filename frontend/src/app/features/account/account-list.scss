@@ -1,15 +1,14 @@
+// The width comes from the page container of the shell
 :host {
   display: block;
-  max-width: 56rem;
 }
 
-// The title on the left and the page's main action on the right
-.heading {
+// The quick actions of a page whose accounts are all closed, so there is no total to hold them
+.actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--iv-space-4);
+  gap: var(--iv-space-3);
+  margin-block-end: var(--iv-space-5);
 }
 
 mat-progress-bar {
