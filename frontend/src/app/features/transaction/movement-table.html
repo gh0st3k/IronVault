@@ -1,7 +1,7 @@
 @if (phone()) {
   <!-- A phone has no room for five columns: each movement is two lines, the description with its type
        and date on the left and the amount on the right -->
-  <ul class="rows" aria-label="Movements">
+  <ul class="rows" i18n-aria-label="@@movements.title" aria-label="Movements">
     @for (movement of movements(); track movement.id) {
       <li class="movement">
         <span class="text">{{ movement.description ?? label(movement.type) }}</span>
@@ -20,10 +20,16 @@
   </ul>
 } @else {
   <!-- A wide table scrolls sideways on a phone; the region can take focus so the keyboard scrolls it too -->
-  <div class="scroll" tabindex="0" role="region" aria-label="Movements">
+  <div
+    class="scroll"
+    tabindex="0"
+    role="region"
+    i18n-aria-label="@@movements.title"
+    aria-label="Movements"
+  >
     <table mat-table [dataSource]="movements()" [trackBy]="trackById">
       <ng-container matColumnDef="date">
-        <th mat-header-cell *matHeaderCellDef>Date</th>
+        <th mat-header-cell *matHeaderCellDef i18n="@@movements.date">Date</th>
         <td mat-cell *matCellDef="let movement" class="date">
           {{ movement.createdAt | date: 'mediumDate' }},
           {{ movement.createdAt | date: 'shortTime' }}
@@ -31,7 +37,7 @@
       </ng-container>
 
       <ng-container matColumnDef="description">
-        <th mat-header-cell *matHeaderCellDef>Description</th>
+        <th mat-header-cell *matHeaderCellDef i18n="@@movements.description">Description</th>
         <td mat-cell *matCellDef="let movement" class="description">
           <span class="text">{{ movement.description ?? label(movement.type) }}</span>
           @if (movement.description) {
@@ -41,7 +47,7 @@
       </ng-container>
 
       <ng-container matColumnDef="counterparty">
-        <th mat-header-cell *matHeaderCellDef>Other account</th>
+        <th mat-header-cell *matHeaderCellDef i18n="@@movements.otherAccount">Other account</th>
         <td mat-cell *matCellDef="let movement" class="counterparty iv-figures">
           <!-- Deposits and withdrawals have no other account: a dash says so, an empty cell looks lost -->
           @if (movement.counterpartyIban) {
@@ -53,7 +59,7 @@
       </ng-container>
 
       <ng-container matColumnDef="amount">
-        <th mat-header-cell *matHeaderCellDef class="figure">Amount</th>
+        <th mat-header-cell *matHeaderCellDef class="figure" i18n="@@movements.amount">Amount</th>
         <td
           mat-cell
           *matCellDef="let movement"
@@ -66,7 +72,9 @@
       </ng-container>
 
       <ng-container matColumnDef="balance">
-        <th mat-header-cell *matHeaderCellDef class="figure">Balance after</th>
+        <th mat-header-cell *matHeaderCellDef class="figure" i18n="@@movements.balanceAfter">
+          Balance after
+        </th>
         <td mat-cell *matCellDef="let movement" class="balance iv-amount">
           {{ movement.balanceAfter | currency: movement.currency }}
         </td>

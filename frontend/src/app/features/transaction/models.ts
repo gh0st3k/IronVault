@@ -13,12 +13,12 @@ export type TransactionType =
   | 'AUTOMATED_PAYMENT';
 
 export const TRANSACTION_TYPE_LABELS: Readonly<Record<TransactionType, string>> = {
-  DEPOSIT: 'Deposit',
-  WITHDRAWAL: 'Withdrawal',
-  TRANSFER_IN: 'Transfer in',
-  TRANSFER_OUT: 'Transfer out',
-  CARD_PAYMENT: 'Card payment',
-  AUTOMATED_PAYMENT: 'Automated payment',
+  DEPOSIT: $localize`:@@movement.type.deposit:Deposit`,
+  WITHDRAWAL: $localize`:@@movement.type.withdrawal:Withdrawal`,
+  TRANSFER_IN: $localize`:@@movement.type.transferIn:Transfer in`,
+  TRANSFER_OUT: $localize`:@@movement.type.transferOut:Transfer out`,
+  CARD_PAYMENT: $localize`:@@movement.type.cardPayment:Card payment`,
+  AUTOMATED_PAYMENT: $localize`:@@movement.type.automatedPayment:Automated payment`,
 };
 
 // Money that came into the account; every other type took money out of it
