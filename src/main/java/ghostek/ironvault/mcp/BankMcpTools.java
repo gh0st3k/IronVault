@@ -2,6 +2,8 @@ package ghostek.ironvault.mcp;
 
 import ghostek.ironvault.account.AccountService;
 import ghostek.ironvault.account.dto.AccountResponse;
+import ghostek.ironvault.card.CardService;
+import ghostek.ironvault.card.dto.CardV2Response;
 import ghostek.ironvault.transaction.TransactionService;
 import ghostek.ironvault.transaction.dto.TransactionResponse;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 
 // The bank seen by an AI agent (course page 28, access layer 4): one more adapter in front of the same services
 // as REST. /mcp goes through the same SecurityFilterChain, so the caller's token is in the SecurityContextHolder
@@ -28,6 +31,7 @@ public class BankMcpTools {
 
     private final AccountService accountService;
     private final TransactionService transactionService;
+    private final CardService cardService;
 
     // In MCP the description is part of the contract: the agent reads it to decide when to call the tool.
     // The hints tell the client that the tool only reads, so it need not ask the user before calling it;
@@ -77,15 +81,32 @@ public class BankMcpTools {
                     + "balance and status. Call it first when the user does not give an IBAN, then use the IBAN "
                     + "with get_balance or list_recent_transactions.")
     public List<Balance> listAccounts() {
+        return callerCustomerId()
+                .map(customerId -> accountService.listByCustomer(customerId).stream().map(Balance::from).toList())
+                .orElse(List.of());
+    }
+
+    // The same rules as GET /api/customers/{customerId}/cards in 2.0: the caller's id from the token, and
+    // listByCustomerV2's @PreAuthorize decides. The masked number only, never the full one
+    @McpTool(name = "list_cards",
+            annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false,
+                    idempotentHint = true, openWorldHint = false),
+            description = "List the cards of the signed-in customer, each with its masked number, status (ACTIVE, "
+                    + "BLOCKED or CANCELLED), daily limit with its currency and the IBAN of its account. Use it "
+                    + "when the user asks about their cards, for example whether one is blocked.")
+    public List<CardSummary> listCards() {
+        return callerCustomerId()
+                .map(customerId -> cardService.listByCustomerV2(customerId).stream().map(CardSummary::from).toList())
+                .orElse(List.of());
+    }
+
+    // The token's sub is the customer id, or "admin" for the administrator, who is not a customer and owns no
+    // accounts or cards: empty for it, so the tools answer an empty list instead of failing on the number
+    private static Optional<Long> callerCustomerId() {
         Authentication caller = SecurityContextHolder.getContext().getAuthentication();
         boolean admin = caller.getAuthorities().stream()
                 .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
-        if (admin) {
-            return List.of();
-        }
-        return accountService.listByCustomer(Long.valueOf(caller.getName())).stream()
-                .map(Balance::from)
-                .toList();
+        return admin ? Optional.empty() : Optional.of(Long.valueOf(caller.getName()));
     }
 
     // What get_balance and list_accounts answer: only what an agent needs, no ids or owner
@@ -93,6 +114,15 @@ public class BankMcpTools {
         static Balance from(AccountResponse account) {
             return new Balance(account.iban(), account.type().name(), account.currency().name(), account.balance(),
                     account.status().name());
+        }
+    }
+
+    // One card as list_cards answers it: the masked number, never the full one
+    public record CardSummary(String maskedNumber, String status, BigDecimal dailyLimit, String currency,
+                              String accountIban) {
+        static CardSummary from(CardV2Response card) {
+            return new CardSummary(card.maskedNumber(), card.status().name(), card.dailyLimit().amount(),
+                    card.dailyLimit().currency().name(), card.accountIban());
         }
     }
 

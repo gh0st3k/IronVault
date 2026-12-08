@@ -3,6 +3,7 @@ package ghostek.ironvault.mcp;
 import com.jayway.jsonpath.JsonPath;
 import ghostek.ironvault.TestcontainersConfiguration;
 import ghostek.ironvault.account.AccountRepository;
+import ghostek.ironvault.card.CardRepository;
 import ghostek.ironvault.transaction.TransactionRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -47,26 +48,30 @@ class BankMcpToolsTest {
     @Autowired
     private AccountRepository accountRepository;
 
+    @Autowired
+    private CardRepository cardRepository;
+
     @AfterEach
     void deleteAll() {
         transactionRepository.deleteAll();
+        cardRepository.deleteAll();
         accountRepository.deleteAll();
     }
 
     @Test
-    void toolsList_withToken_listsTheThreeToolsWithTheirInputSchemas() throws Exception {
+    void toolsList_withToken_listsTheFourToolsWithTheirInputSchemas() throws Exception {
         long ana = registerCustomer();
 
         rpc(mcp("tools/list", "{}").with(asCustomer(ana)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.tools[*].name")
-                        .value(containsInAnyOrder("get_balance", "list_recent_transactions", "list_accounts")))
+                        .value(containsInAnyOrder("get_balance", "list_recent_transactions", "list_accounts", "list_cards")))
                 .andExpect(jsonPath("$.result.tools[?(@.name == 'get_balance')].inputSchema.properties.iban")
                         .exists())
                 .andExpect(jsonPath("$.result.tools[?(@.name == 'list_recent_transactions')]"
                         + ".inputSchema.properties.limit").exists())
-                .andExpect(jsonPath("$.result.tools[*].annotations.readOnlyHint").value(contains(true, true, true)))
-                .andExpect(jsonPath("$.result.tools[*].annotations.destructiveHint").value(contains(false, false, false)));
+                .andExpect(jsonPath("$.result.tools[*].annotations.readOnlyHint").value(contains(true, true, true, true)))
+                .andExpect(jsonPath("$.result.tools[*].annotations.destructiveHint").value(contains(false, false, false, false)));
     }
 
     @Test
@@ -149,10 +154,55 @@ class BankMcpToolsTest {
         assertThat(JsonPath.<String>read(text, "$[1].iban")).isEqualTo(second);
     }
 
-    // An administrator is not a customer and owns no accounts
+    // An administrator is not a customer and owns no accounts or cards
     @Test
-    void listAccounts_admin_returnsAnEmptyList() throws Exception {
+    void listAccountsAndCards_admin_returnEmptyLists() throws Exception {
+        MvcResult cards = rpc(callTool("list_cards", "{}").with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.isError").value(false))
+                .andReturn();
+        assertThat(JsonPath.<Integer>read(
+                JsonPath.<String>read(cards.getResponse().getContentAsString(), "$.result.content[0].text"),
+                "$.length()")).isZero();
+
         MvcResult result = rpc(callTool("list_accounts", "{}").with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.isError").value(false))
+                .andReturn();
+
+        String text = JsonPath.read(result.getResponse().getContentAsString(), "$.result.content[0].text");
+        assertThat(JsonPath.<Integer>read(text, "$.length()")).isZero();
+    }
+
+    // The card as GET /api/customers/{customerId}/cards answers it in 2.0, masked, with the limit's currency
+    @Test
+    void listCards_customerWithACard_returnsItMasked() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        mockMvc.perform(post("/api/accounts/{iban}/cards", iban).with(asCustomer(ana)))
+                .andExpect(status().isCreated());
+
+        MvcResult result = rpc(callTool("list_cards", "{}").with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.isError").value(false))
+                .andReturn();
+
+        String text = JsonPath.read(result.getResponse().getContentAsString(), "$.result.content[0].text");
+        assertThat(JsonPath.<Integer>read(text, "$.length()")).isEqualTo(1);
+        assertThat(JsonPath.<String>read(text, "$[0].maskedNumber")).matches("\\*{4} \\*{4} \\*{4} \\d{4}");
+        assertThat(JsonPath.<String>read(text, "$[0].status")).isEqualTo("ACTIVE");
+        assertThat(JsonPath.<Double>read(text, "$[0].dailyLimit")).isEqualTo(1000.0);
+        assertThat(JsonPath.<String>read(text, "$[0].currency")).isEqualTo("EUR");
+        assertThat(JsonPath.<String>read(text, "$[0].accountIban")).isEqualTo(iban);
+        assertThat(text).doesNotContain("number\"");
+    }
+
+    @Test
+    void listCards_customerWithoutCards_returnsAnEmptyList() throws Exception {
+        long ana = registerCustomer();
+        openAccount(ana);
+
+        MvcResult result = rpc(callTool("list_cards", "{}").with(asCustomer(ana)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.isError").value(false))
                 .andReturn();
