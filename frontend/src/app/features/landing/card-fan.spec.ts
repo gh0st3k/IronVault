@@ -18,7 +18,13 @@ describe('CardFan', () => {
       '•••• 7305',
       '•••• 1196',
     ]);
+    expect(cards.map((c) => c.querySelector('.expiry .iv-figures')?.textContent)).toEqual([
+      '09/29',
+      '03/30',
+      '11/28',
+    ]);
     for (const card of cards) {
+      expect(card.querySelector('.type')?.textContent).toBe('Debit');
       expect(card.querySelector('.mark')?.textContent).toBe('IronVault');
       expect(card.querySelector('.chip')).not.toBeNull();
     }

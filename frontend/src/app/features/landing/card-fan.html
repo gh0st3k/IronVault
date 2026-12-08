@@ -2,9 +2,18 @@
   <div class="iv-lp-media" role="img" aria-label="Three IronVault cards: iron, brass and white">
     @for (card of cards; track card.tone; let i = $index) {
       <div class="card" [class]="card.tone" [style.--n]="i" aria-hidden="true">
-        <span class="mark">IronVault</span>
+        <span class="top">
+          <span class="mark">IronVault</span>
+          <span class="type">Debit</span>
+        </span>
         <span class="chip"></span>
-        <span class="number iv-figures">•••• {{ card.lastFour }}</span>
+        <span class="bottom">
+          <span class="number iv-figures">•••• {{ card.lastFour }}</span>
+          <span class="expiry">
+            <span class="expiry-label">Expires</span>
+            <span class="iv-figures">{{ card.expiry }}</span>
+          </span>
+        </span>
       </div>
     }
   </div>

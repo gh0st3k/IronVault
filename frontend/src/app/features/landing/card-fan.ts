@@ -5,6 +5,7 @@ type CardTone = 'iron' | 'brass' | 'white';
 interface FanCard {
   tone: CardTone;
   lastFour: string;
+  expiry: string;
 }
 
 // "Cards you control": three bank cards drawn in CSS, fanned and tilted, and the four things a customer
@@ -18,8 +19,8 @@ interface FanCard {
 export class CardFan {
   // The fan is only a picture: the numbers are made up and masked like the real ones
   protected readonly cards: FanCard[] = [
-    { tone: 'iron', lastFour: '4821' },
-    { tone: 'brass', lastFour: '7305' },
-    { tone: 'white', lastFour: '1196' },
+    { tone: 'iron', lastFour: '4821', expiry: '09/29' },
+    { tone: 'brass', lastFour: '7305', expiry: '03/30' },
+    { tone: 'white', lastFour: '1196', expiry: '11/28' },
   ];
 }

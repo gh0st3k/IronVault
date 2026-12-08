@@ -11,7 +11,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  width: 50cqw;
+  width: 54cqw;
   aspect-ratio: 1.586;
   padding: 3.4cqw;
   border: var(--iv-border-width) solid var(--iv-card-edge);
@@ -21,6 +21,31 @@
   box-shadow: 0 1.4cqw 3cqw rgb(0 0 0 / 0.18);
   font-size: max(2.6cqw, var(--iv-font-size-xs));
   transform: translateX(var(--shift)) rotate(var(--tilt));
+}
+
+.top,
+.bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.top {
+  align-items: center;
+}
+
+.type,
+.expiry-label {
+  color: var(--iv-card-quiet);
+  font-size: max(2.2cqw, var(--iv-font-size-xs));
+  font-weight: var(--iv-font-weight-medium);
+}
+
+.expiry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: max(2.6cqw, var(--iv-font-size-xs));
 }
 
 .mark {
@@ -43,28 +68,44 @@
 
 // Each card has its own tilt and its own sideways shift; the last one is in front
 .iron {
-  --iv-card-face: var(--iv-color-iron);
+  // The wallet tile of the app, with a light band across it like brushed metal
+  --iv-card-face: linear-gradient(
+    100deg,
+    var(--iv-color-iron-raised) 0%,
+    var(--iv-color-iron) 38%,
+    var(--iv-color-iron-raised) 62%,
+    var(--iv-color-iron) 100%
+  );
   --iv-card-edge: var(--iv-color-iron-raised);
   --iv-card-ink: var(--iv-color-on-iron);
+  --iv-card-quiet: var(--iv-color-on-iron-muted);
   --iv-card-chip: var(--iv-color-brass-bright);
-  --shift: -62%;
-  --tilt: -9deg;
+  --shift: -58%;
+  --tilt: -5deg;
 }
 
 .brass {
-  --iv-card-face: var(--iv-color-brass-bright);
+  // A soft sheen: the brass lightens toward the middle and comes back
+  --iv-card-face: linear-gradient(
+    125deg,
+    var(--iv-color-brass-bright) 0%,
+    color-mix(in srgb, var(--iv-color-brass-bright), var(--iv-color-on-media) 28%) 45%,
+    var(--iv-color-brass-bright) 100%
+  );
   --iv-card-edge: var(--iv-color-brass);
   --iv-card-ink: var(--iv-color-iron);
+  --iv-card-quiet: var(--iv-color-iron);
   --iv-card-chip: var(--iv-color-iron);
   --shift: -40%;
-  --tilt: 5deg;
+  --tilt: 3deg;
 }
 
 .white {
   --iv-card-face: var(--iv-color-surface);
   --iv-card-edge: var(--iv-color-hairline);
   --iv-card-ink: var(--iv-color-ink);
+  --iv-card-quiet: var(--iv-color-slate);
   --iv-card-chip: var(--iv-color-brass);
-  --shift: -56%;
-  --tilt: -4deg;
+  --shift: -54%;
+  --tilt: -2deg;
 }
