@@ -1,0 +1,90 @@
+<section class="scene" id="accounts">
+  <h2 class="iv-lp-title">Send money in seconds</h2>
+  <p class="lead">
+    Send to any IBAN in the bank. The other side hears the bell before you put your phone away.
+  </p>
+  <a class="iv-pill iv-pill--white" routerLink="/register">Open an account</a>
+
+  <div class="phone">
+    <div class="screen">
+      <div
+        class="panel send"
+        role="tabpanel"
+        id="panel-send"
+        aria-labelledby="tab-send"
+        [class.active]="selected() === 'send'"
+        [attr.inert]="selected() === 'send' ? null : ''"
+      >
+        <p class="to">To <strong>Carla Méndez</strong></p>
+        <p class="iban iv-figures">{{ carlaIban | iban }}</p>
+        <p class="amount iv-figures">€10.00</p>
+        <span class="send-button iv-pill iv-pill--brass">Send</span>
+        <p class="strip">Sent: €10.00 to Carla</p>
+      </div>
+
+      <div
+        class="panel paid"
+        role="tabpanel"
+        id="panel-get-paid"
+        aria-labelledby="tab-get-paid"
+        [class.active]="selected() === 'get-paid'"
+        [attr.inert]="selected() === 'get-paid' ? null : ''"
+      >
+        <p class="caption">Balance</p>
+        <p class="balance iv-figures">€1,025.00</p>
+        <ul class="notifications">
+          <li>
+            <strong>Bruno Costa sent you €15.00</strong>
+            <span>Gym</span>
+          </li>
+          <li>
+            <strong>Carla Méndez sent you €10.00</strong>
+          </li>
+        </ul>
+      </div>
+
+      <div
+        class="panel monthly"
+        role="tabpanel"
+        id="panel-every-month"
+        aria-labelledby="tab-every-month"
+        [class.active]="selected() === 'every-month'"
+        [attr.inert]="selected() === 'every-month' ? null : ''"
+      >
+        <p class="caption">Standing order</p>
+        <p class="order-name">Gym</p>
+        <p class="amount iv-figures">€15.00</p>
+        <p class="order-rule">on the 9th of every month</p>
+        <dl class="order-facts">
+          <div>
+            <dt>Next run</dt>
+            <dd>9 December 2026</dd>
+          </div>
+          <div>
+            <dt>Status</dt>
+            <dd class="status">Paid</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="What you can do with IronVault">
+    @for (scene of scenes; track scene.id; let i = $index) {
+      <button
+        #tab
+        type="button"
+        role="tab"
+        class="tab"
+        [id]="'tab-' + scene.id"
+        [attr.aria-controls]="'panel-' + scene.id"
+        [attr.aria-selected]="selected() === scene.id"
+        [attr.tabindex]="selected() === scene.id ? 0 : -1"
+        (click)="select(scene.id)"
+        (keydown)="move($event, i)"
+      >
+        {{ scene.label }}
+      </button>
+    }
+  </div>
+</section>

@@ -1,0 +1,216 @@
+:host {
+  display: block;
+  background: var(--iv-color-iron);
+  color: var(--iv-color-on-iron);
+  --iv-focus-color: var(--iv-color-brass-bright);
+}
+
+.scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--iv-landing-section-space) var(--iv-landing-margin);
+  text-align: center;
+}
+
+.iv-lp-title {
+  max-width: 14ch;
+  color: var(--iv-color-on-media);
+}
+
+.lead {
+  max-width: 34rem;
+  margin: var(--iv-space-5) 0 var(--iv-space-6);
+  color: var(--iv-color-on-iron-muted);
+  font-size: var(--iv-landing-body-size);
+  line-height: 1.55;
+}
+
+.iv-pill {
+  text-decoration: none;
+}
+
+// The phone: a dark bezel, a raised screen and a soft shadow. The screen is markup, not a picture
+.phone {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--iv-phone-width);
+  height: var(--iv-phone-height);
+  margin-top: var(--iv-space-8);
+  padding: var(--iv-space-2);
+  border-radius: var(--iv-radius-phone);
+  background: var(--iv-color-bezel);
+  box-shadow: 0 2rem 4rem rgb(0 0 0 / 0.4);
+  text-align: start;
+}
+
+.screen {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: calc(var(--iv-radius-phone) - var(--iv-space-2));
+  background: var(--iv-color-iron-raised);
+}
+
+// The three panels share one place; the selected one fades in over the others
+.panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: var(--iv-space-8) var(--iv-space-5) var(--iv-space-5);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 250ms ease,
+    visibility 250ms;
+
+  &.active {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.caption,
+.iban,
+.order-rule {
+  color: var(--iv-color-on-iron-muted);
+  font-size: var(--iv-font-size-sm);
+}
+
+.to {
+  font-size: var(--iv-font-size-lg);
+
+  strong {
+    font-weight: var(--iv-font-weight-strong);
+  }
+}
+
+.amount {
+  margin-top: var(--iv-space-6);
+  font-size: 3rem;
+  font-weight: var(--iv-font-weight-bold);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.send-button {
+  align-self: flex-start;
+  margin-top: var(--iv-space-6);
+}
+
+.strip {
+  margin-top: auto;
+  padding: var(--iv-space-3) var(--iv-space-4);
+  border-radius: var(--iv-radius-panel);
+  background: var(--iv-color-iron);
+  font-size: var(--iv-font-size-sm);
+}
+
+.balance {
+  margin-top: var(--iv-space-1);
+  font-size: 2.5rem;
+  font-weight: var(--iv-font-weight-bold);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.notifications {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-3);
+  margin: var(--iv-space-6) 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    padding: var(--iv-space-3) var(--iv-space-4);
+    border-radius: var(--iv-radius-panel);
+    background: var(--iv-color-iron);
+    font-size: var(--iv-font-size-sm);
+  }
+
+  span {
+    color: var(--iv-color-on-iron-muted);
+  }
+}
+
+.order-name {
+  margin-top: var(--iv-space-1);
+  font-size: var(--iv-font-size-xxl);
+  font-weight: var(--iv-font-weight-strong);
+}
+
+.monthly .amount {
+  margin-top: var(--iv-space-2);
+}
+
+.order-rule {
+  margin-top: var(--iv-space-2);
+}
+
+.order-facts {
+  margin: var(--iv-space-6) 0 0;
+
+  div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--iv-space-3) 0;
+    border-top: var(--iv-border-width) solid var(--iv-color-iron);
+    font-size: var(--iv-font-size-sm);
+  }
+
+  dt {
+    color: var(--iv-color-on-iron-muted);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.status {
+  padding: var(--iv-space-1) var(--iv-space-3);
+  border-radius: var(--iv-radius-pill);
+  background: var(--iv-color-iron);
+  font-weight: var(--iv-font-weight-medium);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--iv-space-3);
+  margin-top: var(--iv-space-6);
+}
+
+.tab {
+  min-height: 3rem;
+  padding: 0 var(--iv-space-6);
+  border: var(--iv-border-width) solid var(--iv-color-on-media);
+  border-radius: var(--iv-radius-pill);
+  background: transparent;
+  color: var(--iv-color-on-media);
+  font: inherit;
+  font-weight: var(--iv-font-weight-medium);
+  cursor: pointer;
+
+  &[aria-selected='true'] {
+    background: var(--iv-color-on-media);
+    color: var(--iv-color-ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    transition: none;
+  }
+}
