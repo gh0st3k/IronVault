@@ -1,8 +1,14 @@
 <section aria-labelledby="activity-title">
   <header>
-    <h2 id="activity-title">Recent activity</h2>
+    <h2 id="activity-title" i18n="@@activity.title">Recent activity</h2>
     @if (!isAdmin()) {
-      <a class="all" routerLink="/transactions" [queryParams]="{ iban: iban() }">All movements</a>
+      <a
+        class="all"
+        routerLink="/transactions"
+        [queryParams]="{ iban: iban() }"
+        i18n="@@activity.all"
+        >All movements</a
+      >
     }
   </header>
 
@@ -11,14 +17,20 @@
   }
 
   @if (page.isLoading()) {
-    <mat-progress-bar mode="indeterminate" aria-label="Loading the movements" />
+    <mat-progress-bar
+      mode="indeterminate"
+      i18n-aria-label="@@activity.loading"
+      aria-label="Loading the movements"
+    />
   }
 
   @if (page.error(); as error) {
     <iv-load-error [error]="error" (retry)="page.reload()" />
   } @else if (page.hasValue()) {
     @if (movements().length === 0) {
-      <p class="none">No movements yet. Deposits, withdrawals and transfers will appear here.</p>
+      <p class="none" i18n="@@activity.none">
+        No movements yet. Deposits, withdrawals and transfers will appear here.
+      </p>
     }
   }
 
@@ -31,6 +43,7 @@
       disabledInteractive
       [disabled]="page.isLoading()"
       (click)="loadMore(next)"
+      i18n="@@action.loadMore"
     >
       Load more
     </button>
