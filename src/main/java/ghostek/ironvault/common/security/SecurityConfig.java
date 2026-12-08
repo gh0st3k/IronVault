@@ -85,14 +85,17 @@ public class SecurityConfig {
         return request -> request.getRequestURI().startsWith("/api/auth/") ? null : resolver.resolve(request);
     }
 
-    // We use Argon2id to hash the password for the customer account
+    // Argon2id hashes the passwords. 64 MiB and 3 passes are the second setting RFC 9106 recommends (it uses 4
+    // lanes, one here), well above OWASP's minimum of 19 MiB and 2 passes. Every hash costs that memory, which
+    // makes guessing on graphics cards slow; logins are rate limited, so nobody can use that cost to tire out
+    // the server
     @Bean
     public PasswordEncoder passwordEncoder() {
         int saltLength = 16;
         int hashLength = 32;
         int parallelism = 1;
-        int memory = 65536; // 64 MB (Standard OWASP recommendation)
-        int iterations = 3; // Reduced to prevent DoS attacks
+        int memory = 65536; // in KiB: 64 MiB
+        int iterations = 3;
 
         return new Argon2PasswordEncoder(
                 saltLength,
