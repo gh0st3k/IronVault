@@ -287,6 +287,20 @@ html {
   );
 }
 
+// On a phone a dialog keeps the side margins of a page's sheet there, so a whole IBAN fits its field
+@media (max-width: 37.49em) {
+  html {
+    @include mat.dialog-overrides(
+      (
+        headline-padding: var(--iv-space-5) var(--iv-space-5) var(--iv-space-2),
+        content-padding: var(--iv-space-2) var(--iv-space-5),
+        with-actions-content-padding: var(--iv-space-2) var(--iv-space-5) 0,
+        actions-padding: var(--iv-space-5),
+      )
+    );
+  }
+}
+
 html,
 body {
   height: 100%;
