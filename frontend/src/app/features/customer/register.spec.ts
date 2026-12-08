@@ -290,6 +290,7 @@ describe('Register', () => {
     ['Password', 'short', 'Use 8 to 128 characters.'],
     ['Email', 'ana.example.com', 'Enter an email such as ana@example.com.'],
     ['Date of birth', '2999-01-01', 'Enter a date in the past.'],
+    ['Date of birth', '2020-01-01', 'You must be 18 or older to open an account.'],
   ])('checks the %s like the API before going on', async (label, value, message) => {
     await fillIn({ [label]: value });
 

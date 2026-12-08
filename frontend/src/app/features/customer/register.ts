@@ -203,6 +203,10 @@ export class Register {
         if (value() && value() >= today()) {
           return { kind: 'past', message: 'Enter a date in the past.' };
         }
+        // The API opens accounts only for adults (CustomerService.MINIMUM_AGE)
+        if (value() && value() > adultBorn()) {
+          return { kind: 'age', message: 'You must be 18 or older to open an account.' };
+        }
         return undefined;
       });
 
@@ -409,4 +413,11 @@ function takenField(error: unknown): 'email' | 'documentNumber' | undefined {
 // Today as an ISO date in the visitor's time zone, the form a date input gives
 function today(): string {
   return formatDate(Date.now(), 'yyyy-MM-dd', 'en-US');
+}
+
+// The latest birth date of someone who is 18 today
+function adultBorn(): string {
+  const now = new Date();
+  const born = new Date(now.getFullYear() - 18, now.getMonth(), now.getDate());
+  return formatDate(born, 'yyyy-MM-dd', 'en-US');
 }
