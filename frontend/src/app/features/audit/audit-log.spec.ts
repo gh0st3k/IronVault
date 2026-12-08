@@ -1,9 +1,11 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatPaginatorHarness } from '@angular/material/paginator/testing';
+import { of } from 'rxjs';
 import { eventually } from '../../../testing/fake-stream';
 import { Paged } from '../../shared/paged';
 import { AUDIT_LOG_POLLING, AuditLog } from './audit-log';
@@ -73,7 +75,11 @@ describe('AuditLog', () => {
   }
 
   // Answers the request for a page of the log, checking which page it asks for
-  async function answer(pageNumber: number, body: object, init?: { status: number; statusText: string }) {
+  async function answer(
+    pageNumber: number,
+    body: object,
+    init?: { status: number; statusText: string },
+  ) {
     await settle();
     const request = backend.expectOne((r) => r.url === '/api/audit-log');
     expect(request.request.params.get('page')).toBe(String(pageNumber));
@@ -121,9 +127,7 @@ describe('AuditLog', () => {
   });
 
   it('shows each transfer: when it was recorded, its number, both accounts and the amount', async () => {
-    await show(
-      pageOf([entry(), entry({ id: 8, transferId: 3, amount: 1250.5, currency: 'USD' })]),
-    );
+    await show(pageOf([entry(), entry({ id: 8, transferId: 3, amount: 1250.5, currency: 'USD' })]));
 
     expect(rows().length).toBe(2);
     expect(rows()[0]).toContain('Dec 7, 2026');
@@ -160,7 +164,8 @@ describe('AuditLog', () => {
 
   it('asks for the next page, and keeps the one on screen until it arrives', async () => {
     await show(pageOf([entry()], 0, 41));
-    const paginator = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatPaginatorHarness);
+    const paginator =
+      await TestbedHarnessEnvironment.loader(fixture).getHarness(MatPaginatorHarness);
     expect(await paginator.getRangeLabel()).toBe('1 – 20 of 41');
 
     press('next');
@@ -260,8 +265,12 @@ describe('AuditLog', () => {
 
     it('reads again with the page size the administrator chose', async () => {
       await show(pageOf([entry()], 0, 41));
-      const paginator = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatPaginatorHarness);
-      const fifty = { content: [entry()], page: { size: 50, number: 0, totalElements: 41, totalPages: 1 } };
+      const paginator =
+        await TestbedHarnessEnvironment.loader(fixture).getHarness(MatPaginatorHarness);
+      const fifty = {
+        content: [entry()],
+        page: { size: 50, number: 0, totalElements: 41, totalPages: 1 },
+      };
 
       // Not awaited yet: the harness waits for the request this choice starts, answered below
       const choosing = paginator.setPageSize(50);
@@ -366,5 +375,46 @@ describe('AuditLog', () => {
       (each) => !each.closest('mat-paginator'),
     );
     expect(own).toEqual([]);
+  });
+
+  describe('on a phone', () => {
+    beforeEach(() => {
+      TestBed.overrideProvider(BreakpointObserver, {
+        useValue: { observe: () => of({ matches: true, breakpoints: {} }) },
+      });
+    });
+
+    function lines(): HTMLElement[] {
+      return Array.from(page().querySelectorAll<HTMLElement>('li.entry'));
+    }
+
+    it('shows each transfer as a row with its amount, and no table', async () => {
+      await show(
+        pageOf([entry(), entry({ id: 8, transferId: 3, amount: 1250.5, currency: 'USD' })]),
+      );
+
+      expect(page().querySelector('table')).toBeNull();
+      expect(lines().map((row) => row.querySelector('.amount')?.textContent?.trim())).toEqual([
+        '€25.00',
+        '$1,250.50',
+      ]);
+    });
+
+    it('names the transfer and its date, then both accounts', async () => {
+      await show(pageOf([entry()]));
+
+      const [row] = lines();
+      expect(row.querySelector('.when')?.textContent?.replace(/\s+/g, ' ').trim()).toContain(
+        '#4 · Dec 7, 2026',
+      );
+      expect(row.textContent).toContain('From ES80 9999 0001 4500 0000 0001');
+      expect(row.textContent).toContain('To ES88 9999 0001 4400 0000 0003');
+    });
+
+    it('keeps the paginator under the rows', async () => {
+      await show(pageOf([entry()], 0, 41));
+
+      expect(range()?.textContent?.trim()).toBe('1 – 20 of 41');
+    });
   });
 });
