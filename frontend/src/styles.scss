@@ -413,6 +413,22 @@ h3 {
   box-shadow: inset 0 0 0 var(--iv-focus-width) var(--mat-sys-error);
 }
 
+// A help line or an error longer than the well wraps under it instead of running into the next field:
+// the room of one line stays under every well, and a second line pushes what follows down. Material
+// draws these lines out of the flow in its fixed sizing, hence the overrides
+.mat-mdc-form-field .mat-mdc-form-field-bottom-align::before {
+  content: none;
+}
+
+.mat-mdc-form-field .mat-mdc-form-field-subscript-wrapper {
+  min-block-size: calc(var(--iv-font-size-sm) * var(--iv-line-height-text));
+}
+
+.mat-mdc-form-field .mat-mdc-form-field-hint-wrapper,
+.mat-mdc-form-field .mat-mdc-form-field-error-wrapper {
+  position: static;
+}
+
 // A field's help line is slate like its label: quieter than what was typed, still 5:1 on white
 .mat-mdc-form-field-hint {
   color: var(--iv-color-slate);
