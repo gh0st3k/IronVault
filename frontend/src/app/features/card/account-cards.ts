@@ -12,7 +12,7 @@ import { LoadError } from '../../shared/load-error';
 import { AccountResponse } from '../account/models';
 import { CardApi } from './card-api';
 import { CardTile } from './card-tile';
-import { CARD_STATUS_LABELS, CardResponse, CardStatus, lastFour } from './models';
+import { cardChanged, CardResponse, CardStatus, lastFour } from './models';
 
 // The cards section of the account page: the cards of one account as tiles, with what the owner may do
 // with each one. The API decides what is allowed (a cancelled card is final); the buttons only offer
@@ -103,11 +103,9 @@ export class AccountCards {
     this.busyId.set(card.id);
     try {
       await this.api.changeStatus(card.id, status);
-      this.snackBar.open(
-        `Card ending ${lastFour(card.maskedNumber)} is ${CARD_STATUS_LABELS[status].toLowerCase()}.`,
-        'Dismiss',
-        { duration: 8000 },
-      );
+      this.snackBar.open(cardChanged(card, status), $localize`:@@action.dismiss:Dismiss`, {
+        duration: 8000,
+      });
     } catch (error) {
       if (this.account().iban === iban) {
         this.problem.set(problemMessage(error));

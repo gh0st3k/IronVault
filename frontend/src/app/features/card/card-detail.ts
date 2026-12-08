@@ -14,7 +14,14 @@ import { IbanPipe } from '../../shared/iban-pipe';
 import { LoadError } from '../../shared/load-error';
 import { CardApi } from './card-api';
 import { CardTile } from './card-tile';
-import { CARD_STATUS_LABELS, CARD_TYPE_LABELS, CardResponse, CardStatus, lastFour } from './models';
+import {
+  CARD_STATUS_LABELS,
+  CARD_TYPE_LABELS,
+  cardChanged,
+  CardResponse,
+  CardStatus,
+  lastFour,
+} from './models';
 
 // /cards/:id: one card, with its account, its limit and what is left of it today, and what the owner
 // may do with it. The API decides what is allowed; a refusal shows its detail
@@ -104,11 +111,9 @@ export class CardDetail {
     this.busy.set(true);
     try {
       await this.api.changeStatus(card.id, status);
-      this.snackBar.open(
-        `Card ending ${lastFour(card.maskedNumber)} is ${CARD_STATUS_LABELS[status].toLowerCase()}.`,
-        'Dismiss',
-        { duration: 8000 },
-      );
+      this.snackBar.open(cardChanged(card, status), $localize`:@@action.dismiss:Dismiss`, {
+        duration: 8000,
+      });
     } catch (error) {
       this.problem.set(problemMessage(error));
     } finally {
