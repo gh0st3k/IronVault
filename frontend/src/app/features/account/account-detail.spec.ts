@@ -288,6 +288,17 @@ describe('AccountDetail', () => {
       await harness.fixture.whenStable();
     }
 
+    it('shows the balance of the account under the amount of a withdrawal', async () => {
+      await answer(account());
+      const screen = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
+
+      await (await screen.getHarness(MatButtonHarness.with({ text: /Withdraw/ }))).click();
+
+      expect(document.querySelector('iv-amount-field .balance')?.textContent?.trim()).toBe(
+        'Balance $2,500.00',
+      );
+    });
+
     it('deposits from the account page, then shows the new balance from the API', async () => {
       await answer(account());
       const screen = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);

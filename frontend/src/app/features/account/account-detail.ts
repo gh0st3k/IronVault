@@ -133,7 +133,7 @@ export class AccountDetail {
   protected move(account: AccountResponse, kind: MovementData['kind']): void {
     this.dialog
       .open<MovementDialog, MovementData, TransactionResponse>(MovementDialog, {
-        data: { iban: account.iban, currency: account.currency, kind },
+        data: { iban: account.iban, currency: account.currency, kind, balance: account.balance },
         width: '28rem',
       })
       .afterClosed()
