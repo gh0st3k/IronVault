@@ -81,6 +81,7 @@
     "landing.statement.out": "Salidas",
     "landing.statement.closing": "Saldo final",
     "landing.statement.count": "14 movimientos",
+    "errorSummary.title": "Revisa esto antes de continuar",
     "language.picker": "Idioma",
     "password.show": "Mostrar contraseña",
     "password.ruleMet": "(cumplido)",

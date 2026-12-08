@@ -70,7 +70,7 @@ let nextId = 0;
 })
 export class ErrorSummary {
   readonly errors = input.required<readonly ValidationError.WithOptionalFieldTree[]>();
-  readonly title = input('Check these before you go on');
+  readonly title = input($localize`:@@errorSummary.title:Check these before you go on`);
 
   protected readonly titleId = `iv-error-summary-${nextId++}`;
   protected readonly shown = computed(() =>
