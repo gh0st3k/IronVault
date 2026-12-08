@@ -25,6 +25,8 @@
   --iv-color-credit: #1e6b47;
 
   --iv-font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  // Only for code snippets on the landing page; the rest of the app is Plex Sans
+  --iv-font-family-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --iv-font-size-xs: 0.75rem;
   --iv-font-size-sm: 0.875rem;
   --iv-font-size-md: 1rem;
@@ -36,6 +38,7 @@
   --iv-font-weight-regular: 400;
   --iv-font-weight-medium: 500;
   --iv-font-weight-strong: 600;
+  --iv-font-weight-bold: 700;
   --iv-line-height-text: 1.5;
   --iv-line-height-heading: 1.2;
 
@@ -72,6 +75,36 @@
   --iv-hero-text-max-width: 38rem;
   --iv-qr-size: 11rem;
   --iv-qr-card-width: 15rem;
+
+  // The landing page, second version. One page margin, one rhythm between sections
+  --iv-color-on-media: #ffffff;
+  --iv-color-bezel: #0f161d;
+  --iv-color-overlay-clear: rgb(24 34 45 / 0.2);
+  --iv-color-overlay-end: rgb(24 34 45 / 0.85);
+  --iv-landing-margin: 3rem;
+  --iv-landing-section-space: 8rem;
+  --iv-landing-hero-size: clamp(2.5rem, 8.5vw, 7.5rem);
+  --iv-landing-title-size: clamp(2.25rem, 5vw, 4.5rem);
+  --iv-landing-body-size: 1.125rem;
+  --iv-landing-measure: 60ch;
+  --iv-landing-media-width: 35rem;
+  --iv-landing-media-height: 38.75rem;
+  --iv-radius-media: 2rem;
+  --iv-radius-pill: 62.5rem;
+  --iv-radius-phone: 2.5rem;
+  --iv-phone-width: 18.75rem;
+  --iv-phone-height: 35rem;
+  --iv-landing-card-width: 22.5rem;
+  --iv-landing-card-height: 30rem;
+  --iv-qr-small: 6rem;
+  --iv-qr-large: 9rem;
+}
+
+@media (max-width: 56.24em) {
+  :root {
+    --iv-landing-margin: 1.5rem;
+    --iv-landing-section-space: 5rem;
+  }
 }
 
 html {
@@ -288,6 +321,76 @@ h3 {
 .iv-figures {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+// The landing page. A section heading, the sentences under it and the pills are shared by its sections,
+// so they live here once. The sentence colors are properties, so a dark section only changes them
+.iv-lp-title {
+  margin: 0;
+  font-size: var(--iv-landing-title-size);
+  font-weight: var(--iv-font-weight-strong);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+}
+
+.iv-lp-features {
+  max-width: var(--iv-landing-measure);
+
+  p {
+    margin: 0 0 var(--iv-space-5);
+    color: var(--iv-feature-rest, var(--iv-color-slate));
+    font-size: var(--iv-landing-body-size);
+    line-height: 1.55;
+  }
+
+  p:last-child {
+    margin-bottom: 0;
+  }
+
+  strong {
+    color: var(--iv-feature-lead, var(--iv-color-ink));
+    font-weight: var(--iv-font-weight-strong);
+  }
+}
+
+.iv-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 3rem;
+  padding: 0 var(--iv-space-6);
+  border: var(--iv-border-width) solid transparent;
+  border-radius: var(--iv-radius-pill);
+  font: inherit;
+  font-size: var(--iv-font-size-md);
+  font-weight: var(--iv-font-weight-medium);
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.iv-pill--brass {
+  background: var(--iv-color-brass-bright);
+  color: var(--iv-color-iron);
+}
+
+.iv-pill--white {
+  background: var(--iv-color-on-media);
+  color: var(--iv-color-ink);
+}
+
+.iv-pill--outline {
+  border-color: var(--iv-color-on-media);
+  background: transparent;
+  color: var(--iv-color-on-media);
+}
+
+// A brass ring on dark sections, a deep brass one on light ones, so it keeps 3:1 against both
+iv-landing :focus-visible {
+  outline: var(--iv-focus-width) solid var(--iv-focus-color, var(--iv-color-brass-deep));
+  outline-offset: 0.25rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
