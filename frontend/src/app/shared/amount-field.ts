@@ -48,7 +48,9 @@ let nextId = 0;
       <p class="error" [id]="errorId">{{ error.message }}</p>
     }
     @if (balance() !== undefined) {
-      <p class="balance" [id]="balanceId">Balance {{ balance() | currency: currency() }}</p>
+      <p class="balance" [id]="balanceId" i18n="@@amount.balance">
+        Balance {{ balance() | currency: currency() }}
+      </p>
     }
   `,
   styleUrl: './amount-field.scss',
@@ -64,7 +66,7 @@ export class AmountField implements FormValueControl<string> {
   readonly name = input('');
   readonly touch = output<void>();
 
-  readonly label = input('Amount');
+  readonly label = input($localize`:@@amount.label:Amount`);
   // The ISO code of the account's currency, such as EUR
   readonly currency = input.required<string>();
   // What the account holds now, when the person should see it while typing: before taking money out

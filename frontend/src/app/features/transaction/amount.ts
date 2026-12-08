@@ -15,19 +15,19 @@ const THOUSANDS = /^\d{1,3}(,\d{3})+(\.\d{1,2})?$|^\d{1,3}(\.\d{3})+,\d{1,2}$/;
 export function amountProblem(text: string): string | undefined {
   const value = text.trim();
   if (value === '') {
-    return text === '' ? undefined : 'Enter an amount.';
+    return text === '' ? undefined : $localize`:@@amount.required:Enter an amount.`;
   }
   if (THOUSANDS.test(value)) {
-    return 'Leave out thousands separators and use at most 2 decimals, such as 1000.50.';
+    return $localize`:@@amount.thousands:Leave out thousands separators and use at most 2 decimals, such as 1000.50.`;
   }
   if (TOO_MANY_DECIMALS.test(value)) {
-    return 'Use at most 2 decimals.';
+    return $localize`:@@amount.decimals:Use at most 2 decimals.`;
   }
   if (!AMOUNT.test(value)) {
-    return 'Enter an amount such as 25.50.';
+    return $localize`:@@amount.format:Enter an amount such as 25.50.`;
   }
   if (toAmount(value) <= 0) {
-    return 'The amount must be greater than zero.';
+    return $localize`:@@amount.positive:The amount must be greater than zero.`;
   }
   return undefined;
 }
@@ -43,7 +43,7 @@ export function toAmount(text: string): number {
 export function amountRules<TPathKind extends PathKind>(
   path: SchemaPath<string, SchemaPathRules.Supported, TPathKind>,
 ): void {
-  required(path, { message: 'Enter an amount.' });
+  required(path, { message: $localize`:@@amount.required:Enter an amount.` });
   validate(path, ({ value }) => {
     const message = amountProblem(value());
     return message ? { kind: 'amount', message } : undefined;

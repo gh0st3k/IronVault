@@ -10,5 +10,7 @@ export function moneyProblem(error: unknown, currency: string, locale: string): 
   if (typeof balance !== 'number' || !currency) {
     return message;
   }
-  return `${message.replace(/\.$/, '')}. Balance: ${formatMoney(balance, currency, locale)}.`;
+  const money = formatMoney(balance, currency, locale);
+  const note = $localize`:@@amount.problemBalance:Balance: ${money}:balance:.`;
+  return `${message.replace(/\.$/, '')}. ${note}`;
 }
