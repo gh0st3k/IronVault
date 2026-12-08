@@ -66,8 +66,8 @@ login page with a notice and a `returnUrl`, which the login page follows only to
 whose `exp` has passed; the `guestGuard` keeps a logged-in user away from the login page. The API checks the
 token and the role again on every request.
 
-The fonts (IBM Plex Sans, Material Symbols) are installed from npm and bundled with the app, so nothing is
-loaded from a CDN. Both are under the SIL Open Font License 1.1.
+The fonts (Inter, Material Symbols) are installed from npm and bundled with the app, so nothing is loaded
+from a CDN. Both are under the SIL Open Font License 1.1.
 
 ## Look
 
@@ -92,9 +92,11 @@ The Material 3 palettes come from the seeds with the `@angular/material:theme-co
 
 ### Type
 
-One family, IBM Plex Sans, served from npm. It was drawn for an engineering company, its figures have
-tabular forms for amounts, and its `0`/`O` and `1`/`l`/`I` are easy to tell apart in an IBAN or a
-reference. Weights: 400 for text, 500 for labels, navigation and buttons, 600 for headings and amounts.
+One family, Inter, served from npm as a variable font: the face Revolut sets its text in. Revolut's headlines
+use Aeonik Pro, a paid font that cannot be published in this repository; Inter's optical size axis gives big
+headlines its display cut instead, set bold with tight spacing. Its figures have tabular forms for amounts,
+and its `0`/`O` and `1`/`l`/`I` are easy to tell apart in an IBAN or a reference. Weights: 400 for text, 500
+for labels, navigation and buttons, 600 for amounts, 700 for headings.
 Scale in rem: 0.75, 0.875, 1, 1.25, 1.5, 2. Sentence case everywhere, no capital-letter labels.
 
 ### Layout
