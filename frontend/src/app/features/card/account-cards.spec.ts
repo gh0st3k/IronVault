@@ -6,6 +6,7 @@ import { MatButtonHarness } from '@angular/material/button/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
+import { provideRouter } from '@angular/router';
 import { AccountResponse } from '../account/models';
 import { AccountCards } from './account-cards';
 import { CardResponse } from './models';
@@ -47,6 +48,7 @@ describe('AccountCards', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
@@ -219,6 +221,17 @@ describe('AccountCards', () => {
         'Unblock card ending 9999',
         'Cancel card ending 9999',
       ]);
+    });
+
+    it('links each tile to its card page, with the buttons outside the link', async () => {
+      await show([card(), card({ id: 6, maskedNumber: '**** **** **** 1111' })]);
+
+      const links = Array.from(page().querySelectorAll<HTMLAnchorElement>('a.tile-link'));
+      expect(links.map((link) => link.getAttribute('href'))).toEqual(['/cards/5', '/cards/6']);
+      expect(links[1].getAttribute('aria-label')).toBe('Open card ending 1111');
+      expect(links[0].querySelector('iv-card-tile')).not.toBeNull();
+      expect(page().querySelectorAll('a.tile-link button').length).toBe(0);
+      expect(page().querySelectorAll('.actions button').length).toBe(4);
     });
 
     it('offers nothing on a cancelled card, which is final', async () => {

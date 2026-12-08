@@ -4,6 +4,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { RouterLink } from '@angular/router';
 import { problemMessage } from '../../core/problem-detail';
 import { ConfirmData, ConfirmDialog } from '../../shared/confirm-dialog';
 import { LoadError } from '../../shared/load-error';
@@ -17,7 +18,7 @@ import { CARD_STATUS_LABELS, CardResponse, CardStatus, lastFour } from './models
 // what makes sense, and a refusal shows the detail of the API
 @Component({
   selector: 'iv-account-cards',
-  imports: [CardTile, LoadError, MatButton, MatIcon, MatProgressBar],
+  imports: [CardTile, LoadError, MatButton, MatIcon, MatProgressBar, RouterLink],
   templateUrl: './account-cards.html',
   styleUrl: './account-cards.scss',
 })
