@@ -11,14 +11,7 @@ import {
 import { FormValueControl, ValidationError, ValidationResult } from '@angular/forms/signals';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { MatIcon } from '@angular/material/icon';
-import {
-  MatError,
-  MatFormField,
-  MatHint,
-  MatInput,
-  MatLabel,
-  MatSuffix,
-} from '@angular/material/input';
+import { MatError, MatFormField, MatHint, MatInput, MatLabel } from '@angular/material/input';
 import { compactIban, groupIban, ibanChecksumOk, ibanComplete, looksLikeIban } from './iban-pipe';
 
 // What is wrong with a typed IBAN before the API is asked: its shape, the length of a Spanish one,
@@ -42,10 +35,11 @@ export function ibanProblem(value: string): ValidationResult {
 // An IBAN field for any form, bound with [formField] like an input. It puts what is typed or pasted
 // in groups of four, as on a bank card or a bill, and keeps the caret where the person was typing.
 // A Spanish IBAN is judged as soon as its last character is in: a typo shows at once, and a tick
-// says the check digits are right. The form gets the grouped text; compactIban takes the spaces out
+// under the field says the check digits are right. The form gets the grouped text; compactIban takes
+// the spaces out
 @Component({
   selector: 'iv-iban-field',
-  imports: [MatError, MatFormField, MatHint, MatIcon, MatInput, MatLabel, MatSuffix],
+  imports: [MatError, MatFormField, MatHint, MatIcon, MatInput, MatLabel],
   template: `
     <mat-form-field>
       <mat-label>{{ label() }}</mat-label>
@@ -66,19 +60,20 @@ export function ibanProblem(value: string): ValidationResult {
         [disabled]="disabled()"
         [errorStateMatcher]="matcher"
       />
+      <!-- The tick goes under the well, not in it: in the well it would take the room of the last
+           group on a phone. The line under a field is read out when it changes -->
       @if (verified()) {
-        <mat-icon matSuffix class="verified" aria-hidden="true">check_circle</mat-icon>
-      }
-      @if (hint(); as hint) {
-        <mat-hint>{{ hint }}</mat-hint>
+        <mat-hint class="verified">
+          <mat-icon aria-hidden="true">check_circle</mat-icon>
+          The check digits are right
+        </mat-hint>
+      } @else if (hint()) {
+        <mat-hint>{{ hint() }}</mat-hint>
       }
       @if (errors()[0]; as error) {
         <mat-error>{{ error.message }}</mat-error>
       }
     </mat-form-field>
-    <span class="status cdk-visually-hidden" aria-live="polite">{{
-      verified() ? 'The IBAN is complete and its check digits are right.' : ''
-    }}</span>
   `,
   styles: `
     :host {
@@ -90,7 +85,16 @@ export function ibanProblem(value: string): ValidationResult {
     }
 
     .verified {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--iv-space-1);
       color: var(--iv-color-ink);
+
+      mat-icon {
+        inline-size: var(--iv-font-size-md);
+        block-size: var(--iv-font-size-md);
+        font-size: var(--iv-font-size-md);
+      }
     }
   `,
 })

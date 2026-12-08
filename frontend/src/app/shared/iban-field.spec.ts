@@ -103,10 +103,9 @@ describe('IbanField', () => {
     await edit('ES91 2100 0418 4502 0005 1332');
 
     expect(await field.getTextErrors()).toEqual([]);
-    expect(page.querySelector('.verified')).not.toBeNull();
-    expect(page.querySelector('.status')?.textContent?.trim()).toBe(
-      'The IBAN is complete and its check digits are right.',
-    );
+    // In place of the help line, which Material reads out when it changes
+    const tick = page.querySelector('[aria-live="polite"] .verified');
+    expect(tick?.textContent).toContain('The check digits are right');
   });
 
   it('takes the focus when the form asks for it', async () => {
