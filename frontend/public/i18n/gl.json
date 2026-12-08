@@ -42,6 +42,17 @@
     "landing.send.tab.send": "Enviar",
     "landing.send.tab.paid": "Cobrar",
     "landing.send.tab.monthly": "Cada mes",
+    "landing.statement.title": "Cada movemento, rexistrado",
+    "landing.statement.monthly": "{$START_TAG_STRONG}Extractos mensuais ao momento.{$CLOSE_TAG_STRONG} Pide un e estará listo en segundos.",
+    "landing.statement.history": "{$START_TAG_STRONG}Un historial sen fin.{$CLOSE_TAG_STRONG} Os movementos novos nunca desprazan a páxina que estás a ler.",
+    "landing.statement.audit": "{$START_TAG_STRONG}Unha liña de auditoría por cada transferencia,{$CLOSE_TAG_STRONG} escrita unha vez confirmada.",
+    "landing.statement.books": "{$START_TAG_STRONG}Contas que cadran.{$CLOSE_TAG_STRONG} Todas as noites o banco comproba cada saldo co seu libro maior.",
+    "landing.statement.name": "Extracto, novembro de 2026",
+    "landing.statement.opening": "Saldo inicial",
+    "landing.statement.in": "Entradas",
+    "landing.statement.out": "Saídas",
+    "landing.statement.closing": "Saldo final",
+    "landing.statement.count": "14 movementos",
     "language.picker": "Idioma"
   }
 }

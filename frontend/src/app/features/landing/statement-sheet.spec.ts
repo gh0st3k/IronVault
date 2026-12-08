@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideLanguage } from '../../core/i18n/provide-language';
 import { StatementSheet } from './statement-sheet';
 
 describe('StatementSheet', () => {
@@ -41,5 +42,17 @@ describe('StatementSheet', () => {
     expect(page.querySelector('.iv-lp-features')?.textContent).toContain(
       'An audit line for every transfer, written after it commits.',
     );
+  });
+
+  it('writes the amounts the way the language the app runs in does', async () => {
+    TestBed.configureTestingModule({ providers: [provideLanguage('es')] });
+    const page = await open();
+
+    expect(Array.from(page.querySelectorAll('dd')).map((figure) => figure.textContent)).toEqual([
+      '2.480,00\u00a0€',
+      '1.115,50\u00a0€',
+      '875,30\u00a0€',
+      '2.720,20\u00a0€',
+    ]);
   });
 });
