@@ -18,9 +18,9 @@ interface Scene {
 })
 export class SendScene {
   protected readonly scenes: Scene[] = [
-    { id: 'send', label: 'Send' },
-    { id: 'get-paid', label: 'Get paid' },
-    { id: 'every-month', label: 'Every month' },
+    { id: 'send', label: $localize`:@@landing.send.tab.send:Send` },
+    { id: 'get-paid', label: $localize`:@@landing.send.tab.paid:Get paid` },
+    { id: 'every-month', label: $localize`:@@landing.send.tab.monthly:Every month` },
   ];
   protected readonly selected = signal<SceneId>('send');
 

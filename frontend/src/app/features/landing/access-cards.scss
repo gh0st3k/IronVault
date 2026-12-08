@@ -38,7 +38,9 @@
   flex-direction: column;
   box-sizing: border-box;
   width: var(--iv-landing-card-width);
-  height: var(--iv-landing-card-height);
+  // At least this tall, and taller when a translation needs more lines: the row stretches the other cards
+  // to match, and it would cut what does not fit
+  min-height: var(--iv-landing-card-height);
   padding: var(--iv-space-6);
   border-radius: var(--iv-radius-media);
   background: var(--iv-color-iron);

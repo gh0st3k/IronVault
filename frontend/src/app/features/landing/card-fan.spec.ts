@@ -42,7 +42,7 @@ describe('CardFan', () => {
     expect(page.querySelector('.iv-lp-media')?.getAttribute('role')).toBe('img');
     expect(page.querySelector('h2')?.textContent).toBe('Cards you control');
     expect(page.querySelectorAll('.iv-lp-features p')).toHaveLength(4);
-    expect(page.querySelector('.iv-lp-features p')?.textContent).toBe(
+    expect(page.querySelector('.iv-lp-features p')?.textContent?.trim()).toBe(
       'Block it in one tap. Unblock it when the card turns up.',
     );
     expect(page.querySelector('section')?.id).toBe('cards');

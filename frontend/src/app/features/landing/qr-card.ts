@@ -7,11 +7,15 @@ import { Component, input } from '@angular/core';
   template: `
     <figure class="qr-card">
       @if (qr()) {
-        <img [src]="qr()" alt="QR code to open IronVault on your phone" />
+        <img
+          [src]="qr()"
+          i18n-alt="@@landing.qr.alt"
+          alt="QR code to open IronVault on your phone"
+        />
       } @else {
         <div class="qr-wait" aria-hidden="true"></div>
       }
-      <figcaption>Scan to try it on your phone</figcaption>
+      <figcaption i18n="@@landing.qr.caption">Scan to try it on your phone</figcaption>
     </figure>
   `,
   styles: `

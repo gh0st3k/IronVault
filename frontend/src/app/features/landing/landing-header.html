@@ -2,20 +2,22 @@
   <iv-brand />
 
   @if (wide()) {
-    <nav class="sections" aria-label="Sections">
-      <a href="#accounts">Accounts</a>
-      <a href="#cards">Cards</a>
-      <a href="#security">Security</a>
-      <a href="#developers">For developers</a>
+    <nav class="sections" i18n-aria-label="@@landing.nav.label" aria-label="Sections">
+      <a href="#accounts" i18n="@@landing.nav.accounts">Accounts</a>
+      <a href="#cards" i18n="@@landing.nav.cards">Cards</a>
+      <a href="#security" i18n="@@landing.nav.security">Security</a>
+      <a href="#developers" i18n="@@landing.nav.developers">For developers</a>
     </nav>
   }
 
   <div class="end">
     <iv-language-picker />
-    <nav class="way-in" aria-label="Account">
-      <a class="log-in" routerLink="/login">Log in</a>
+    <nav class="way-in" i18n-aria-label="@@landing.wayIn.label" aria-label="Account">
+      <a class="log-in" routerLink="/login" i18n="@@landing.logIn">Log in</a>
       @if (wide()) {
-        <a class="iv-pill iv-pill--white" routerLink="/register">Register</a>
+        <a class="iv-pill iv-pill--white" routerLink="/register" i18n="@@landing.register"
+          >Register</a
+        >
       }
     </nav>
   </div>

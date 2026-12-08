@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideLanguage } from '../../core/i18n/provide-language';
 import { PhoneScreen, SceneId } from './phone-screen';
 
 describe('PhoneScreen', () => {
@@ -57,5 +58,15 @@ describe('PhoneScreen', () => {
     expect(panel?.textContent).toContain('Next run 9 December 2026');
     expect(panel?.querySelector('.iv-status')?.textContent).toBe('Paid');
     expect(page.querySelector('.bell-dot')).toBeNull();
+  });
+
+  it('writes the amounts the way the language the app runs in does', async () => {
+    TestBed.configureTestingModule({ providers: [provideLanguage('gl')] });
+    const panel = active(await open('get-paid'));
+
+    expect(panel?.querySelector('.account-balance')?.textContent).toBe('1.025,00\u00a0€');
+    expect(
+      Array.from(panel?.querySelectorAll('.iv-amount--credit') ?? []).map((c) => c.textContent),
+    ).toEqual(['+15,00\u00a0€', '+10,00\u00a0€']);
   });
 });

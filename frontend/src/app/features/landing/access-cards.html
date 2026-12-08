@@ -1,30 +1,40 @@
 <section class="access" id="developers">
   <div class="intro">
-    <h2 class="iv-lp-title">Built like a real bank</h2>
-    <p>
+    <h2 class="iv-lp-title" i18n="@@landing.developers.title">Built like a real bank</h2>
+    <p i18n="@@landing.developers.lead">
       The web app, another bank's service and an agent all go through the same doors, with the same
       rules: an account that is not yours is not yours, whoever asks.
     </p>
   </div>
 
-  <div class="row" role="region" aria-label="Ways into the bank" tabindex="0">
+  <div
+    class="row"
+    role="region"
+    i18n-aria-label="@@landing.developers.ways"
+    aria-label="Ways into the bank"
+    tabindex="0"
+  >
     @for (card of cards; track card.title; let i = $index) {
       <article class="card" [class.raised]="i % 2 === 1">
         <h3>{{ card.title }}</h3>
         @if (card.docs) {
-          <a class="docs" href="/scalar">Open the API docs</a>
+          <a class="docs" href="/scalar" i18n="@@landing.developers.docs">Open the API docs</a>
         }
         @switch (card.kind) {
           @case ('mcp') {
             <div class="exchange">
               <p class="message agent">
-                <span class="who">Agent</span>
-                <span>Balance of <span class="iv-figures">{{ foreignIban | iban }}</span>?</span>
+                <span class="who" i18n="@@landing.developers.agent">Agent</span>
+                <span i18n="@@landing.developers.ask"
+                  >Balance of <span class="iv-figures">{{ foreignIban | iban }}</span>?</span
+                >
               </p>
               <p class="message bank">
                 <span class="who">IronVault</span>
-                <strong>Access denied</strong>
-                <span class="quiet">No balance is returned.</span>
+                <strong i18n="@@landing.developers.denied">Access denied</strong>
+                <span class="quiet" i18n="@@landing.developers.noBalance"
+                  >No balance is returned.</span
+                >
               </p>
             </div>
           }

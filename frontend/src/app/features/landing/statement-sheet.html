@@ -1,14 +1,18 @@
 <section class="iv-lp-split iv-lp-split--mirrored">
   <div class="iv-lp-text">
-    <h2 class="iv-lp-title">Every movement on record</h2>
+    <h2 class="iv-lp-title" i18n="@@landing.statement.title">Every movement on record</h2>
     <div class="iv-lp-features">
-      <p><strong>Monthly statements while you wait.</strong> Ask for one and it is ready in seconds.</p>
-      <p>
-        <strong>History that scrolls without end.</strong> New movements never shift the page you are
-        reading.
+      <p i18n="@@landing.statement.monthly">
+        <strong>Monthly statements while you wait.</strong> Ask for one and it is ready in seconds.
       </p>
-      <p><strong>An audit line for every transfer,</strong> written after it commits.</p>
-      <p>
+      <p i18n="@@landing.statement.history">
+        <strong>History that scrolls without end.</strong> New movements never shift the page you
+        are reading.
+      </p>
+      <p i18n="@@landing.statement.audit">
+        <strong>An audit line for every transfer,</strong> written after it commits.
+      </p>
+      <p i18n="@@landing.statement.books">
         <strong>Books that add up.</strong> Every night the bank checks each balance against its
         ledger.
       </p>
@@ -16,27 +20,31 @@
   </div>
 
   <div class="iv-lp-media">
-    <article class="sheet" aria-label="Statement, November 2026">
-      <h3>Statement, November 2026</h3>
+    <article
+      class="sheet"
+      i18n-aria-label="@@landing.statement.name"
+      aria-label="Statement, November 2026"
+    >
+      <h3 i18n="@@landing.statement.name">Statement, November 2026</h3>
       <dl>
         <div>
-          <dt>Opening balance</dt>
-          <dd class="iv-figures">€2,480.00</dd>
+          <dt i18n="@@landing.statement.opening">Opening balance</dt>
+          <dd class="iv-figures">{{ 2480 | currency: 'EUR' }}</dd>
         </div>
         <div>
-          <dt>Money in</dt>
-          <dd class="iv-figures credit">€1,115.50</dd>
+          <dt i18n="@@landing.statement.in">Money in</dt>
+          <dd class="iv-figures credit">{{ 1115.5 | currency: 'EUR' }}</dd>
         </div>
         <div>
-          <dt>Money out</dt>
-          <dd class="iv-figures">€875.30</dd>
+          <dt i18n="@@landing.statement.out">Money out</dt>
+          <dd class="iv-figures">{{ 875.3 | currency: 'EUR' }}</dd>
         </div>
         <div class="closing">
-          <dt>Closing balance</dt>
-          <dd class="iv-figures">€2,720.20</dd>
+          <dt i18n="@@landing.statement.closing">Closing balance</dt>
+          <dd class="iv-figures">{{ 2720.2 | currency: 'EUR' }}</dd>
         </div>
       </dl>
-      <p class="count">14 movements</p>
+      <p class="count" i18n="@@landing.statement.count">14 movements</p>
     </article>
   </div>
 </section>

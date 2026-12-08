@@ -11,7 +11,7 @@ interface AccessCard {
   title: string;
   // Which small picture goes between the title and the snippet
   kind: 'mcp' | 'grpc' | 'api';
-  // One entry per line of the snippet; a line starting with # is a comment
+  // One entry per line of the snippet; a line starting with # is a comment, translated after the #
   lines: string[];
   // Only the card about the docs has a link
   docs?: boolean;
@@ -47,23 +47,27 @@ export class AccessCards {
 
   protected readonly cards: AccessCard[] = [
     {
-      title: 'Agents use the same rules',
+      title: $localize`:@@landing.developers.agents:Agents use the same rules`,
       kind: 'mcp',
-      lines: ['tools/call get_balance', "# an IBAN that is not the caller's", '"isError": true'],
+      lines: [
+        'tools/call get_balance',
+        '# ' + $localize`:@@landing.developers.agentComment:an IBAN that is not the caller's`,
+        '"isError": true',
+      ],
     },
     {
-      title: 'Binary calls over gRPC',
+      title: $localize`:@@landing.developers.grpc:Binary calls over gRPC`,
       kind: 'grpc',
       lines: [
         'grpcurl \\',
         '  -H "authorization: Bearer …" \\',
         '  …/BankService/GetBalance',
-        "# another customer's IBAN",
+        '# ' + $localize`:@@landing.developers.grpcComment:another customer's IBAN`,
         'PermissionDenied',
       ],
     },
     {
-      title: 'Read the API',
+      title: $localize`:@@landing.developers.api:Read the API`,
       kind: 'api',
       lines: ['GET /api/accounts/{iban}', 'API-Version: 2.0'],
       docs: true,
