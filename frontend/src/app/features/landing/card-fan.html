@@ -3,7 +3,7 @@
     @for (card of cards; track card.tone; let i = $index) {
       <div class="card" [class]="card.tone" [style.--n]="i" aria-hidden="true">
         <span class="top">
-          <span class="mark">IronVault</span>
+          <iv-brand class="mark" />
           <span class="type">Debit</span>
         </span>
         <span class="chip"></span>
