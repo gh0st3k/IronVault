@@ -7,6 +7,8 @@ import ghostek.ironvault.common.exception.InvalidInputException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.statement.dto.StatementResponse;
 import ghostek.ironvault.statement.dto.StatementV2Response;
+import ghostek.ironvault.transaction.Transaction;
+import ghostek.ironvault.transaction.TransactionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -19,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 @Service
@@ -35,6 +38,8 @@ public class StatementService {
     // Accounts are looked up through their service, which also normalizes the IBAN and answers 404
     private final AccountService accountService;
     private final StatementGenerator statementGenerator;
+    // The ledger belongs to the transaction module: the movements come from its service, as in StatementCalculator
+    private final TransactionService transactionService;
 
     // Only the account's owner or an admin, the same rule as reading the account.
     // No @Transactional on purpose: save() commits on its own before the job starts, so the job's thread always
@@ -95,6 +100,45 @@ public class StatementService {
     @PreAuthorize(OWNER_OF_STATEMENT_OR_ADMIN)
     public StatementV2Response getByIdV2(Long id) {
         return StatementV2Response.from(find(id));
+    }
+
+    // The movements of a READY statement's month as CSV (RFC 4180), oldest first, for a spreadsheet. The access
+    // rule of the read. PENDING has no figures yet and FAILED never will, so both are 409. The same month as the
+    // calculator: from its first instant in UTC to its last microsecond
+    @Transactional(readOnly = true)
+    @PreAuthorize(OWNER_OF_STATEMENT_OR_ADMIN)
+    public StatementCsv getCsv(Long id) {
+        Statement statement = find(id);
+        if (statement.getStatus() != StatementStatus.READY) {
+            throw new BusinessRuleException("Statement " + id + " is " + statement.getStatus() + " and has no movements to give");
+        }
+        Account account = statement.getAccount();
+        OffsetDateTime start = statement.getMonth().atStartOfDay().atOffset(ZoneOffset.UTC);
+        OffsetDateTime end = start.plusMonths(1).minusNanos(1_000);
+
+        // CRLF ends each line, as RFC 4180 asks
+        StringBuilder csv = new StringBuilder("date,type,description,amount,balance_after\r\n");
+        for (Transaction movement : transactionService.movementsBetween(account.getId(), start, end)) {
+            csv.append(movement.getCreatedAt().toInstant().truncatedTo(ChronoUnit.SECONDS)).append(',')
+                    .append(movement.getType()).append(',')
+                    .append(csvField(movement.getDescription())).append(',')
+                    .append(movement.getAmount().setScale(2).toPlainString()).append(',')
+                    .append(movement.getBalanceAfter().setScale(2).toPlainString()).append("\r\n");
+        }
+        String filename = "statement-" + account.getIban() + "-" + YearMonth.from(statement.getMonth()) + ".csv";
+        return new StatementCsv(filename, csv.toString());
+    }
+
+    // A text field as RFC 4180 writes it: in double quotes when it holds a comma, a quote or a line break, with
+    // each quote inside doubled. A movement without a description is an empty field
+    private static String csvField(String text) {
+        if (text == null) {
+            return "";
+        }
+        if (text.contains(",") || text.contains("\"") || text.contains("\n") || text.contains("\r")) {
+            return "\"" + text.replace("\"", "\"\"") + "\"";
+        }
+        return text;
     }
 
     // A statement is a report the bank can build again at any time, so its owner may delete it, and the row really
