@@ -22,7 +22,7 @@ export const routes: Routes = [
     path: '',
     pathMatch: 'full',
     canMatch: [visitorGuard],
-    title: 'Every euro, accounted for',
+    title: $localize`:@@landing.pageTitle:Every euro, accounted for`,
     loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
   },
   {

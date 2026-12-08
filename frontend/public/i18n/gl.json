@@ -1,6 +1,19 @@
 {
   "locale": "gl",
   "translations": {
+    "landing.pageTitle": "Cada euro, no seu sitio",
+    "landing.nav.label": "Seccións",
+    "landing.nav.accounts": "Contas",
+    "landing.nav.cards": "Tarxetas",
+    "landing.nav.security": "Seguridade",
+    "landing.nav.developers": "Para desenvolvedores",
+    "landing.wayIn.label": "Acceso",
+    "landing.logIn": "Iniciar sesión",
+    "landing.register": "Rexistrarse",
+    "landing.hero.title": "{$START_TAG_SPAN}Cada euro,{$CLOSE_TAG_SPAN}{$INTERPOLATION}{$START_TAG_SPAN}no seu sitio.{$CLOSE_TAG_SPAN}",
+    "landing.hero.offer": "Comeza con 1.000 €",
+    "landing.qr.alt": "Código QR para abrir IronVault no teu móbil",
+    "landing.qr.caption": "Escanéao e próbao no teu móbil",
     "language.picker": "Idioma"
   }
 }
