@@ -33,8 +33,6 @@
   --iv-font-size-lg: 1.25rem;
   --iv-font-size-xl: 1.5rem;
   --iv-font-size-xxl: 2rem;
-  // The headline of the landing page: large, but never wider than a 360 px phone can hold
-  --iv-font-size-display: clamp(2.5rem, 7vw, 4.5rem);
   --iv-font-weight-regular: 400;
   --iv-font-weight-medium: 500;
   --iv-font-weight-strong: 600;
@@ -66,15 +64,6 @@
   --iv-content-max-width: 72rem;
   --iv-bell-menu-width: 28rem;
   --iv-motion-duration: 150ms;
-
-  // The landing page: iron, darker at the bottom, laid over the video so white text keeps its contrast
-  // on any frame of it
-  --iv-color-overlay-top: rgb(24 34 45 / 0.6);
-  --iv-color-overlay-bottom: rgb(24 34 45 / 0.92);
-  --iv-hero-min-height: 40rem;
-  --iv-hero-text-max-width: 38rem;
-  --iv-qr-size: 11rem;
-  --iv-qr-card-width: 15rem;
 
   // The landing page, second version. One page margin, one rhythm between sections
   --iv-color-on-media: #ffffff;
