@@ -14,6 +14,8 @@
   --iv-color-brass: #b8893a;
   --iv-color-brass-bright: #d5a351;
   --iv-color-brass-deep: #7e5706;
+  // The selected toggle: a light brass tint, readable with ink on it
+  --iv-color-brass-tint: #f1e4c8;
 
   // The paper: where everything a customer reads sits
   --iv-color-paper: #f3f5f7;
@@ -134,6 +136,29 @@ html {
     )
   );
 
+  // Iron instead of the palette's blue: links and the focused field take the raised iron, filled
+  // buttons the iron itself, and a selected toggle a light brass tint. The system tokens reach every
+  // Material component and every link at once
+  @include mat.theme-overrides(
+    (
+      primary: var(--iv-color-iron-raised),
+      on-primary: var(--iv-color-on-media),
+      primary-container: var(--iv-color-brass-tint),
+      on-primary-container: var(--iv-color-ink),
+      secondary-container: var(--iv-color-brass-tint),
+      on-secondary-container: var(--iv-color-ink),
+      surface-tint: var(--iv-color-iron-raised),
+    )
+  );
+
+  // Focus rings in deep brass, which keeps 3:1 on paper and on white
+  @include mat.strong-focus-indicators(
+    (
+      border-width: var(--iv-focus-width),
+      border-color: var(--iv-color-brass-deep),
+    )
+  );
+
   // The frame is iron
   @include mat.toolbar-overrides(
     (
@@ -165,6 +190,8 @@ html {
   // Square-ish buttons read as serious; the Material default is a pill
   @include mat.button-overrides(
     (
+      filled-container-color: var(--iv-color-iron),
+      filled-label-text-color: var(--iv-color-on-media),
       filled-container-shape: var(--iv-radius-control),
       outlined-container-shape: var(--iv-radius-control),
       protected-container-shape: var(--iv-radius-control),
