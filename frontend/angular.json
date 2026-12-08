@@ -34,7 +34,8 @@
               "node_modules/@fontsource-variable/inter/opsz.css",
               "node_modules/@fontsource/material-symbols-outlined/400.css",
               "src/styles.scss"
-            ]
+            ],
+            "polyfills": ["@angular/localize/init"]
           },
           "configurations": {
             "production": {
