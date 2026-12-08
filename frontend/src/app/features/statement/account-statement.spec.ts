@@ -1,9 +1,11 @@
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { formatDate } from '@angular/common';
+import { formatDate, registerLocaleData } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
+import localeGl from '@angular/common/locales/gl';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { clearTranslations, loadTranslations } from '@angular/localize';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { AccountResponse } from '../account/models';
@@ -41,6 +43,8 @@ function ready(month: string): StatementResponse {
 }
 
 describe('recentMonths', () => {
+  afterEach(() => clearTranslations());
+
   it('starts with the month so far, then the eleven before it', () => {
     const months = recentMonths(new Date('2026-12-06T10:00:00Z'), 'en-US');
 
@@ -64,6 +68,18 @@ describe('recentMonths', () => {
 
     expect(lastMinutesOfNovember[0]).toEqual({ value: '2026-11', label: 'November 2026, so far' });
     expect(firstMinutesOfDecember[0]).toEqual({ value: '2026-12', label: 'December 2026, so far' });
+  });
+
+  it('writes the months the way the language of the app does', () => {
+    registerLocaleData(localeGl);
+    loadTranslations({
+      'statement.monthPattern': "MMMM 'de' y",
+      'statement.soFar': '{$month}, ata hoxe',
+    });
+    const months = recentMonths(new Date('2026-12-06T10:00:00Z'), 'gl');
+
+    expect(months[0].label).toBe('Decembro de 2026, ata hoxe');
+    expect(months[1].label).toBe('Novembro de 2026');
   });
 });
 

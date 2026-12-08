@@ -33,11 +33,18 @@ export interface MonthOption {
 // in UTC, like the bank: it refuses a month that has not started there, and around midnight on the first
 // day the browser's own month can be another one
 export function recentMonths(today: Date, locale: string): MonthOption[] {
+  // Month and year as each language writes them: "December 2026", "diciembre de 2026"
+  const pattern = $localize`:@@statement.monthPattern:MMMM y`;
   return Array.from({ length: 12 }, (_, back) => {
     const first = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - back, 1));
     const value = `${first.getUTCFullYear()}-${String(first.getUTCMonth() + 1).padStart(2, '0')}`;
-    const label = formatDate(first, 'MMMM y', locale, 'UTC');
-    return { value, label: back === 0 ? `${label}, so far` : label };
+    const written = formatDate(first, pattern, locale, 'UTC');
+    // Spanish and Galician write months in lower case; at the start of a line it takes a capital
+    const label = written.charAt(0).toLocaleUpperCase(locale) + written.slice(1);
+    return {
+      value,
+      label: back === 0 ? $localize`:@@statement.soFar:${label}:month:, so far` : label,
+    };
   });
 }
 

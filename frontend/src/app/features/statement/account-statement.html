@@ -1,9 +1,9 @@
 <section class="statement" aria-labelledby="statement-heading">
-  <h2 id="statement-heading">Monthly statement</h2>
+  <h2 id="statement-heading" i18n="@@statement.title">Monthly statement</h2>
 
   <div class="ask iv-on-paper">
     <mat-form-field subscriptSizing="dynamic">
-      <mat-label>Month</mat-label>
+      <mat-label i18n="@@statement.month">Month</mat-label>
       <mat-select [value]="month()" (valueChange)="month.set($event)">
         @for (option of months; track option.value) {
           <mat-option [value]="option.value">{{ option.label }}</mat-option>
@@ -12,7 +12,7 @@
     </mat-form-field>
     <button matButton="outlined" type="button" [disabled]="busy()" (click)="ask()">
       <mat-icon aria-hidden="true">receipt_long</mat-icon>
-      Get statement
+      <ng-container i18n="@@statement.get">Get statement</ng-container>
     </button>
   </div>
 
@@ -30,15 +30,19 @@
         @case ('PENDING') {
           <div class="pending iv-panel">
             @if (busy()) {
-              <mat-progress-bar mode="indeterminate" aria-label="Building the statement" />
-              <p>Building the statement in the background…</p>
+              <mat-progress-bar
+                mode="indeterminate"
+                i18n-aria-label="@@statement.building"
+                aria-label="Building the statement"
+              />
+              <p i18n="@@statement.building.lead">Building the statement in the background…</p>
             } @else {
               <!-- After a failed read the problem above says what happened; this is for a slow bank -->
               @if (!problem()) {
-                <p>It is taking longer than usual.</p>
+                <p i18n="@@statement.slow">It is taking longer than usual.</p>
               }
               <button matButton="outlined" type="button" (click)="checkAgain(current)">
-                Check again
+                <ng-container i18n="@@statement.checkAgain">Check again</ng-container>
               </button>
             }
           </div>
@@ -48,39 +52,43 @@
             <h3>{{ monthLabel(current.month) }}</h3>
             <dl>
               <div class="figure">
-                <dt>Opening balance</dt>
+                <dt i18n="@@statement.opening">Opening balance</dt>
                 <dd class="iv-amount">
                   {{ current.openingBalance | currency: account().currency }}
                 </dd>
               </div>
               <div class="figure">
-                <dt>Money in</dt>
+                <dt i18n="@@statement.in">Money in</dt>
                 <dd class="iv-amount iv-amount--credit">
                   +{{ current.totalIn | currency: account().currency }}
                 </dd>
               </div>
               <div class="figure">
-                <dt>Money out</dt>
+                <dt i18n="@@statement.out">Money out</dt>
                 <dd class="iv-amount">−{{ current.totalOut | currency: account().currency }}</dd>
               </div>
               <div class="figure closing">
-                <dt>Closing balance</dt>
+                <dt i18n="@@statement.closing">Closing balance</dt>
                 <dd class="iv-amount">
                   {{ current.closingBalance | currency: account().currency }}
                 </dd>
               </div>
               <div class="figure">
-                <dt>Movements</dt>
+                <dt i18n="@@movements.title">Movements</dt>
                 <dd class="iv-amount">{{ current.movementCount }}</dd>
               </div>
             </dl>
-            <p class="built">Built at {{ current.readyAt | date: 'HH:mm:ss' }}</p>
+            <p class="built" i18n="@@statement.builtAt">
+              Built at {{ current.readyAt | date: 'HH:mm:ss' }}
+            </p>
           </div>
         }
         @case ('FAILED') {
           <p class="iv-message iv-message--problem" role="alert">
             <mat-icon aria-hidden="true">error</mat-icon>
-            <span>The statement could not be built. Ask for it again.</span>
+            <span i18n="@@statement.failed"
+              >The statement could not be built. Ask for it again.</span
+            >
           </p>
         }
       }
