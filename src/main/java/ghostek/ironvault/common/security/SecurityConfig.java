@@ -2,9 +2,11 @@ package ghostek.ironvault.common.security;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import ghostek.ironvault.auth.JwtService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -19,6 +21,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtIssuerAuthenticationManagerResolver;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
@@ -40,7 +43,9 @@ public class SecurityConfig {
     // failed login would come back as 401 instead of its real error
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
-                                            JsonMapper jsonMapper) throws Exception {
+                                            JsonMapper jsonMapper,
+                                            ObjectProvider<JwtIssuerAuthenticationManagerResolver> issuerResolver)
+            throws Exception {
         SecurityProblemHandler problemHandler = new SecurityProblemHandler(jsonMapper);
         http
                 .csrf(csrf -> csrf.disable())
@@ -55,11 +60,19 @@ public class SecurityConfig {
                 // Spring's resource server checks the Bearer token of each request with our JwtDecoder bean. Its entry
                 // point answers both a bad token and no token at all (401), its access denied handler a valid token
                 // that may not do something (403)
-                .oauth2ResourceServer(oauth2 -> oauth2
-                        .bearerTokenResolver(bearerTokenResolver())
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
-                        .authenticationEntryPoint(problemHandler)
-                        .accessDeniedHandler(problemHandler));
+                .oauth2ResourceServer(oauth2 -> {
+                    oauth2.bearerTokenResolver(bearerTokenResolver())
+                            .authenticationEntryPoint(problemHandler)
+                            .accessDeniedHandler(problemHandler);
+                    // With the profile keycloak the token's iss picks the decoder (KeycloakConfig); without it
+                    // there is one issuer and the decoder bean checks every token. Spring accepts only one of the two
+                    JwtIssuerAuthenticationManagerResolver byIssuer = issuerResolver.getIfAvailable();
+                    if (byIssuer != null) {
+                        oauth2.authenticationManagerResolver(byIssuer);
+                    } else {
+                        oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter));
+                    }
+                });
         return http.build();
     }
 
@@ -97,7 +110,10 @@ public class SecurityConfig {
 
     // Checks the signature, the expiry and the issuer of the token on each request. Only HS256 is accepted, so
     // a token that names another algorithm in its header is refused
+    // @Primary: with the profile keycloak there is a second JwtDecoder, and what asks for "the" decoder (the gRPC
+    // layer) keeps getting this one
     @Bean
+    @Primary
     public JwtDecoder jwtDecoder(@Value("${app.jwt.secret}") String secret) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey(secret))
                 .macAlgorithm(MacAlgorithm.HS256)
