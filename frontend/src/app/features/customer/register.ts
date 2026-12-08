@@ -33,6 +33,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Session } from '../../core/auth/session';
 import { problemMessage, problemOf } from '../../core/problem-detail';
 import { ErrorSummary } from '../../shared/error-summary';
+import { atMost } from '../../shared/form-messages';
 import { GuestFrame } from '../../shared/guest-frame';
 import { PasswordField, PasswordRule } from '../../shared/password-field';
 import { StepProgress } from '../../shared/step-progress';
@@ -69,47 +70,53 @@ interface Step {
 const STEPS: readonly Step[] = [
   {
     id: 'document',
-    title: 'Your identity document',
-    lead: 'The bank needs it to know who opens the account.',
+    title: $localize`:@@register.step.document:Your identity document`,
+    lead: $localize`:@@register.step.document.lead:The bank needs it to know who opens the account.`,
     fields: ['documentType', 'documentCountry', 'documentNumber'],
   },
   {
     id: 'about',
-    title: 'About you',
-    lead: 'As written on your document.',
+    title: $localize`:@@register.step.about:About you`,
+    lead: $localize`:@@register.step.about.lead:As written on your document.`,
     fields: ['firstName', 'firstSurname', 'secondSurname', 'birthDate'],
   },
   {
     id: 'contact',
-    title: 'How we reach you',
-    lead: 'You log in with this email.',
+    title: $localize`:@@register.step.contact:How we reach you`,
+    lead: $localize`:@@register.step.contact.lead:You log in with this email.`,
     fields: ['email', 'phone', 'address'],
   },
   {
     id: 'password',
-    title: 'Choose a password',
-    lead: 'With your email, it opens your account.',
+    title: $localize`:@@register.step.password:Choose a password`,
+    lead: $localize`:@@register.step.password.lead:With your email, it opens your account.`,
     fields: ['password', 'confirmPassword'],
   },
   {
     id: 'review',
-    title: 'Check your details',
-    lead: 'Nothing is sent until you create the account.',
+    title: $localize`:@@register.step.review:Check your details`,
+    lead: $localize`:@@register.step.review.lead:Nothing is sent until you create the account.`,
     fields: [],
   },
 ];
 
 // What each document is, under the segments, which only show its short name
 const DOCUMENT_TYPE_HINTS: Readonly<Record<DocumentType, string>> = {
-  DNI: 'Spanish identity card',
-  NIE: 'Foreigner identity number',
-  PASSPORT: 'Issued by any country',
+  DNI: $localize`:@@register.hint.dni:Spanish identity card`,
+  NIE: $localize`:@@register.hint.nie:Foreigner identity number`,
+  PASSPORT: $localize`:@@register.hint.passport:Issued by any country`,
 };
 
 // The rules of CustomerRequest for a password, listed under the field while it is typed
 const PASSWORD_RULES: readonly PasswordRule[] = [
-  { label: 'At least 8 characters', met: (password) => password.length >= 8 },
-  { label: 'Not only spaces', met: (password) => password.trim() !== '' },
+  {
+    label: $localize`:@@register.rule.length:At least 8 characters`,
+    met: (password) => password.length >= 8,
+  },
+  {
+    label: $localize`:@@register.rule.notBlank:Not only spaces`,
+    met: (password) => password.trim() !== '',
+  },
 ];
 
 // /register: a visitor becomes a customer, one topic per step. The checks mirror the API's so most
@@ -152,7 +159,7 @@ export class Register {
   protected readonly today = today();
   protected readonly documentTypes = DOCUMENT_TYPES.map((type) => ({
     type,
-    label: type === 'PASSPORT' ? 'Passport' : type,
+    label: type === 'PASSPORT' ? $localize`:@@document.passport:Passport` : type,
   }));
   protected readonly documentTypeLabels = DOCUMENT_TYPE_LABELS;
   protected readonly documentTypeHints = DOCUMENT_TYPE_HINTS;
@@ -194,45 +201,74 @@ export class Register {
       hidden(path.documentCountry, {
         when: ({ valueOf }) => valueOf(path.documentType) !== 'PASSPORT',
       });
-      filledIn(path.documentCountry, 'Enter the country of the document.');
+      filledIn(
+        path.documentCountry,
+        $localize`:@@register.country.required:Enter the country of the document.`,
+      );
       pattern(path.documentCountry, /^\s*[A-Za-z]{2}\s*$/, {
-        message: 'Use the 2 letters of the country, such as ES.',
+        message: $localize`:@@register.country.pattern:Use the 2 letters of the country, such as ES.`,
       });
-      filledIn(path.documentNumber, 'Enter the number of the document.');
-      maxLength(path.documentNumber, 20, { message: 'Use at most 20 characters.' });
+      filledIn(
+        path.documentNumber,
+        $localize`:@@register.documentNumber.required:Enter the number of the document.`,
+      );
+      maxLength(path.documentNumber, 20, { message: atMost(20) });
 
-      filledIn(path.firstName, 'Enter your first name.');
-      maxLength(path.firstName, 100, { message: 'Use at most 100 characters.' });
-      filledIn(path.firstSurname, 'Enter your first surname.');
-      maxLength(path.firstSurname, 100, { message: 'Use at most 100 characters.' });
-      maxLength(path.secondSurname, 100, { message: 'Use at most 100 characters.' });
-      required(path.birthDate, { message: 'Enter your date of birth.' });
+      filledIn(path.firstName, $localize`:@@register.firstName.required:Enter your first name.`);
+      maxLength(path.firstName, 100, { message: atMost(100) });
+      filledIn(
+        path.firstSurname,
+        $localize`:@@register.firstSurname.required:Enter your first surname.`,
+      );
+      maxLength(path.firstSurname, 100, { message: atMost(100) });
+      maxLength(path.secondSurname, 100, { message: atMost(100) });
+      required(path.birthDate, {
+        message: $localize`:@@register.birthDate.required:Enter your date of birth.`,
+      });
       validate(path.birthDate, ({ value }) => {
         if (value() && value() >= today()) {
-          return { kind: 'past', message: 'Enter a date in the past.' };
+          return {
+            kind: 'past',
+            message: $localize`:@@register.birthDate.past:Enter a date in the past.`,
+          };
         }
         // The API opens accounts only for adults (CustomerService.MINIMUM_AGE)
         if (value() && value() > adultBorn()) {
-          return { kind: 'age', message: 'You must be 18 or older to open an account.' };
+          return {
+            kind: 'age',
+            message: $localize`:@@register.birthDate.adult:You must be 18 or older to open an account.`,
+          };
         }
         return undefined;
       });
 
-      filledIn(path.email, 'Enter your email.');
-      email(path.email, { message: 'Enter an email such as ana@example.com.' });
-      maxLength(path.email, 320, { message: 'Use at most 320 characters.' });
-      filledIn(path.phone, 'Enter your phone number.');
-      maxLength(path.phone, 50, { message: 'Use at most 50 characters.' });
-      filledIn(path.address, 'Enter your address.');
-      maxLength(path.address, 100, { message: 'Use at most 100 characters.' });
+      filledIn(path.email, $localize`:@@form.email.required:Enter your email.`);
+      email(path.email, {
+        message: $localize`:@@form.email.invalid:Enter an email such as ana@example.com.`,
+      });
+      maxLength(path.email, 320, { message: atMost(320) });
+      filledIn(path.phone, $localize`:@@form.phone.required:Enter your phone number.`);
+      maxLength(path.phone, 50, { message: atMost(50) });
+      filledIn(path.address, $localize`:@@form.address.required:Enter your address.`);
+      maxLength(path.address, 100, { message: atMost(100) });
 
-      filledIn(path.password, 'Choose a password.');
-      minLength(path.password, 8, { message: 'Use 8 to 128 characters.' });
-      maxLength(path.password, 128, { message: 'Use 8 to 128 characters.' });
-      filledIn(path.confirmPassword, 'Repeat the password.');
+      filledIn(path.password, $localize`:@@register.password.required:Choose a password.`);
+      minLength(path.password, 8, {
+        message: $localize`:@@register.password.length:Use 8 to 128 characters.`,
+      });
+      maxLength(path.password, 128, {
+        message: $localize`:@@register.password.length:Use 8 to 128 characters.`,
+      });
+      filledIn(
+        path.confirmPassword,
+        $localize`:@@register.confirmPassword.required:Repeat the password.`,
+      );
       validate(path.confirmPassword, ({ value, valueOf }) =>
         value() && value() !== valueOf(path.password)
-          ? { kind: 'match', message: 'The passwords do not match.' }
+          ? {
+              kind: 'match',
+              message: $localize`:@@register.confirmPassword.match:The passwords do not match.`,
+            }
           : undefined,
       );
     },
@@ -354,7 +390,9 @@ export class Register {
       await this.session.login({ email: request.email, password: request.password });
     } catch {
       // The account exists, and registering again would be refused: the login page says so
-      this.session.leaveNotice('Your account was created. Log in to continue.');
+      this.session.leaveNotice(
+        $localize`:@@register.created:Your account was created. Log in to continue.`,
+      );
       await this.router.navigateByUrl('/login');
       return undefined;
     }

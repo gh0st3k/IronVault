@@ -11,8 +11,11 @@ export interface ProblemDetail {
   readonly errors?: Readonly<Record<string, string>>;
 }
 
-const UNREACHABLE = 'IronVault cannot be reached right now. Check your connection and try again.';
-const UNEXPECTED = 'Something went wrong on our side. Try again in a moment.';
+// Read when a call fails, not when the file loads, so they come in the language of the app
+const unreachable = () =>
+  $localize`:@@problem.unreachable:IronVault cannot be reached right now. Check your connection and try again.`;
+const unexpected = () =>
+  $localize`:@@problem.unexpected:Something went wrong on our side. Try again in a moment.`;
 
 // The problem body of a failed API call, or undefined when the answer was not a problem
 export function problemOf(error: unknown): ProblemDetail | undefined {
@@ -26,8 +29,8 @@ export function problemOf(error: unknown): ProblemDetail | undefined {
 // trace, an HTML error page or a bare status code
 export function problemMessage(error: unknown): string {
   if (error instanceof HttpErrorResponse && error.status === 0) {
-    return UNREACHABLE;
+    return unreachable();
   }
   const problem = problemOf(error);
-  return problem?.detail || problem?.title || UNEXPECTED;
+  return problem?.detail || problem?.title || unexpected();
 }

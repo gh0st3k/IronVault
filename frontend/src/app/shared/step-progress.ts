@@ -6,7 +6,7 @@ import { Component, computed, input } from '@angular/core';
 @Component({
   selector: 'iv-step-progress',
   template: `
-    <p class="count">Step {{ current() }} of {{ total() }}</p>
+    <p class="count" i18n="@@steps.count">Step {{ current() }} of {{ total() }}</p>
     <div class="bar" aria-hidden="true">
       @for (segment of segments(); track $index) {
         <span class="segment" [class.reached]="segment"></span>

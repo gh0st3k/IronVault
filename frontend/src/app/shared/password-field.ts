@@ -52,6 +52,7 @@ let nextId = 0;
         matIconButton
         matSuffix
         type="button"
+        i18n-aria-label="@@password.show"
         aria-label="Show password"
         [attr.aria-pressed]="shown()"
         [disabled]="disabled()"
@@ -72,7 +73,7 @@ let nextId = 0;
             }}</mat-icon>
             <span>{{ rule.label }}</span>
             @if (rule.met) {
-              <span class="cdk-visually-hidden">(done)</span>
+              <span class="cdk-visually-hidden" i18n="@@password.ruleMet">(done)</span>
             }
           </li>
         }
@@ -92,7 +93,7 @@ export class PasswordField implements FormValueControl<string> {
   readonly name = input('');
   readonly touch = output<void>();
 
-  readonly label = input('Password');
+  readonly label = input($localize`:@@password.label:Password`);
   // current-password to log in, new-password to choose one: password managers fill the first and
   // offer to generate the second
   readonly autocomplete = input<'current-password' | 'new-password'>('current-password');
