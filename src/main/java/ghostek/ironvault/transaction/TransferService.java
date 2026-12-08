@@ -49,10 +49,10 @@ public class TransferService {
         // Two decimals, like the column; setScale without rounding is safe after @Digits
         BigDecimal amount = request.amount().setScale(2);
 
-        // A replay of a request already served: answer the original transfer, move nothing, announce nothing.
-        // Two requests racing each other both miss here; the UNIQUE key then stops the second insert, and
-        // TransferController answers it with the transfer that won
-        Optional<Transfer> previous = transferRepository.findByIdempotencyKey(idempotencyKey);
+        // A replay of a request already served from this account: answer the original transfer, move nothing,
+        // announce nothing. Two requests racing each other both miss here; the UNIQUE account and key then stop
+        // the second insert, and TransferController answers it with the transfer that won
+        Optional<Transfer> previous = transferRepository.findByFromAccountIbanAndIdempotencyKey(fromIban, idempotencyKey);
         if (previous.isPresent()) {
             return replay(previous.get(), idempotencyKey, fromIban, toIban, amount);
         }
@@ -102,9 +102,10 @@ public class TransferService {
     @Transactional(readOnly = true)
     @PreAuthorize("@accountAccess.isOwner(#request.fromIban(), authentication)")
     public Optional<TransferResponse> replayAfterRace(UUID idempotencyKey, TransferRequest request) {
-        return transferRepository.findByIdempotencyKey(idempotencyKey)
-                .map(previous -> replay(previous, idempotencyKey, Iban.normalize(request.fromIban()),
-                        Iban.normalize(request.toIban()), request.amount().setScale(2)));
+        String fromIban = Iban.normalize(request.fromIban());
+        return transferRepository.findByFromAccountIbanAndIdempotencyKey(fromIban, idempotencyKey)
+                .map(previous -> replay(previous, idempotencyKey, fromIban, Iban.normalize(request.toIban()),
+                        request.amount().setScale(2)));
     }
 
     // Either side of the transfer or an admin; the accounts are read inside the transaction for the IBANs

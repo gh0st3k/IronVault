@@ -218,6 +218,26 @@ class TransferApiTest {
         assertThat(transferRepository.count()).isEqualTo(1);
     }
 
+    // A key belongs to its source account (#375): another customer who sends the same key from their own account
+    // makes their own transfer, and cannot spend a key the bank or someone else will use
+    @Test
+    void transfer_sameKeyFromAnotherAccount_isAnotherTransfer() throws Exception {
+        long ana = registerCustomer();
+        long bea = registerCustomer();
+        String anaAccount = openAccount(ana, "EUR");
+        String beaAccount = openAccount(bea, "EUR");
+        deposit(ana, anaAccount, "100.00");
+        deposit(bea, beaAccount, "100.00");
+        UUID key = UUID.randomUUID();
+        transfer(asCustomer(bea), key, beaAccount, anaAccount, "5.00", null).andExpect(status().isCreated());
+
+        transfer(asCustomer(ana), key, anaAccount, beaAccount, "30.00", null).andExpect(status().isCreated());
+
+        assertThat(transferRepository.count()).isEqualTo(2);
+        assertThat(balanceOf(anaAccount)).isEqualByComparingTo("75.00");
+        assertThat(balanceOf(beaAccount)).isEqualByComparingTo("125.00");
+    }
+
     @Test
     void transfer_moreThanTheBalance_returns422ChangesNothingAndAnnouncesNothing() throws Exception {
         long ana = registerCustomer();
