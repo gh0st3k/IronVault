@@ -53,7 +53,10 @@ uses its own, and nobody can log in as Ana, Bruno, Carla or the administrator.
 2. The same passwords for `demo.http`: copy `docs/http-client.env.json` to
    `docs/http-client.private.env.json` (git ignores it), write the two new passwords there, and pick the
    environment `demo`. The windows A, B and C log in with them too.
-3. Open the tunnel and check it from a phone on mobile data, not on the laptop's network:
+3. Open the tunnel before the class, at least 20 minutes ahead, and check it from a phone on mobile data and
+   from the laptop. Right after it opens, the laptop's own DNS may still say for about 15 minutes that the
+   name does not exist, because it remembers the answer from while the tunnel was closed (rehearsal of 8 Dec,
+   10:10); phones on mobile data see it at once:
 
    ```
    tailscale funnel --bg 4200
