@@ -115,7 +115,7 @@
   }
 }
 
-// A brass dot when something new arrived
+// A blue dot when something new arrived
 .bell-dot {
   position: absolute;
   inset-block-start: 0;
@@ -124,5 +124,5 @@
   height: 0.625rem;
   border: 2px solid var(--iv-color-iron);
   border-radius: 50%;
-  background: var(--iv-color-brass-bright);
+  background: var(--iv-color-blue-bright);
 }

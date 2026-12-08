@@ -22,7 +22,7 @@
 // A blocked card is still there but not usable; a cancelled one is gone for good. The text is never
 // dimmed (it would fall below the AA contrast): the state shows in the chip, the border and the ground
 .card[data-status='BLOCKED'] {
-  border: 2px dashed var(--iv-color-brass-bright);
+  border: 2px dashed var(--iv-color-blue-bright);
 }
 
 .card[data-status='CANCELLED'] {
@@ -57,7 +57,7 @@
   inline-size: 2.5rem;
   block-size: 1.75rem;
   border-radius: var(--iv-space-1);
-  background: linear-gradient(135deg, var(--iv-color-brass-bright), var(--iv-color-brass));
+  background: linear-gradient(135deg, var(--iv-color-blue-bright), var(--iv-color-blue));
 }
 
 .number {

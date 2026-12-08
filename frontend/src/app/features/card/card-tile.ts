@@ -8,7 +8,7 @@ import {
   lastFour,
 } from './models';
 
-// A card as it looks in a wallet: iron with a brass chip, the masked number large, the expiry and the
+// A card as it looks in a wallet: iron with a blue chip, the masked number large, the expiry and the
 // daily limit under it. Only shows: what can be done with the card is up to the page that uses it
 @Component({
   selector: 'iv-card-tile',

@@ -30,7 +30,7 @@ import { Brand } from './brand';
       grid-template-areas: 'panel paper';
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
       min-height: 100dvh;
-      --iv-focus-color: var(--iv-color-brass-bright);
+      --iv-focus-color: var(--iv-color-blue-bright);
     }
 
     .panel {

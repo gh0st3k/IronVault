@@ -18,7 +18,7 @@ describe('PhoneBar', () => {
     expect(page.querySelector('.top')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('puts a brass dot on the bell only when something new arrived', async () => {
+  it('puts a blue dot on the bell only when something new arrived', async () => {
     expect((await open(true)).querySelector('.bell-dot')).not.toBeNull();
     expect((await open(false)).querySelector('.bell-dot')).toBeNull();
   });

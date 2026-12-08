@@ -72,18 +72,19 @@ from a CDN. Both are under the SIL Open Font License 1.1.
 ## Look
 
 IronVault is a bank: people come to it to check what they have and to move it, and they have to trust
-every figure on the screen. The look follows the name. A vault is a heavy iron frame around what matters,
-so the app is an iron frame around a sheet of paper where the money is.
+every figure on the screen. Since 8 Dec the look follows Revolut's: black and white carry the app, and one
+blue is kept for small details. The structure keeps the name: a black frame around a sheet of paper where
+the money is.
 
 ### Color
 
 | Name | Hex | Role |
 |---|---|---|
-| Iron | `#18222D` | The frame: top bar and navigation rail. Blue-black steel, never pure black |
-| Vault blue | `#2B4C72` | Seed of the primary palette: buttons, links, selected states (tone 40, `#406087`) |
-| Brass | `#B8893A` | The only accent: the brand dial, the marker of the current page, focus on the frame |
-| Paper | `#F3F5F7` | Background of the content area, a cool grey |
-| Ink | `#16202B` | Text on paper; Slate `#55606E` for secondary text |
+| Iron | `#000000` | The frame: top bar, navigation rail, the total balance and the dark sections of the landing page. Filled buttons on light ground |
+| White | `#FFFFFF` | Panels, text on the frame, filled buttons on black ground |
+| Blue | `#0666EB` | Revolut's blue, only for details: links, focused fields, focus rings, the marker of the current page, the logo's wheel, the card chip, the dot on the bell. Seed of the primary palette. `#4D94FF` on black |
+| Paper | `#F4F4F5` | Background of the content area, a neutral grey |
+| Ink | `#191C1F` | Text on paper; Slate `#5F6168` for secondary text |
 | Credit | `#1E6B47` | Incoming money only. Red (`#BA1A1A`) is kept for errors and warnings, not for debits |
 
 The Material 3 palettes come from the seeds with the `@angular/material:theme-color` schematic
@@ -117,15 +118,15 @@ wide (960 px and more)                          narrow (down to 360 px)
 |   Notific. |  +-------------------------+  |  |  +----------------------+  |
 |   Profile  |                               |  |                            |
 +------------+-------------------------------+  +----------------------------+
-  brass bar | marks the current page              [=] opens the rail over the page
+   blue bar | marks the current page              [=] opens the rail over the page
 ```
 
 ### Principles
 
 - The frame is iron, the money is paper. The chrome is dark and still; everything a customer reads sits
   on light paper with full contrast.
-- Brass is spent in one place: it says where you are (the dial, the current page, keyboard focus on the
-  frame). It is never decoration and never a button.
+- Blue is spent on details: it says where you are and what you can follow (the wheel, the current page,
+  links, keyboard focus). It is never a button: buttons are black on light ground and white on black.
 - Figures come first. Amounts are right aligned in tabular figures with the currency always shown, IBANs are
   printed in groups of four, cards only as `•••• 1234`.
 - Motion only answers the user: a menu opens, the rail slides in. Nothing moves on its own, and nothing
