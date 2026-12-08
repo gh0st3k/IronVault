@@ -13,7 +13,7 @@ describe('PhoneBar', () => {
     const page = await open(false);
 
     expect(page.querySelector('.clock')?.textContent).toBe('9:41');
-    expect(page.textContent).toContain('IronVault');
+    expect(page.querySelector('iv-brand')?.getAttribute('aria-label')).toBe('IronVault');
     expect(page.querySelector('.bell')).not.toBeNull();
     expect(page.querySelector('.top')?.getAttribute('aria-hidden')).toBe('true');
   });

@@ -25,7 +25,7 @@ describe('CardFan', () => {
     ]);
     for (const card of cards) {
       expect(card.querySelector('.type')?.textContent).toBe('Debit');
-      expect(card.querySelector('.mark')?.textContent).toBe('IronVault');
+      expect(card.querySelector('iv-brand.mark')?.getAttribute('aria-label')).toBe('IronVault');
       expect(card.querySelector('.chip')).not.toBeNull();
     }
   });

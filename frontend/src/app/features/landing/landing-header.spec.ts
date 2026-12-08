@@ -3,11 +3,10 @@ import { provideRouter } from '@angular/router';
 import { LandingHeader } from './landing-header';
 
 describe('LandingHeader', () => {
-  async function open(inputs: { wide: boolean; qr?: string }): Promise<HTMLElement> {
+  async function open(inputs: { wide: boolean }): Promise<HTMLElement> {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(LandingHeader);
     fixture.componentRef.setInput('wide', inputs.wide);
-    fixture.componentRef.setInput('qr', inputs.qr ?? '');
     await fixture.whenStable();
     return fixture.nativeElement;
   }
@@ -18,17 +17,17 @@ describe('LandingHeader', () => {
       ?.getAttribute('href');
   }
 
-  it('on a wide screen links the sections and shows the QR card', async () => {
-    const page = await open({ wide: true, qr: 'data:image/png;base64,AAAA' });
+  // The QR card belongs to the hero, under the bar: the bar holds only the name and the links
+  it('on a wide screen links the sections and the way in, with no QR card', async () => {
+    const page = await open({ wide: true });
 
     expect(link(page, 'Accounts')).toBe('#accounts');
     expect(link(page, 'Cards')).toBe('#cards');
     expect(link(page, 'Security')).toBe('#security');
     expect(link(page, 'For developers')).toBe('#developers');
     expect(link(page, 'Log in')).toBe('/login');
-    expect(page.querySelector('.qr-card')?.textContent).toContain('Try it on your phone');
-    expect(page.querySelector('.qr-card img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
-    expect(link(page, 'Register')).toBeUndefined();
+    expect(link(page, 'Register')).toBe('/register');
+    expect(page.querySelector('.qr-card')).toBeNull();
   });
 
   it('on a phone shows Log in and a Register pill, with no sections and no QR', async () => {

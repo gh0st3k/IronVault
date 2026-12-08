@@ -82,7 +82,7 @@ the money is.
 |---|---|---|
 | Iron | `#000000` | The frame: top bar, navigation rail, the total balance and the dark sections of the landing page. Filled buttons on light ground |
 | White | `#FFFFFF` | Panels, text on the frame, filled buttons on black ground |
-| Blue | `#0666EB` | Revolut's blue, only for details: links, focused fields, focus rings, the marker of the current page, the logo's wheel, the card chip, the dot on the bell. Seed of the primary palette. `#4D94FF` on black |
+| Blue | `#0666EB` | Revolut's blue, only for details: links, focused fields, focus rings, the marker of the current page, the card chip, the dot on the bell. Seed of the primary palette. `#4D94FF` on black |
 | Paper | `#F4F4F5` | Background of the content area, a neutral grey |
 | Ink | `#191C1F` | Text on paper; Slate `#5F6168` for secondary text |
 | Credit | `#1E6B47` | Incoming money only. Red (`#BA1A1A`) is kept for errors and warnings, not for debits |
@@ -100,6 +100,13 @@ and its `0`/`O` and `1`/`l`/`I` are easy to tell apart in an IBAN or a reference
 for labels, navigation and buttons, 600 for amounts, 700 for headings.
 Scale in rem: 0.75, 0.875, 1, 1.25, 1.5, 2. Sentence case everywhere, no capital-letter labels.
 
+### The mark
+
+The wordmark is the name in Inter bold with the vault wheel as its o (`shared/brand.ts`): the wheel is drawn at
+the size of Inter's o and stands on the baseline, so the name reads as one word, and screen readers hear
+"IronVault". Wheel and letters take the text color of their ground: white on the frame, ink on paper. The
+wheel alone is the favicon, white on a black tile, and sits in the middle of the landing page's QR code.
+
 ### Layout
 
 The frame is L-shaped: the iron top bar with the name and the user menu, and an iron rail with the six
@@ -109,7 +116,7 @@ folds away behind a menu button and opens over the content.
 ```
 wide (960 px and more)                          narrow (down to 360 px)
 +--------------------------------------------+  +----------------------------+
-| (o) IronVault                       [ HG ] |  | [=] (o) IronVault   [ HG ] |
+| Ir(o)nVault                         [ HG ] |  | [=] Ir(o)nVault     [ HG ] |
 +------------+-------------------------------+  +----------------------------+
 | | Accounts |  Accounts                     |  |  Accounts                  |
 |   Cards    |                               |  |                            |
@@ -125,8 +132,8 @@ wide (960 px and more)                          narrow (down to 360 px)
 
 - The frame is iron, the money is paper. The chrome is dark and still; everything a customer reads sits
   on light paper with full contrast.
-- Blue is spent on details: it says where you are and what you can follow (the wheel, the current page,
-  links, keyboard focus). It is never a button: buttons are black on light ground and white on black.
+- Blue is spent on details: it says where you are and what you can follow (the current page, links,
+  keyboard focus). It is never a button: buttons are black on light ground and white on black.
 - Figures come first. Amounts are right aligned in tabular figures with the currency always shown, IBANs are
   printed in groups of four, cards only as `•••• 1234`.
 - Motion only answers the user: a menu opens, the rail slides in. Nothing moves on its own, and nothing

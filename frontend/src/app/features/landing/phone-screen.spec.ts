@@ -15,7 +15,7 @@ describe('PhoneScreen', () => {
     const page = await open('send');
 
     expect(page.querySelector('.clock')?.textContent).toBe('9:41');
-    expect(page.querySelector('.app-bar')?.textContent).toContain('IronVault');
+    expect(page.querySelector('.app-bar iv-brand')?.getAttribute('aria-label')).toBe('IronVault');
     expect(page.querySelectorAll('.account')).toHaveLength(3);
     expect(active(page)?.querySelector('.account-type')?.textContent).toBe('Current account · EUR');
   });

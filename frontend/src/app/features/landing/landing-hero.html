@@ -6,13 +6,19 @@
     </video>
   }
 
-  <div class="copy">
-    <h1>
-      <span class="line">Every euro,</span>{{ ' ' }}<span class="line">accounted for.</span>
-    </h1>
-    <div class="cta">
-      <a class="iv-pill iv-pill--white" routerLink="/register">Get €1,000 to start</a>
-      <a class="log-in" routerLink="/login">Log in</a>
+  <div class="foot">
+    <div class="copy">
+      <h1>
+        <span class="line">Every euro,</span>{{ ' ' }}<span class="line">accounted for.</span>
+      </h1>
+      <div class="cta">
+        <a class="iv-pill iv-pill--white" routerLink="/register">Get €1,000 to start</a>
+        <a class="log-in" routerLink="/login">Log in</a>
+      </div>
     </div>
+
+    @if (wide()) {
+      <iv-qr-card [qr]="qr()" />
+    }
   </div>
 </section>

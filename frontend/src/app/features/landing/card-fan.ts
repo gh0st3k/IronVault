@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { Brand } from '../../shared/brand';
 
 type CardTone = 'iron' | 'blue' | 'white';
 
@@ -13,6 +14,7 @@ interface FanCard {
 // the media block carries one description
 @Component({
   selector: 'iv-card-fan',
+  imports: [Brand],
   templateUrl: './card-fan.html',
   styleUrl: './card-fan.scss',
 })

@@ -48,9 +48,9 @@
   font-size: max(2.6cqw, var(--iv-font-size-xs));
 }
 
+// The wordmark printed on the card, at the card's own type size
 .mark {
-  font-weight: var(--iv-font-weight-bold);
-  letter-spacing: -0.01em;
+  font-size: inherit;
 }
 
 .chip {

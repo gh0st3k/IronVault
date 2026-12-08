@@ -22,24 +22,6 @@
   text-decoration: none;
 }
 
-.qr-card {
+iv-qr-card {
   flex: none;
-  padding: var(--iv-space-5);
-  border-radius: var(--iv-radius-media);
-  background: var(--iv-color-surface);
-  text-align: center;
-
-  img,
-  .qr-wait {
-    display: block;
-    width: var(--iv-qr-large);
-    height: var(--iv-qr-large);
-    margin-inline: auto;
-  }
-
-  p {
-    margin: var(--iv-space-4) 0 0;
-    font-size: var(--iv-font-size-sm);
-    font-weight: var(--iv-font-weight-strong);
-  }
 }
