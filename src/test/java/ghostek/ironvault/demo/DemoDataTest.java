@@ -102,6 +102,17 @@ class DemoDataTest {
                 """, Long.class)).isZero();
     }
 
+    // The audit lines are written after the commit with the current time: the loader dates them like their transfer
+    @Test
+    void demo_auditLinesCarryTheDatesOfTheirTransfers() {
+        long transfers = jdbc.queryForObject("select count(*) from transfers", Long.class);
+        assertThat(jdbc.queryForObject("select count(*) from audit_log", Long.class)).isEqualTo(transfers);
+        assertThat(jdbc.queryForObject("""
+                select count(*) from audit_log a join transfers r on r.id = a.transfer_id
+                where a.completed_at <> r.created_at or a.recorded_at <> r.created_at
+                """, Long.class)).isZero();
+    }
+
     // Without DEMO_PASSWORD the logins in the README work
     @Test
     void demo_withoutDemoPassword_customersLogInWithTheReadmePassword() throws Exception {
