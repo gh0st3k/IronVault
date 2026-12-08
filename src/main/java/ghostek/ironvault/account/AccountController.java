@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -54,12 +55,21 @@ public class AccountController {
     // POST /api/customers/{customerId}/accounts: the account belongs to that customer.
     // @Valid answers 400 before the service runs if type or currency is missing.
     // @JsonView on the method picks which fields of the body Jackson writes: here the full detail
+    // The request body is described in @Operation with the swagger @RequestBody, written in full because Spring's
+    // @RequestBody on the parameter has the same name. @ExampleObject puts a whole example body in the docs
     @Operation(summary = "Open an account",
-            description = "Opens a CHECKING or SAVINGS account in EUR, USD or GBP for the customer, with a new IBAN and a zero balance. The customer themselves or an admin.")
+            description = "Opens a CHECKING or SAVINGS account in EUR, USD or GBP for the customer, with a new IBAN and a zero balance. The customer themselves or an admin.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+                    mediaType = "application/json", schema = @Schema(implementation = AccountRequest.class),
+                    examples = @ExampleObject(name = "checkingInEur", summary = "A checking account in euros", value = """
+                            {"type": "CHECKING", "currency": "EUR"}"""))))
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Account opened. Location points to it",
                     headers = @Header(name = "Location", description = "URL of the account, /api/accounts/{iban}"),
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = AccountResponse.class))),
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = AccountResponse.class),
+                            examples = @ExampleObject(name = "opened", summary = "A new account, empty and active", value = """
+                                    {"iban": "ES8099990001450000000001", "type": "CHECKING", "currency": "EUR", "balance": 0,
+                                     "status": "ACTIVE", "createdAt": "2026-12-08T15:57:10Z", "customerId": 1}"""))),
             @ApiResponse(responseCode = "400", description = "Missing type or currency, or a value that is not one of them",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
@@ -200,12 +210,20 @@ public class AccountController {
     // PUT /api/accounts/{iban}/status: an admin freezes or unfreezes the account. 200 with the detail view.
     // @Valid answers 400 if status is missing, and Jackson answers 400 for a value that is not an AccountStatus
     @Operation(summary = "Freeze or unfreeze an account",
-            description = "Admin only, not even the owner. FROZEN keeps the balance and refuses deposits, withdrawals, transfers in and out and new cards with 409 until it is ACTIVE again. The same status again is 200 and changes nothing.")
+            description = "Admin only, not even the owner. FROZEN keeps the balance and refuses deposits, withdrawals, transfers in and out and new cards with 409 until it is ACTIVE again. The same status again is 200 and changes nothing.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+                    mediaType = "application/json", schema = @Schema(implementation = AccountStatusRequest.class),
+                    examples = @ExampleObject(name = "freeze", summary = "Freeze the account", value = """
+                            {"status": "FROZEN"}"""))))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The account with its new status (detail view)",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = AccountResponse.class))),
             @ApiResponse(responseCode = "400", description = "Missing or unknown status, or CLOSED (closing is the DELETE)",
-                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class),
+                            examples = @ExampleObject(name = "closedByStatus", summary = "CLOSED in the body", value = """
+                                    {"title": "Invalid input", "status": 400,
+                                     "detail": "An account is closed with DELETE /api/accounts/{iban}, not with a status",
+                                     "instance": "/api/accounts/ES8099990001450000000001/status"}"""))),
             @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "The caller is not an admin",
@@ -236,7 +254,16 @@ public class AccountController {
             @ApiResponse(responseCode = "404", description = "No account with that IBAN (admin only sees this)",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "409", description = "The balance is not zero, or the account is frozen",
-                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class),
+                            examples = {
+                                    @ExampleObject(name = "hasABalance", summary = "Money still in the account", value = """
+                                            {"title": "Business rule violated", "status": 409,
+                                             "detail": "Account ES8099990001450000000001 has a balance and cannot be closed",
+                                             "instance": "/api/accounts/ES8099990001450000000001"}"""),
+                                    @ExampleObject(name = "frozen", summary = "A frozen account", value = """
+                                            {"title": "Business rule violated", "status": 409,
+                                             "detail": "Account ES8099990001450000000001 is frozen and cannot be closed",
+                                             "instance": "/api/accounts/ES8099990001450000000001"}""")}))
     })
     @DeleteMapping("/accounts/{iban}")
     public ResponseEntity<Void> close(
