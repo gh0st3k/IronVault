@@ -29,7 +29,7 @@ export interface ConfirmData {
     <mat-dialog-content>
       <p>{{ data.message }}</p>
     </mat-dialog-content>
-    <mat-dialog-actions align="end">
+    <mat-dialog-actions class="iv-actions">
       <button matButton type="button" [mat-dialog-close]="false">{{ data.dismiss ?? 'Cancel' }}</button>
       <button matButton="filled" type="button" [mat-dialog-close]="true">{{ data.confirm }}</button>
     </mat-dialog-actions>

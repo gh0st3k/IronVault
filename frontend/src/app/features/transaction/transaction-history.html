@@ -15,8 +15,8 @@
       <a matButton="outlined" routerLink="/accounts">Go to your accounts</a>
     </section>
   } @else {
-    <div class="filters">
-      <mat-form-field appearance="outline" class="account" subscriptSizing="dynamic">
+    <div class="filters iv-on-paper">
+      <mat-form-field class="account" subscriptSizing="dynamic">
         <mat-label>Account</mat-label>
         <mat-select [formField]="filterForm.iban">
           @for (account of accounts.value(); track account.iban) {
@@ -30,7 +30,7 @@
         </mat-select>
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="type" subscriptSizing="dynamic">
+      <mat-form-field class="type" subscriptSizing="dynamic">
         <mat-label>Type</mat-label>
         <mat-select [formField]="filterForm.type">
           <mat-option value="">All types</mat-option>
@@ -40,7 +40,7 @@
         </mat-select>
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="description" subscriptSizing="dynamic">
+      <mat-form-field class="description" subscriptSizing="dynamic">
         <mat-label>Description contains</mat-label>
         <input matInput type="search" autocomplete="off" [formField]="filterForm.description" />
       </mat-form-field>

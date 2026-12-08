@@ -5,9 +5,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
+import { MatButtonToggleGroupHarness } from '@angular/material/button-toggle/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
-import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -242,11 +242,14 @@ describe('AccountList', () => {
       await (await screen.getHarness(MatButtonHarness.with({ text: /Open an account/ }))).click();
     });
 
-    async function choose(label: string, option: string | RegExp): Promise<void> {
+    // Type and currency are segments, each group labelled by the words above it
+    async function choose(label: string, option: string): Promise<void> {
       const dialog = await screen.getHarness(MatDialogHarness);
-      const select = await dialog.getHarness(MatSelectHarness.with({ selector: `[aria-label="${label}"]` }));
-      await select.open();
-      await select.clickOptions({ text: option });
+      const labelId = label === 'Type' ? 'account-type-label' : 'account-currency-label';
+      const group = await dialog.getHarness(
+        MatButtonToggleGroupHarness.with({ selector: `[aria-labelledby="${labelId}"]` }),
+      );
+      await (await group.getToggles({ text: option }))[0].check();
     }
 
     async function pressOpen(): Promise<void> {
@@ -256,7 +259,7 @@ describe('AccountList', () => {
 
     it('posts the type and currency, then reloads the list and names the new IBAN', async () => {
       await choose('Type', 'Savings');
-      await choose('Currency', /USD/);
+      await choose('Currency', 'USD');
       await pressOpen();
 
       const request = backend.expectOne(ACCOUNTS_URL);
@@ -273,6 +276,15 @@ describe('AccountList', () => {
       expect(rows().length).toBe(1);
       const snackBar = await screen.getHarness(MatSnackBarHarness);
       expect(await snackBar.getMessage()).toContain('ES80 9999 0001 4500 0000 0001');
+    });
+
+    it('names the chosen currency under its segments', async () => {
+      const hint = () => document.querySelector('#account-currency-hint')?.textContent?.trim();
+      expect(hint()).toBe('EUR, euro');
+
+      await choose('Currency', 'GBP');
+
+      expect(hint()).toContain('GBP');
     });
 
     it('opens a checking account in euros unless the customer chooses otherwise', async () => {

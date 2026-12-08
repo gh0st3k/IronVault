@@ -45,25 +45,27 @@
       </p>
     }
 
-    <mat-form-field appearance="outline">
+    <mat-form-field>
       <mat-label>Email</mat-label>
       <input
         matInput
         class="email"
         type="email"
         autocomplete="email"
+        autocapitalize="off"
+        spellcheck="false"
         [formField]="contactForm.email"
       />
       <mat-error>{{ contactForm.email().errors()[0]?.message }}</mat-error>
     </mat-form-field>
 
-    <mat-form-field appearance="outline">
+    <mat-form-field>
       <mat-label>Phone</mat-label>
       <input matInput class="phone" type="tel" autocomplete="tel" [formField]="contactForm.phone" />
       <mat-error>{{ contactForm.phone().errors()[0]?.message }}</mat-error>
     </mat-form-field>
 
-    <mat-form-field appearance="outline">
+    <mat-form-field>
       <mat-label>Address</mat-label>
       <input
         matInput
@@ -74,9 +76,18 @@
       <mat-error>{{ contactForm.address().errors()[0]?.message }}</mat-error>
     </mat-form-field>
 
-    <div class="actions">
-      <button matButton="filled" type="submit" [disabled]="!changed() || saving() || customer.isLoading()">
-        Save changes
+    <div class="iv-actions">
+      <button
+        matButton="filled"
+        type="submit"
+        [disabled]="!changed() || saving() || customer.isLoading()"
+      >
+        @if (saving()) {
+          <span class="iv-spinner" aria-hidden="true"></span>
+          Saving
+        } @else {
+          Save changes
+        }
       </button>
     </div>
   </form>

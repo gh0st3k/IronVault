@@ -3,7 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -32,6 +32,7 @@ describe('MovementDialog', () => {
   let backend: HttpTestingController;
   let screen: HarnessLoader;
   let closedWith: TransactionResponse | undefined;
+  let fixture: ComponentFixture<Host>;
 
   function open(kind: MovementData['kind'], balance?: number): void {
     TestBed.configureTestingModule({
@@ -42,7 +43,7 @@ describe('MovementDialog', () => {
       ],
     });
     backend = TestBed.inject(HttpTestingController);
-    const fixture = TestBed.createComponent(Host);
+    fixture = TestBed.createComponent(Host);
     screen = TestbedHarnessEnvironment.documentRootLoader(fixture);
     closedWith = undefined;
     TestBed.inject(MatDialog)
@@ -54,6 +55,14 @@ describe('MovementDialog', () => {
   }
 
   afterEach(() => backend.verify());
+
+  // A response reaches the dialog through promises, and the view renders it on a later tick: one macrotask lets
+  // the promises finish, then whenStable waits for the rendering they scheduled. A single tick alone raced on
+  // a slow machine
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+  }
 
   // The amount field is the app's own control, not a Material input: typed like a browser does
   async function fillIn(amount: string, description = ''): Promise<void> {
@@ -84,7 +93,7 @@ describe('MovementDialog', () => {
     const request = backend.expectOne(`/api/accounts/${IBAN}/deposits`);
     expect(request.request.body).toEqual({ amount: 100, description: 'Salary' });
     request.flush(DEPOSIT, { status: 201, statusText: 'Created' });
-    await new Promise((resolve) => setTimeout(resolve));
+    await settle();
 
     expect(closedWith).toEqual(DEPOSIT);
   });
@@ -103,7 +112,7 @@ describe('MovementDialog', () => {
     expect(await screen.getAllHarnesses(MatDialogHarness)).toHaveLength(1);
 
     request.flush(DEPOSIT, { status: 201, statusText: 'Created' });
-    await new Promise((resolve) => setTimeout(resolve));
+    await settle();
     expect(closedWith).toEqual(DEPOSIT);
   });
 
@@ -118,7 +127,7 @@ describe('MovementDialog', () => {
         { title: 'Account not active', status: 409, detail: 'The account is frozen' },
         { status: 409, statusText: 'Conflict' },
       );
-    await new Promise((resolve) => setTimeout(resolve));
+    await settle();
     await (await screen.getHarness(MatDialogHarness)).close();
 
     expect(await screen.getAllHarnesses(MatDialogHarness)).toHaveLength(0);
@@ -166,7 +175,7 @@ describe('MovementDialog', () => {
       },
       { status: 422, statusText: 'Unprocessable Content' },
     );
-    await new Promise((resolve) => setTimeout(resolve));
+    await settle();
 
     const error = document.querySelector('iv-amount-field .error')?.textContent ?? '';
     expect(error).toContain('does not have enough money for this movement');
@@ -187,7 +196,7 @@ describe('MovementDialog', () => {
         { title: 'Account not active', status: 409, detail: 'The account is frozen' },
         { status: 409, statusText: 'Conflict' },
       );
-    await new Promise((resolve) => setTimeout(resolve));
+    await settle();
 
     expect(document.querySelector('[role="alert"]')?.textContent).toContain(
       'The account is frozen',
@@ -206,6 +215,6 @@ describe('MovementDialog', () => {
     backend
       .expectOne(`/api/accounts/${IBAN}/deposits`)
       .flush(DEPOSIT, { status: 201, statusText: 'Created' });
-    await new Promise((resolve) => setTimeout(resolve));
+    await settle();
   });
 });

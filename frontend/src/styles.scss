@@ -287,6 +287,20 @@ html {
   );
 }
 
+// On a phone a dialog keeps the side margins of a page's sheet there, so a whole IBAN fits its field
+@media (max-width: 37.49em) {
+  html {
+    @include mat.dialog-overrides(
+      (
+        headline-padding: var(--iv-space-5) var(--iv-space-5) var(--iv-space-2),
+        content-padding: var(--iv-space-2) var(--iv-space-5),
+        with-actions-content-padding: var(--iv-space-2) var(--iv-space-5) 0,
+        actions-padding: var(--iv-space-5),
+      )
+    );
+  }
+}
+
 html,
 body {
   height: 100%;
@@ -411,6 +425,16 @@ h3 {
 
 .mat-mdc-form-field.mat-form-field-invalid .mdc-text-field--filled {
   box-shadow: inset 0 0 0 var(--iv-focus-width) var(--mat-sys-error);
+}
+
+// Fields that sit on the grey page instead of a white sheet, like the filters over a list: a grey
+// well would not show there, so theirs is white
+.iv-on-paper {
+  @include mat.form-field-overrides(
+    (
+      filled-container-color: var(--iv-color-surface),
+    )
+  );
 }
 
 // A help line or an error longer than the well wraps under it instead of running into the next field:

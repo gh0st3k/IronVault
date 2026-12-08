@@ -328,8 +328,11 @@ describe('AccountStandingOrders', () => {
     async function setUp(created: StandingOrderResponse): Promise<void> {
       await (await button(/New standing order/)).click();
       const dialog = await openDialog();
-      await (await dialog.getHarness(MatInputHarness.with({ selector: '.to-iban' }))).setValue(BRUNO);
-      await (await dialog.getHarness(MatInputHarness.with({ selector: '.amount' }))).setValue('15');
+      await (await dialog.getHarness(MatInputHarness.with({ selector: '.to-iban input' }))).setValue(BRUNO);
+      // The amount field is the app's own control, not a Material input: typed like a browser does
+      const amount = document.querySelector<HTMLInputElement>('iv-amount-field input')!;
+      amount.value = '15';
+      amount.dispatchEvent(new Event('input'));
       await (await dialog.getHarness(MatButtonHarness.with({ text: 'Set up' }))).click();
       const request = backend.expectOne(URL);
       expect(request.request.method).toBe('POST');
@@ -389,8 +392,8 @@ describe('AccountStandingOrders', () => {
       await settle();
       const form = document.querySelector<HTMLElement>('mat-dialog-container')!;
       for (const [field, value] of [
-        ['.to-iban', BRUNO],
-        ['.amount', '15'],
+        ['.to-iban input', BRUNO],
+        ['iv-amount-field input', '15'],
       ]) {
         const input = form.querySelector<HTMLInputElement>(field)!;
         input.value = value;
