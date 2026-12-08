@@ -5,9 +5,9 @@ export type DocumentType = 'DNI' | 'NIE' | 'PASSPORT';
 export const DOCUMENT_TYPES: readonly DocumentType[] = ['DNI', 'NIE', 'PASSPORT'];
 
 export const DOCUMENT_TYPE_LABELS: Readonly<Record<DocumentType, string>> = {
-  DNI: 'DNI, Spanish identity card',
-  NIE: 'NIE, foreigner identity number',
-  PASSPORT: 'Passport',
+  DNI: $localize`:@@document.dni:DNI, Spanish identity card`,
+  NIE: $localize`:@@document.nie:NIE, foreigner identity number`,
+  PASSPORT: $localize`:@@document.passport:Passport`,
 };
 
 // The body of POST /api/customers. birthDate is an ISO date (yyyy-mm-dd); the second surname is the

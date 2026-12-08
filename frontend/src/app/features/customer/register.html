@@ -1,7 +1,7 @@
 <iv-guest-frame>
   <!-- Enter in any field presses the step's main button: Continue, or Create account at the end -->
   <form class="card" novalidate (submit)="$event.preventDefault(); continue()">
-    <h1 class="eyebrow">Open your IronVault account</h1>
+    <h1 class="eyebrow" i18n="@@register.eyebrow">Open your IronVault account</h1>
     <iv-step-progress [current]="stepIndex() + 1" [total]="steps.length" />
     <h2 #heading class="step-title" tabindex="-1">{{ step().title }}</h2>
     <p class="iv-lead">{{ step().lead }}</p>
@@ -28,7 +28,9 @@
     @switch (step().id) {
       @case ('document') {
         <div class="choice">
-          <span id="document-type-label" class="choice-label">Document type</span>
+          <span id="document-type-label" class="choice-label" i18n="@@register.documentType"
+            >Document type</span
+          >
           <mat-button-toggle-group
             hideSingleSelectionIndicator
             aria-labelledby="document-type-label"
@@ -51,20 +53,20 @@
 
         @if (!registerForm.documentCountry().hidden()) {
           <mat-form-field>
-            <mat-label>Issuing country</mat-label>
+            <mat-label i18n="@@register.country">Issuing country</mat-label>
             <input
               matInput
               autocomplete="off"
               autocapitalize="characters"
               [formField]="registerForm.documentCountry"
             />
-            <mat-hint>2 letters, such as PT</mat-hint>
+            <mat-hint i18n="@@register.country.hint">2 letters, such as PT</mat-hint>
             <mat-error>{{ registerForm.documentCountry().errors()[0]?.message }}</mat-error>
           </mat-form-field>
         }
 
         <mat-form-field>
-          <mat-label>Document number</mat-label>
+          <mat-label i18n="@@register.documentNumber">Document number</mat-label>
           <input
             matInput
             autocomplete="off"
@@ -78,25 +80,25 @@
 
       @case ('about') {
         <mat-form-field>
-          <mat-label>First name</mat-label>
+          <mat-label i18n="@@register.firstName">First name</mat-label>
           <input matInput autocomplete="given-name" [formField]="registerForm.firstName" />
           <mat-error>{{ registerForm.firstName().errors()[0]?.message }}</mat-error>
         </mat-form-field>
 
         <mat-form-field>
-          <mat-label>First surname</mat-label>
+          <mat-label i18n="@@register.firstSurname">First surname</mat-label>
           <input matInput autocomplete="family-name" [formField]="registerForm.firstSurname" />
           <mat-error>{{ registerForm.firstSurname().errors()[0]?.message }}</mat-error>
         </mat-form-field>
 
         <mat-form-field>
-          <mat-label>Second surname (optional)</mat-label>
+          <mat-label i18n="@@register.secondSurname">Second surname (optional)</mat-label>
           <input matInput autocomplete="off" [formField]="registerForm.secondSurname" />
           <mat-error>{{ registerForm.secondSurname().errors()[0]?.message }}</mat-error>
         </mat-form-field>
 
         <mat-form-field>
-          <mat-label>Date of birth</mat-label>
+          <mat-label i18n="@@register.birthDate">Date of birth</mat-label>
           <input
             matInput
             type="date"
@@ -110,7 +112,7 @@
 
       @case ('contact') {
         <mat-form-field>
-          <mat-label>Email</mat-label>
+          <mat-label i18n="@@form.email">Email</mat-label>
           <input
             matInput
             type="email"
@@ -119,18 +121,18 @@
             spellcheck="false"
             [formField]="registerForm.email"
           />
-          <mat-hint>You log in with it</mat-hint>
+          <mat-hint i18n="@@register.email.hint">You log in with it</mat-hint>
           <mat-error>{{ registerForm.email().errors()[0]?.message }}</mat-error>
         </mat-form-field>
 
         <mat-form-field>
-          <mat-label>Phone</mat-label>
+          <mat-label i18n="@@form.phone">Phone</mat-label>
           <input matInput type="tel" autocomplete="tel" [formField]="registerForm.phone" />
           <mat-error>{{ registerForm.phone().errors()[0]?.message }}</mat-error>
         </mat-form-field>
 
         <mat-form-field>
-          <mat-label>Address</mat-label>
+          <mat-label i18n="@@form.address">Address</mat-label>
           <input matInput autocomplete="street-address" [formField]="registerForm.address" />
           <mat-error>{{ registerForm.address().errors()[0]?.message }}</mat-error>
         </mat-form-field>
@@ -143,6 +145,7 @@
           [formField]="registerForm.password"
         />
         <iv-password-field
+          i18n-label="@@register.password.repeat"
           label="Repeat the password"
           autocomplete="new-password"
           [formField]="registerForm.confirmPassword"
@@ -153,7 +156,7 @@
         @let details = registerForm().value();
         <div class="review">
           <section>
-            <h3>Identity document</h3>
+            <h3 i18n="@@register.review.document">Identity document</h3>
             <p>
               {{ documentTypeLabels[details.documentType] }}
               @if (details.documentType === 'PASSPORT') {
@@ -164,36 +167,61 @@
             <button
               matButton
               type="button"
+              i18n-aria-label="@@register.review.editDocument"
               aria-label="Edit identity document"
+              i18n="@@register.review.edit"
               (click)="edit('document')"
             >
               Edit
             </button>
           </section>
           <section>
-            <h3>About you</h3>
+            <h3 i18n="@@register.step.about">About you</h3>
             <p>{{ details.firstName }} {{ details.firstSurname }} {{ details.secondSurname }}</p>
-            <p>Born {{ details.birthDate | date: 'longDate' }}</p>
-            <button matButton type="button" aria-label="Edit about you" (click)="edit('about')">
+            <p i18n="@@register.review.born">Born {{ details.birthDate | date: 'longDate' }}</p>
+            <button
+              matButton
+              type="button"
+              i18n-aria-label="@@register.review.editAbout"
+              aria-label="Edit about you"
+              i18n="@@register.review.edit"
+              (click)="edit('about')"
+            >
               Edit
             </button>
           </section>
           <section>
-            <h3>Contact</h3>
+            <h3 i18n="@@register.review.contact">Contact</h3>
             <p>{{ details.email }}</p>
             <p>{{ details.phone }}</p>
             <p>{{ details.address }}</p>
-            <button matButton type="button" aria-label="Edit contact" (click)="edit('contact')">
+            <button
+              matButton
+              type="button"
+              i18n-aria-label="@@register.review.editContact"
+              aria-label="Edit contact"
+              i18n="@@register.review.edit"
+              (click)="edit('contact')"
+            >
               Edit
             </button>
           </section>
           <section>
-            <h3>Password</h3>
+            <h3 i18n="@@password.label">Password</h3>
             <p>
               <span aria-hidden="true">••••••••</span>
-              <span class="cdk-visually-hidden">Chosen, not shown</span>
+              <span class="cdk-visually-hidden" i18n="@@register.review.passwordHidden"
+                >Chosen, not shown</span
+              >
             </p>
-            <button matButton type="button" aria-label="Edit password" (click)="edit('password')">
+            <button
+              matButton
+              type="button"
+              i18n-aria-label="@@register.review.editPassword"
+              aria-label="Edit password"
+              i18n="@@register.review.edit"
+              (click)="edit('password')"
+            >
               Edit
             </button>
           </section>
@@ -203,7 +231,7 @@
 
     <div class="iv-actions">
       @if (stepIndex() > 0) {
-        <button matButton type="button" (click)="back()">Back</button>
+        <button matButton type="button" (click)="back()" i18n="@@form.back">Back</button>
       }
       <!-- Not disabled while it waits: a disabled button drops the focus, and submit ignores a
            second press by itself -->
@@ -213,16 +241,18 @@
         [attr.aria-disabled]="registerForm().submitting() || null"
       >
         @if (step().id !== 'review') {
-          Continue
+          <ng-container i18n="@@form.continue">Continue</ng-container>
         } @else if (registerForm().submitting()) {
           <span class="iv-spinner" aria-hidden="true"></span>
-          Creating your account
+          <ng-container i18n="@@register.submitting">Creating your account</ng-container>
         } @else {
-          Create account
+          <ng-container i18n="@@register.submit">Create account</ng-container>
         }
       </button>
     </div>
 
-    <p class="switch">Already a customer? <a routerLink="/login">Log in</a></p>
+    <p class="switch" i18n="@@register.switch">
+      Already a customer? <a routerLink="/login">Log in</a>
+    </p>
   </form>
 </iv-guest-frame>

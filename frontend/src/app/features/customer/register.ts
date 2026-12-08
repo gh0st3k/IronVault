@@ -69,41 +69,41 @@ interface Step {
 const STEPS: readonly Step[] = [
   {
     id: 'document',
-    title: 'Your identity document',
-    lead: 'The bank needs it to know who opens the account.',
+    title: $localize`:@@register.step.document:Your identity document`,
+    lead: $localize`:@@register.step.document.lead:The bank needs it to know who opens the account.`,
     fields: ['documentType', 'documentCountry', 'documentNumber'],
   },
   {
     id: 'about',
-    title: 'About you',
-    lead: 'As written on your document.',
+    title: $localize`:@@register.step.about:About you`,
+    lead: $localize`:@@register.step.about.lead:As written on your document.`,
     fields: ['firstName', 'firstSurname', 'secondSurname', 'birthDate'],
   },
   {
     id: 'contact',
-    title: 'How we reach you',
-    lead: 'You log in with this email.',
+    title: $localize`:@@register.step.contact:How we reach you`,
+    lead: $localize`:@@register.step.contact.lead:You log in with this email.`,
     fields: ['email', 'phone', 'address'],
   },
   {
     id: 'password',
-    title: 'Choose a password',
-    lead: 'With your email, it opens your account.',
+    title: $localize`:@@register.step.password:Choose a password`,
+    lead: $localize`:@@register.step.password.lead:With your email, it opens your account.`,
     fields: ['password', 'confirmPassword'],
   },
   {
     id: 'review',
-    title: 'Check your details',
-    lead: 'Nothing is sent until you create the account.',
+    title: $localize`:@@register.step.review:Check your details`,
+    lead: $localize`:@@register.step.review.lead:Nothing is sent until you create the account.`,
     fields: [],
   },
 ];
 
 // What each document is, under the segments, which only show its short name
 const DOCUMENT_TYPE_HINTS: Readonly<Record<DocumentType, string>> = {
-  DNI: 'Spanish identity card',
-  NIE: 'Foreigner identity number',
-  PASSPORT: 'Issued by any country',
+  DNI: $localize`:@@register.hint.dni:Spanish identity card`,
+  NIE: $localize`:@@register.hint.nie:Foreigner identity number`,
+  PASSPORT: $localize`:@@register.hint.passport:Issued by any country`,
 };
 
 // The rules of CustomerRequest for a password, listed under the field while it is typed
@@ -152,7 +152,7 @@ export class Register {
   protected readonly today = today();
   protected readonly documentTypes = DOCUMENT_TYPES.map((type) => ({
     type,
-    label: type === 'PASSPORT' ? 'Passport' : type,
+    label: type === 'PASSPORT' ? $localize`:@@document.passport:Passport` : type,
   }));
   protected readonly documentTypeLabels = DOCUMENT_TYPE_LABELS;
   protected readonly documentTypeHints = DOCUMENT_TYPE_HINTS;
@@ -354,7 +354,9 @@ export class Register {
       await this.session.login({ email: request.email, password: request.password });
     } catch {
       // The account exists, and registering again would be refused: the login page says so
-      this.session.leaveNotice('Your account was created. Log in to continue.');
+      this.session.leaveNotice(
+        $localize`:@@register.created:Your account was created. Log in to continue.`,
+      );
       await this.router.navigateByUrl('/login');
       return undefined;
     }
