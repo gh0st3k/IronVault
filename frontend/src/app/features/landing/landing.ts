@@ -15,7 +15,7 @@ import { StatementSheet } from './statement-sheet';
 const WIDE_SCREEN = '(min-width: 56.25em)';
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
-// Pixels of the QR image itself; the header and the closing section draw it smaller
+// Pixels of the QR image itself; the hero and the closing section draw it smaller
 const QR_PIXELS = 352;
 
 // A signal that follows a media query while the component lives

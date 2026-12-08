@@ -5,28 +5,23 @@
 
 .bar {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--iv-space-7);
   padding: var(--iv-space-5) var(--iv-landing-margin) 0;
   color: var(--iv-color-on-media);
 }
 
-// The links share the wordmark's height, so the card can hang lower on the right. The wordmark gets it
-// from its line, not from flex, which would take its letters and the wheel off their common baseline
-iv-brand {
-  line-height: 3rem;
+.sections {
+  display: flex;
+  gap: var(--iv-space-6);
+  margin-inline-end: auto;
 }
 
-.sections,
+// As tall as the Register pill beside it, so the link is as easy to hit
 .log-in {
   display: flex;
   align-items: center;
   min-height: 3rem;
-}
-
-.sections {
-  gap: var(--iv-space-6);
-  margin-inline-end: auto;
 }
 
 // The text links take the bar's white; the Register pill keeps its own colors
@@ -47,41 +42,18 @@ a {
 
 .way-in {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--iv-space-5);
   margin-inline-start: auto;
 }
 
-.qr-card {
-  padding: var(--iv-space-3) var(--iv-space-4) var(--iv-space-4);
-  border-radius: var(--iv-radius-panel);
-  background: var(--iv-color-surface);
-  color: var(--iv-color-ink);
-  text-align: center;
-
-  p {
-    margin: 0 0 var(--iv-space-2);
-    font-size: var(--iv-font-size-sm);
-    font-weight: var(--iv-font-weight-strong);
-  }
-
-  img,
-  .qr-wait {
-    display: block;
-    width: var(--iv-qr-small);
-    height: var(--iv-qr-small);
-  }
-}
-
 @media (max-width: 56.24em) {
   .bar {
-    align-items: center;
     gap: var(--iv-space-3);
     padding-top: var(--iv-space-4);
   }
 
   .way-in {
-    align-items: center;
     gap: var(--iv-space-3);
   }
 

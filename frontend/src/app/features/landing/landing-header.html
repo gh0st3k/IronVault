@@ -12,17 +12,6 @@
 
   <nav class="way-in" aria-label="Account">
     <a class="log-in" routerLink="/login">Log in</a>
-    @if (wide()) {
-      <aside class="qr-card">
-        <p>Try it on your phone</p>
-        @if (qr()) {
-          <img [src]="qr()" alt="QR code to open IronVault on your phone" />
-        } @else {
-          <div class="qr-wait" aria-hidden="true"></div>
-        }
-      </aside>
-    } @else {
-      <a class="iv-pill iv-pill--white" routerLink="/register">Register</a>
-    }
+    <a class="iv-pill iv-pill--white" routerLink="/register">Register</a>
   </nav>
 </header>

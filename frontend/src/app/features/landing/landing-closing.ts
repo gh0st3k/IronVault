@@ -11,6 +11,6 @@ import { QrCard } from './qr-card';
 })
 export class LandingClosing {
   readonly wide = input(false);
-  // The same data URL the header shows: the page draws the code once
+  // The same data URL the hero shows: the page draws the code once
   readonly qr = input('');
 }

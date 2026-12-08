@@ -3,10 +3,12 @@ import { provideRouter } from '@angular/router';
 import { LandingHero } from './landing-hero';
 
 describe('LandingHero', () => {
-  async function open(video: boolean): Promise<HTMLElement> {
+  async function open(video: boolean, wide = false, qr = ''): Promise<HTMLElement> {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(LandingHero);
     fixture.componentRef.setInput('video', video);
+    fixture.componentRef.setInput('wide', wide);
+    fixture.componentRef.setInput('qr', qr);
     await fixture.whenStable();
     return fixture.nativeElement;
   }
@@ -37,5 +39,19 @@ describe('LandingHero', () => {
 
     expect(page.querySelector('video')).toBeNull();
     expect(page.querySelector('img.backdrop')?.getAttribute('src')).toBe('landing/hero.jpg');
+  });
+
+  it('offers the QR card beside the way in on a wide screen', async () => {
+    const page = await open(true, true, 'data:image/svg+xml;base64,AAAA');
+
+    expect(page.querySelector('.foot > iv-qr-card img')?.getAttribute('src')).toBe(
+      'data:image/svg+xml;base64,AAAA',
+    );
+  });
+
+  it('has no QR card on a phone', async () => {
+    const page = await open(false, false);
+
+    expect(page.querySelector('iv-qr-card')).toBeNull();
   });
 });

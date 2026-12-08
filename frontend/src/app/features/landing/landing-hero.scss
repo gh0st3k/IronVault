@@ -32,10 +32,21 @@
   object-fit: cover;
 }
 
-.copy {
+// The foot of the hero, inside the page margins: the copy on the left and the QR card on the right, their
+// bottoms on one line with the pills
+.foot {
   position: relative;
   z-index: 1;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--iv-space-7);
   padding: 0 var(--iv-landing-margin) var(--iv-landing-margin);
+}
+
+iv-qr-card {
+  flex: none;
 }
 
 h1 {

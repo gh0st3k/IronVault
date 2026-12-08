@@ -2,8 +2,8 @@ import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Brand } from '../../shared/brand';
 
-// The bar over the hero: the name, the sections and the way in. On a wide screen the way in is the log in
-// link and a card with a QR code; on a phone, where the QR is no use, it is a Register pill
+// The bar over the hero: the name, the sections on a wide screen, and the way in: the log in link and a
+// Register pill. The QR card is in the hero, under the bar
 @Component({
   selector: 'iv-landing-header',
   imports: [Brand, RouterLink],
@@ -12,6 +12,4 @@ import { Brand } from '../../shared/brand';
 })
 export class LandingHeader {
   readonly wide = input(false);
-  // The QR code as a data URL, empty until it has been drawn
-  readonly qr = input('');
 }
