@@ -155,8 +155,21 @@ public class StatementController {
     @Operation(summary = "Get a statement by id, version 2.0",
             description = "Sent with API-Version: 2.0. The same statement, with each figure as {amount, currency} in the currency of its account; left out until it is READY.")
     @ApiResponses({
+            // springdoc keeps one GET per path, and the 2.0 schema is the one it shows, so the polling examples
+            // go here, with 2.0 bodies
             @ApiResponse(responseCode = "200", description = "Statement found",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = StatementV2Response.class))),
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = StatementV2Response.class),
+                            examples = {
+                                    @ExampleObject(name = "pending", summary = "Still being built: poll again", value = """
+                                            {"id": 1, "iban": "ES8099990001450000000001", "month": "2026-11", "status": "PENDING",
+                                             "createdAt": "2026-12-08T16:01:21Z"}"""),
+                                    @ExampleObject(name = "ready", summary = "Built, with its figures", value = """
+                                            {"id": 1, "iban": "ES8099990001450000000001", "month": "2026-11", "status": "READY",
+                                             "openingBalance": {"amount": 0.00, "currency": "EUR"},
+                                             "closingBalance": {"amount": 79.50, "currency": "EUR"},
+                                             "totalIn": {"amount": 100.00, "currency": "EUR"},
+                                             "totalOut": {"amount": 20.50, "currency": "EUR"},
+                                             "movementCount": 2, "createdAt": "2026-12-08T16:01:43Z", "readyAt": "2026-12-08T16:01:44Z"}""")})),
             @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "The caller does not own the statement (also for an id that does not exist)",
