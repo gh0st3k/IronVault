@@ -214,6 +214,27 @@ html {
     )
   );
 
+  // Dialogs are white sheets with round corners. Their title is set like a page's heading, bold and
+  // tight, and their text in ink at the size of the page's text
+  @include mat.dialog-overrides(
+    (
+      container-shape: var(--iv-radius-sheet),
+      subhead-font: var(--iv-font-family),
+      subhead-size: var(--iv-font-size-xl),
+      subhead-weight: var(--iv-font-weight-bold),
+      subhead-line-height: var(--iv-line-height-heading),
+      subhead-tracking: -0.02em,
+      supporting-text-font: var(--iv-font-family),
+      supporting-text-color: var(--iv-color-ink),
+      supporting-text-size: var(--iv-font-size-md),
+      supporting-text-line-height: var(--iv-line-height-text),
+      headline-padding: var(--iv-space-5) var(--iv-space-6) var(--iv-space-2),
+      content-padding: var(--iv-space-2) var(--iv-space-6),
+      with-actions-content-padding: var(--iv-space-2) var(--iv-space-6) 0,
+      actions-padding: var(--iv-space-5) var(--iv-space-6) var(--iv-space-6),
+    )
+  );
+
   // The fields: a well with no line under it. The label is slate at rest and deep blue while the field
   // has the focus, and the help and error lines under the well are as big as the app's small text
   @include mat.form-field-overrides(
