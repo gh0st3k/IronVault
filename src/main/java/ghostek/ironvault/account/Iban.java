@@ -25,8 +25,9 @@ public final class Iban {
     }
 
     /* Builds the IBAN of one of our accounts: 1 -> "ES8099990001450000000001". */
+    // Account numbers come from account_number_seq, which starts at 1: 0 is no account, as the message says
     public static String generate(long accountNumber) {
-        if (accountNumber < 0 || accountNumber > MAX_ACCOUNT_NUMBER) {
+        if (accountNumber < 1 || accountNumber > MAX_ACCOUNT_NUMBER) {
             throw new IllegalArgumentException("Account number must have between 1 and 10 digits");
         }
 
