@@ -1,7 +1,13 @@
 :host {
   display: flex;
   flex-direction: column;
-  max-width: 36rem;
+}
+
+// The check and the receipt are short sentences of label and value: they stay a readable column
+// while the form takes the width of the page
+.review,
+.done {
+  max-width: var(--iv-reading-width);
 }
 
 mat-progress-bar,
@@ -9,9 +15,20 @@ mat-progress-bar,
   margin-bottom: var(--iv-space-4);
 }
 
+// One column on a phone; from 600 px the fields pair up: the accounts on the first row, the amount and
+// its description on the second, the button at the end
 .fields {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--iv-space-5);
+
+  @media (min-width: 37.5em) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    .actions {
+      grid-column: 1 / -1;
+    }
+  }
 }
 
 .amount {
