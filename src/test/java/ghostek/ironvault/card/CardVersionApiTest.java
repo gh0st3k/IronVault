@@ -21,6 +21,9 @@ import java.util.UUID;
 
 import static ghostek.ironvault.common.security.TestTokens.asAdmin;
 import static ghostek.ironvault.common.security.TestTokens.asCustomer;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -97,6 +100,37 @@ class CardVersionApiTest {
         mockMvc.perform(get("/api/cards/{id}", eurCard)
                         .header("API-Version", "2.0")
                         .header("If-None-Match", etag)
+                        .with(asCustomer(ana)))
+                .andExpect(status().isNotModified());
+    }
+
+    // The two versions are two different bodies: a 1.0 ETag must never earn a 304 in 2.0, nor the other way,
+    // and Vary tells a browser cache that the header picks the body (#349)
+    @Test
+    void getById_theETagOfOneVersion_isA200InTheOther_andVaryNamesTheHeader() throws Exception {
+        String v1 = read(asCustomer(ana), "/api/cards/{id}", eurCard, "1.0")
+                .andExpect(header().stringValues("Vary", hasItem(containsString("API-Version"))))
+                .andReturn().getResponse().getHeader("ETag");
+        String v2 = read(asCustomer(ana), "/api/cards/{id}", eurCard, "2.0")
+                .andExpect(header().stringValues("Vary", hasItem(containsString("API-Version"))))
+                .andReturn().getResponse().getHeader("ETag");
+        assertThat(v2).isNotEqualTo(v1);
+
+        mockMvc.perform(get("/api/cards/{id}", eurCard)
+                        .header("API-Version", "2.0")
+                        .header("If-None-Match", v1)
+                        .with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dailyLimit.currency").value("EUR"));
+        mockMvc.perform(get("/api/cards/{id}", eurCard)
+                        .header("API-Version", "1.0")
+                        .header("If-None-Match", v2)
+                        .with(asCustomer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dailyLimit").value(1000.00));
+        mockMvc.perform(get("/api/cards/{id}", eurCard)
+                        .header("API-Version", "1.0")
+                        .header("If-None-Match", v1)
                         .with(asCustomer(ana)))
                 .andExpect(status().isNotModified());
     }
