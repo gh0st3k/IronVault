@@ -1,8 +1,14 @@
-<h1>New transfer</h1>
-<p class="iv-lead">Send money from one of your active accounts to another account at IronVault.</p>
+<h1 i18n="@@transfer.title">New transfer</h1>
+<p class="iv-lead" i18n="@@transfer.lead">
+  Send money from one of your active accounts to another account at IronVault.
+</p>
 
 @if (accounts.isLoading()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Loading your accounts" />
+  <mat-progress-bar
+    mode="indeterminate"
+    i18n-aria-label="@@accounts.loading"
+    aria-label="Loading your accounts"
+  />
 }
 
 @if (accounts.error(); as error) {
@@ -10,9 +16,13 @@
 } @else if (accounts.hasValue()) {
   @if (active().length === 0) {
     <section class="iv-panel">
-      <h2>No active account to send from</h2>
-      <p class="quiet">Open an account and deposit money into it first.</p>
-      <a matButton="outlined" routerLink="/accounts">Go to your accounts</a>
+      <h2 i18n="@@transfer.noAccount">No active account to send from</h2>
+      <p class="quiet" i18n="@@transfer.noAccount.lead">
+        Open an account and deposit money into it first.
+      </p>
+      <a matButton="outlined" routerLink="/accounts" i18n="@@transfer.toAccounts"
+        >Go to your accounts</a
+      >
     </section>
   } @else {
     @if (problem()) {
@@ -38,7 +48,7 @@
           />
 
           <mat-form-field>
-            <mat-label>From</mat-label>
+            <mat-label i18n="@@transfer.from">From</mat-label>
             <mat-select [formField]="transferForm.fromIban">
               <!-- The chosen account by its type and the end of its IBAN, as bank apps name it: the
                    whole IBAN does not fit a phone, and the balance is under the amount -->
@@ -61,46 +71,54 @@
 
           <iv-iban-field
             class="to-iban"
+            i18n-label="@@transfer.toIban"
             label="To IBAN"
+            i18n-hint="@@transfer.toIban.hint"
             hint="The account that receives the money"
             [formField]="transferForm.toIban"
           />
 
           <mat-form-field>
-            <mat-label>Description (optional)</mat-label>
+            <mat-label i18n="@@transfer.description">Description (optional)</mat-label>
             <input
               matInput
               class="description"
               autocomplete="off"
               [formField]="transferForm.description"
             />
-            <mat-hint>Shown in the history of both accounts</mat-hint>
+            <mat-hint i18n="@@transfer.description.hint"
+              >Shown in the history of both accounts</mat-hint
+            >
             <mat-error>{{ transferForm.description().errors()[0]?.message }}</mat-error>
           </mat-form-field>
 
           <div class="iv-actions">
-            <button matButton="filled" type="submit">Review transfer</button>
+            <button matButton="filled" type="submit" i18n="@@transfer.review">
+              Review transfer
+            </button>
           </div>
         </form>
       }
       @case ('review') {
         @let transfer = request();
         <section class="sheet review" aria-labelledby="review-title">
-          <h2 #stepHeading id="review-title" tabindex="-1">Check the transfer</h2>
+          <h2 #stepHeading id="review-title" tabindex="-1" i18n="@@transfer.check">
+            Check the transfer
+          </h2>
           <p class="hero iv-figures">{{ transfer.amount | currency: fromAccount()?.currency }}</p>
           <dl>
-            <dt>From</dt>
+            <dt i18n="@@transfer.review.from">From</dt>
             <dd class="iv-figures">{{ transfer.fromIban | iban }}</dd>
-            <dt>To</dt>
+            <dt i18n="@@transfer.review.to">To</dt>
             <dd class="iv-figures">{{ transfer.toIban | iban }}</dd>
             @if (transfer.description) {
-              <dt>Description</dt>
+              <dt i18n="@@transfer.review.description">Description</dt>
               <dd>{{ transfer.description }}</dd>
             }
           </dl>
           <div class="iv-actions">
             <button matButton type="button" [disabled]="sending()" (click)="changeDetails()">
-              Change details
+              <ng-container i18n="@@transfer.change">Change details</ng-container>
             </button>
             <!-- Not disabled while it waits: a disabled button drops the focus, and send ignores a
                  second press by itself -->
@@ -112,9 +130,11 @@
             >
               @if (sending()) {
                 <span class="iv-spinner" aria-hidden="true"></span>
-                Sending
+                <ng-container i18n="@@transfer.sending">Sending</ng-container>
               } @else {
-                Send {{ transfer.amount | currency: fromAccount()?.currency }}
+                <ng-container i18n="@@transfer.send"
+                  >Send {{ transfer.amount | currency: fromAccount()?.currency }}</ng-container
+                >
               }
             </button>
           </div>
@@ -126,35 +146,43 @@
             <span class="tick" aria-hidden="true">
               <mat-icon>check</mat-icon>
             </span>
-            <h2 #stepHeading id="done-title" tabindex="-1">Transfer sent</h2>
+            <h2 #stepHeading id="done-title" tabindex="-1" i18n="@@transfer.sent">Transfer sent</h2>
             <p class="hero iv-figures">{{ transfer.amount | currency: transfer.currency }}</p>
-            <p class="to">
+            <p class="to" i18n="@@transfer.sentTo">
               to <span class="iv-figures">{{ transfer.toIban | iban }}</span>
             </p>
             <dl>
-              <dt>Reference</dt>
+              <dt i18n="@@transfer.reference">Reference</dt>
               <dd class="iv-figures">{{ transfer.id }}</dd>
-              <dt>New balance</dt>
+              <dt i18n="@@transfer.newBalance">New balance</dt>
               <dd class="iv-amount">
                 @if (balanceAfter.hasValue()) {
                   {{ balanceAfter.value().balance | currency: balanceAfter.value().currency }}
                 } @else if (balanceAfter.error()) {
-                  <span class="quiet">See the account</span>
+                  <span class="quiet" i18n="@@transfer.seeAccount">See the account</span>
                 } @else {
-                  <span class="quiet">Reading</span>
+                  <span class="quiet" i18n="@@transfer.reading">Reading</span>
                 }
               </dd>
             </dl>
             <div class="iv-actions">
-              <button matButton type="button" (click)="startAgain()">New transfer</button>
+              <button matButton type="button" (click)="startAgain()">
+                <ng-container i18n="@@transfer.title">New transfer</ng-container>
+              </button>
               <a
                 matButton="outlined"
                 routerLink="/transactions"
                 [queryParams]="{ iban: transfer.fromIban }"
+                i18n="@@transfer.viewMovement"
               >
                 View movement
               </a>
-              <a matButton="filled" [routerLink]="['/accounts', transfer.fromIban]">Done</a>
+              <a
+                matButton="filled"
+                [routerLink]="['/accounts', transfer.fromIban]"
+                i18n="@@transfer.done"
+                >Done</a
+              >
             </div>
           </section>
         }
