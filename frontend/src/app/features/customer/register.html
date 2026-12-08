@@ -42,7 +42,7 @@
             }
           </mat-button-toggle-group>
           <p id="document-type-hint" class="choice-hint">
-            {{ documentTypeLabels[registerForm.documentType().value()] }}
+            {{ documentTypeHints[registerForm.documentType().value()] }}
           </p>
           @if (documentTypeError(); as error) {
             <p id="document-type-error" class="choice-error">{{ error }}</p>

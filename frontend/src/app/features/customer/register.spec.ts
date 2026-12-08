@@ -216,6 +216,15 @@ describe('Register', () => {
     await settle();
   });
 
+  it('says what the chosen document is under the segments', async () => {
+    const hint = () => page().querySelector('.choice-hint')?.textContent?.trim();
+    expect(hint()).toBe('Spanish identity card');
+
+    await chooseDocument('Passport');
+
+    expect(hint()).toBe('Issued by any country');
+  });
+
   it('says how far along the visitor is and moves the focus to each new step', async () => {
     expect(page().querySelector('.count')?.textContent?.trim()).toBe('Step 1 of 5');
     await chooseDocument('DNI');

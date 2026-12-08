@@ -99,6 +99,13 @@ const STEPS: readonly Step[] = [
   },
 ];
 
+// What each document is, under the segments, which only show its short name
+const DOCUMENT_TYPE_HINTS: Readonly<Record<DocumentType, string>> = {
+  DNI: 'Spanish identity card',
+  NIE: 'Foreigner identity number',
+  PASSPORT: 'Issued by any country',
+};
+
 // The rules of CustomerRequest for a password, listed under the field while it is typed
 const PASSWORD_RULES: readonly PasswordRule[] = [
   { label: 'At least 8 characters', met: (password) => password.length >= 8 },
@@ -148,6 +155,7 @@ export class Register {
     label: type === 'PASSPORT' ? 'Passport' : type,
   }));
   protected readonly documentTypeLabels = DOCUMENT_TYPE_LABELS;
+  protected readonly documentTypeHints = DOCUMENT_TYPE_HINTS;
   private readonly registration = signal<Registration>({
     documentType: 'DNI',
     documentCountry: 'ES',
