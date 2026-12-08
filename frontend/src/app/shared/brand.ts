@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 
-// The IronVault mark: a blue vault wheel and the name. It is drawn for the iron frame, so it takes
-// the light text color of whatever dark surface holds it
+// The IronVault mark: the vault wheel and the name, both in the text color of whatever holds them, so the
+// mark is white on the iron frame and ink on white paper. Blue stays for links and focus
 @Component({
   selector: 'iv-brand',
   template: `
@@ -23,7 +23,7 @@ import { Component } from '@angular/core';
       width: calc(var(--iv-icon-size) + var(--iv-space-1));
       height: calc(var(--iv-icon-size) + var(--iv-space-1));
       fill: none;
-      stroke: var(--iv-color-blue-bright);
+      stroke: currentColor;
       stroke-width: 2;
     }
 
