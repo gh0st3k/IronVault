@@ -47,3 +47,6 @@ application-local.yaml
 CLAUDE.local.md
 .mcp.json
 .remember/
+
+# The private passwords of a public run of the demo (docs/demo.md)
+docs/http-client.private.env.json
