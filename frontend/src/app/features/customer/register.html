@@ -1,9 +1,10 @@
 <iv-guest-frame>
-  <form class="card" [formRoot]="registerForm">
-    <h1>Open your IronVault account</h1>
-    <p class="iv-lead">
-      Already a customer? <a routerLink="/login">Log in</a>
-    </p>
+  <!-- Enter in any field presses the step's main button: Continue, or Create account at the end -->
+  <form class="card" novalidate (submit)="$event.preventDefault(); continue()">
+    <h1 class="eyebrow">Open your IronVault account</h1>
+    <iv-step-progress [current]="stepIndex() + 1" [total]="steps.length" />
+    <h2 #heading class="step-title" tabindex="-1">{{ step().title }}</h2>
+    <p class="iv-lead">{{ step().lead }}</p>
 
     @if (problem()) {
       <div #alert class="iv-message iv-message--problem" role="alert" tabindex="-1">
@@ -20,115 +21,206 @@
         </div>
       </div>
     }
+    @if (attempted()) {
+      <iv-error-summary [errors]="stepErrors()" />
+    }
 
-    <fieldset>
-      <legend>Identity document</legend>
-      <mat-form-field appearance="outline" class="wide">
-        <mat-label>Document type</mat-label>
-        <mat-select [formField]="registerForm.documentType">
-          @for (option of documentTypes; track option.type) {
-            <mat-option [value]="option.type">{{ option.label }}</mat-option>
+    @switch (step().id) {
+      @case ('document') {
+        <div class="choice">
+          <span id="document-type-label" class="choice-label">Document type</span>
+          <mat-button-toggle-group
+            hideSingleSelectionIndicator
+            aria-labelledby="document-type-label"
+            [attr.aria-describedby]="
+              documentTypeError() ? 'document-type-hint document-type-error' : 'document-type-hint'
+            "
+            [formField]="registerForm.documentType"
+          >
+            @for (option of documentTypes; track option.type) {
+              <mat-button-toggle [value]="option.type">{{ option.label }}</mat-button-toggle>
+            }
+          </mat-button-toggle-group>
+          <p id="document-type-hint" class="choice-hint">
+            {{ documentTypeLabels[registerForm.documentType().value()] }}
+          </p>
+          @if (documentTypeError(); as error) {
+            <p id="document-type-error" class="choice-error">{{ error }}</p>
           }
-        </mat-select>
-        <mat-error>{{ registerForm.documentType().errors()[0]?.message }}</mat-error>
-      </mat-form-field>
+        </div>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Issuing country</mat-label>
-        <input matInput autocomplete="off" [formField]="registerForm.documentCountry" />
-        <mat-hint>2 letters, such as ES</mat-hint>
-        <mat-error>{{ registerForm.documentCountry().errors()[0]?.message }}</mat-error>
-      </mat-form-field>
+        <mat-form-field>
+          <mat-label>Issuing country</mat-label>
+          <input
+            matInput
+            autocomplete="off"
+            autocapitalize="characters"
+            [formField]="registerForm.documentCountry"
+          />
+          <mat-hint>2 letters, such as ES</mat-hint>
+          <mat-error>{{ registerForm.documentCountry().errors()[0]?.message }}</mat-error>
+        </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Document number</mat-label>
-        <input matInput autocomplete="off" [formField]="registerForm.documentNumber" />
-        <mat-error>{{ registerForm.documentNumber().errors()[0]?.message }}</mat-error>
-      </mat-form-field>
-    </fieldset>
+        <mat-form-field>
+          <mat-label>Document number</mat-label>
+          <input
+            matInput
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            [formField]="registerForm.documentNumber"
+          />
+          <mat-error>{{ registerForm.documentNumber().errors()[0]?.message }}</mat-error>
+        </mat-form-field>
+      }
 
-    <fieldset>
-      <legend>About you</legend>
-      <mat-form-field appearance="outline" class="wide">
-        <mat-label>First name</mat-label>
-        <input matInput autocomplete="given-name" [formField]="registerForm.firstName" />
-        <mat-error>{{ registerForm.firstName().errors()[0]?.message }}</mat-error>
-      </mat-form-field>
+      @case ('about') {
+        <mat-form-field>
+          <mat-label>First name</mat-label>
+          <input matInput autocomplete="given-name" [formField]="registerForm.firstName" />
+          <mat-error>{{ registerForm.firstName().errors()[0]?.message }}</mat-error>
+        </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>First surname</mat-label>
-        <input matInput autocomplete="family-name" [formField]="registerForm.firstSurname" />
-        <mat-error>{{ registerForm.firstSurname().errors()[0]?.message }}</mat-error>
-      </mat-form-field>
+        <mat-form-field>
+          <mat-label>First surname</mat-label>
+          <input matInput autocomplete="family-name" [formField]="registerForm.firstSurname" />
+          <mat-error>{{ registerForm.firstSurname().errors()[0]?.message }}</mat-error>
+        </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Second surname (optional)</mat-label>
-        <input matInput autocomplete="off" [formField]="registerForm.secondSurname" />
-        <mat-error>{{ registerForm.secondSurname().errors()[0]?.message }}</mat-error>
-      </mat-form-field>
+        <mat-form-field>
+          <mat-label>Second surname (optional)</mat-label>
+          <input matInput autocomplete="off" [formField]="registerForm.secondSurname" />
+          <mat-error>{{ registerForm.secondSurname().errors()[0]?.message }}</mat-error>
+        </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Date of birth</mat-label>
-        <input matInput type="date" autocomplete="bday" [formField]="registerForm.birthDate" />
-        <mat-error>{{ registerForm.birthDate().errors()[0]?.message }}</mat-error>
-      </mat-form-field>
-    </fieldset>
+        <mat-form-field>
+          <mat-label>Date of birth</mat-label>
+          <input
+            matInput
+            type="date"
+            autocomplete="bday"
+            [max]="today"
+            [formField]="registerForm.birthDate"
+          />
+          <mat-error>{{ registerForm.birthDate().errors()[0]?.message }}</mat-error>
+        </mat-form-field>
+      }
 
-    <fieldset>
-      <legend>Contact</legend>
-      <mat-form-field appearance="outline" class="wide">
-        <mat-label>Email</mat-label>
-        <input matInput type="email" autocomplete="email" [formField]="registerForm.email" />
-        <mat-hint>You log in with it</mat-hint>
-        <mat-error>{{ registerForm.email().errors()[0]?.message }}</mat-error>
-      </mat-form-field>
+      @case ('contact') {
+        <mat-form-field>
+          <mat-label>Email</mat-label>
+          <input
+            matInput
+            type="email"
+            autocomplete="email"
+            autocapitalize="off"
+            spellcheck="false"
+            [formField]="registerForm.email"
+          />
+          <mat-hint>You log in with it</mat-hint>
+          <mat-error>{{ registerForm.email().errors()[0]?.message }}</mat-error>
+        </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Phone</mat-label>
-        <input matInput type="tel" autocomplete="tel" [formField]="registerForm.phone" />
-        <mat-error>{{ registerForm.phone().errors()[0]?.message }}</mat-error>
-      </mat-form-field>
+        <mat-form-field>
+          <mat-label>Phone</mat-label>
+          <input matInput type="tel" autocomplete="tel" [formField]="registerForm.phone" />
+          <mat-error>{{ registerForm.phone().errors()[0]?.message }}</mat-error>
+        </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Address</mat-label>
-        <input matInput autocomplete="street-address" [formField]="registerForm.address" />
-        <mat-error>{{ registerForm.address().errors()[0]?.message }}</mat-error>
-      </mat-form-field>
-    </fieldset>
+        <mat-form-field>
+          <mat-label>Address</mat-label>
+          <input matInput autocomplete="street-address" [formField]="registerForm.address" />
+          <mat-error>{{ registerForm.address().errors()[0]?.message }}</mat-error>
+        </mat-form-field>
+      }
 
-    <fieldset>
-      <legend>Password</legend>
-      <mat-form-field appearance="outline">
-        <mat-label>Password</mat-label>
-        <input
-          matInput
-          type="password"
+      @case ('password') {
+        <iv-password-field
           autocomplete="new-password"
+          [rules]="passwordRules"
           [formField]="registerForm.password"
         />
-        <mat-hint>8 to 128 characters</mat-hint>
-        <mat-error>{{ registerForm.password().errors()[0]?.message }}</mat-error>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>Repeat the password</mat-label>
-        <input
-          matInput
-          type="password"
+        <iv-password-field
+          label="Repeat the password"
           autocomplete="new-password"
           [formField]="registerForm.confirmPassword"
         />
-        <mat-error>{{ registerForm.confirmPassword().errors()[0]?.message }}</mat-error>
-      </mat-form-field>
-    </fieldset>
+      }
 
-    <button
-      matButton="filled"
-      type="submit"
-      class="submit"
-      [disabled]="registerForm().submitting()"
-    >
-      {{ registerForm().submitting() ? 'Creating your account' : 'Create account' }}
-    </button>
+      @case ('review') {
+        @let details = registerForm().value();
+        <div class="review">
+          <section>
+            <h3>Identity document</h3>
+            <p>
+              {{ documentTypeLabels[details.documentType] }}
+              @if (details.documentType === 'PASSPORT') {
+                · {{ details.documentCountry.trim().toUpperCase() }}
+              }
+            </p>
+            <p class="iv-figures">{{ details.documentNumber }}</p>
+            <button
+              matButton
+              type="button"
+              aria-label="Edit identity document"
+              (click)="edit('document')"
+            >
+              Edit
+            </button>
+          </section>
+          <section>
+            <h3>About you</h3>
+            <p>{{ details.firstName }} {{ details.firstSurname }} {{ details.secondSurname }}</p>
+            <p>Born {{ details.birthDate | date: 'longDate' }}</p>
+            <button matButton type="button" aria-label="Edit about you" (click)="edit('about')">
+              Edit
+            </button>
+          </section>
+          <section>
+            <h3>Contact</h3>
+            <p>{{ details.email }}</p>
+            <p>{{ details.phone }}</p>
+            <p>{{ details.address }}</p>
+            <button matButton type="button" aria-label="Edit contact" (click)="edit('contact')">
+              Edit
+            </button>
+          </section>
+          <section>
+            <h3>Password</h3>
+            <p>
+              <span aria-hidden="true">••••••••</span>
+              <span class="cdk-visually-hidden">Chosen, not shown</span>
+            </p>
+            <button matButton type="button" aria-label="Edit password" (click)="edit('password')">
+              Edit
+            </button>
+          </section>
+        </div>
+      }
+    }
+
+    <div class="iv-actions">
+      @if (stepIndex() > 0) {
+        <button matButton type="button" (click)="back()">Back</button>
+      }
+      <!-- Not disabled while it waits: a disabled button drops the focus, and submit ignores a
+           second press by itself -->
+      <button
+        matButton="filled"
+        type="submit"
+        [attr.aria-disabled]="registerForm().submitting() || null"
+      >
+        @if (step().id !== 'review') {
+          Continue
+        } @else if (registerForm().submitting()) {
+          <span class="iv-spinner" aria-hidden="true"></span>
+          Creating your account
+        } @else {
+          Create account
+        }
+      </button>
+    </div>
+
+    <p class="switch">Already a customer? <a routerLink="/login">Log in</a></p>
   </form>
 </iv-guest-frame>
