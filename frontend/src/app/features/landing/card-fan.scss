@@ -81,7 +81,7 @@
   --iv-card-quiet: var(--iv-color-on-iron-muted);
   --iv-card-chip: var(--iv-color-brass-bright);
   --shift: -58%;
-  --tilt: -5deg;
+  --tilt: 2deg;
 }
 
 .brass {
@@ -97,7 +97,7 @@
   --iv-card-quiet: var(--iv-color-iron);
   --iv-card-chip: var(--iv-color-iron);
   --shift: -40%;
-  --tilt: 3deg;
+  --tilt: -2deg;
 }
 
 .white {
@@ -107,5 +107,5 @@
   --iv-card-quiet: var(--iv-color-slate);
   --iv-card-chip: var(--iv-color-brass);
   --shift: -54%;
-  --tilt: -2deg;
+  --tilt: 1deg;
 }
