@@ -219,6 +219,37 @@ These logins exist only with the demo profile, on a demo database.
 - API docs: http://localhost:8080/swagger-ui.html (Swagger UI) and http://localhost:8080/scalar (Scalar)
 - Health: http://localhost:8080/actuator/health
 
+### Signing in with Keycloak (optional)
+
+IronVault issues its own tokens: the API checks the password and signs an HS256 token. A bank usually keeps
+passwords in one identity provider and every API only checks the tokens it issues (course page 27). The
+`keycloak` profile adds that as a second issuer, and nothing else changes: the services and their
+`@PreAuthorize` rules are the same, and our own login keeps working next to it.
+
+```
+SPRING_PROFILES_ACTIVE=demo,keycloak docker compose --profile app --profile keycloak up --build
+```
+
+This also starts Keycloak 26 on http://localhost:8180 with the realm `ironvault` imported from
+`keycloak/ironvault-realm.json`: the roles `CUSTOMER` and `ADMIN`, the client `ironvault-cli`, and two demo
+users, `ana` / `IronVault-Demo-26` (customer 1, a `CUSTOMER`) and `bank-admin` / `IronVault-Admin-26` (an
+`ADMIN`). The admin console uses `admin` / `admin` (`KEYCLOAK_ADMIN` and `KEYCLOAK_ADMIN_PASSWORD` change them).
+All of these are demo values for one machine. Step H7 of `docs/demo.md` gets Ana's token with `curl` and reads
+her account and Bruno's.
+
+How the API decides: the resource server reads the `iss` of the token and picks the check. Our issuer goes to the
+HS256 decoder; the Keycloak issuer (`app.keycloak.issuer`) goes to an RS256 decoder that takes the public keys
+from `app.keycloak.jwk-set-uri`, and requires the issuer, the expiry and the audience `ironvault-api`. Any other
+issuer is `401`. The roles come from `realm_access.roles` and the name of the user is the `customer_id` claim, so
+`authentication.getName()` is the customer id as with our tokens. A token with no `customer_id` that is not an
+administrator's is refused. The issuer and the keys address are two properties because the API in a container
+reaches Keycloak as `keycloak:8180`, while a client on the host, and so the `iss`, say `localhost:8180`.
+
+The client `ironvault-cli` allows the password grant (`curl` and the demo). A web app would use the
+Authorization Code flow with PKCE, which the client allows too; the web app here does not sign in through
+Keycloak, and refresh tokens from Keycloak are not used. The own login stays the default because the demo needs
+nothing but Docker and one `docker compose --profile app up`: no second server to start, no realm to import.
+
 ## Test it
 
 ```
