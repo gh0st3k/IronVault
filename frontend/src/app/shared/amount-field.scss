@@ -1,0 +1,95 @@
+:host {
+  display: block;
+}
+
+// The same grey well as the other fields, only taller: its label on top, the figures under it
+.well {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-1);
+  padding: var(--iv-space-3) var(--iv-space-4);
+  border-radius: var(--iv-radius-field);
+  background: var(--iv-color-field);
+  cursor: text;
+  transition:
+    background-color var(--iv-motion-duration) ease-out,
+    box-shadow var(--iv-motion-duration) ease-out;
+
+  &:hover {
+    background: var(--iv-color-field-hover);
+  }
+
+  // The input draws no outline of its own: the ring on the whole well shows where the focus is
+  &:focus-within {
+    box-shadow: inset 0 0 0 var(--iv-focus-width) var(--iv-color-blue);
+
+    .label {
+      color: var(--iv-color-blue-deep);
+    }
+  }
+
+  &.invalid {
+    box-shadow: inset 0 0 0 var(--iv-focus-width) var(--mat-sys-error);
+  }
+
+  &.disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.label {
+  color: var(--iv-color-slate);
+  font-size: var(--iv-font-size-sm);
+  cursor: inherit;
+}
+
+// The symbol sits close to the figures, as an amount is printed: €12.50
+.figure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--iv-space-1);
+  color: var(--iv-color-ink);
+  font-size: var(--iv-amount-input-size);
+  font-weight: var(--iv-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: var(--iv-line-height-heading);
+}
+
+.symbol.empty {
+  color: var(--iv-color-slate);
+}
+
+.input {
+  flex: 1;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  caret-color: var(--iv-color-blue);
+  font: inherit;
+  font-variant-numeric: inherit;
+  letter-spacing: inherit;
+
+  &::placeholder {
+    color: var(--iv-color-slate);
+    opacity: 1;
+  }
+}
+
+.error,
+.balance {
+  margin: var(--iv-space-2) var(--iv-space-4) 0;
+  font-size: var(--iv-font-size-sm);
+}
+
+.error {
+  color: var(--mat-sys-error);
+}
+
+.balance {
+  color: var(--iv-color-slate);
+}

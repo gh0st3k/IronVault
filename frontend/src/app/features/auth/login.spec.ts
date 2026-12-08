@@ -147,6 +147,40 @@ describe('Login', () => {
     const fields = await loader.getAllHarnesses(MatFormFieldHarness);
     const errors = await Promise.all(fields.map((field) => field.getTextErrors()));
     expect(errors).toEqual([['Enter your email.'], ['Enter your password.']]);
+    expect(document.activeElement).toBe(page().querySelector('[type="email"]'));
+  });
+
+  it('moves the focus to the password when only the password is missing', async () => {
+    await openLoginPage();
+    await (await loader.getHarness(MatInputHarness.with({ selector: '[type="email"]' }))).setValue(
+      'ana@example.com',
+    );
+
+    await pressLogIn();
+
+    backend.expectNone('/api/auth/login');
+    expect(document.activeElement).toBe(page().querySelector('[type="password"]'));
+  });
+
+  it('says it is logging in while the API answers, and keeps the button reachable', async () => {
+    await openLoginPage();
+    await fillIn('ana@example.com', 'a-long-password');
+
+    await pressLogIn();
+
+    const button = page().querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(button.textContent?.trim()).toBe('Logging in');
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.disabled).toBe(false);
+    backend
+      .expectOne('/api/auth/login')
+      .flush(
+        { title: 'Authentication failed', status: 401, detail: 'Invalid email or password' },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+    await settle();
+    expect(button.textContent?.trim()).toBe('Log in');
+    expect(button.hasAttribute('aria-disabled')).toBe(false);
   });
 
   it('explains that the session ended when the API sent the user back here', async () => {

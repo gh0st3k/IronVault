@@ -1,20 +1,129 @@
-// The form is a white card over the guest frame's backdrop, wider than the login card: it has two columns
+// The form is a white sheet over the guest frame's backdrop, one column wide: one topic per step
 .card {
   display: flex;
   flex-direction: column;
-  gap: var(--iv-space-4);
   box-sizing: border-box;
   width: 100%;
-  max-width: 40rem;
+  max-width: var(--iv-form-width);
   height: fit-content;
   padding: var(--iv-space-6);
-  border: var(--iv-border-width) solid var(--iv-color-hairline);
-  border-radius: var(--iv-radius-panel);
+  border-radius: var(--iv-radius-sheet);
   background: var(--iv-color-surface);
 }
 
+// The page's own heading is small: the step's title is what the person reads first
+.eyebrow {
+  margin: 0 0 var(--iv-space-4);
+  color: var(--iv-color-slate);
+  font-size: var(--iv-font-size-sm);
+  font-weight: var(--iv-font-weight-medium);
+  letter-spacing: 0;
+}
+
+.step-title {
+  margin: var(--iv-space-5) 0 0;
+  font-size: var(--iv-font-size-xxl);
+  outline: none;
+}
+
 .iv-lead {
+  margin: var(--iv-space-2) 0 var(--iv-space-5);
+}
+
+.iv-message,
+iv-error-summary {
+  margin: 0 0 var(--iv-space-5);
+}
+
+.other-problems {
+  margin: var(--iv-space-1) 0 0;
+  padding-inline-start: var(--iv-space-5);
+}
+
+// The type of document: segments that fill the row, the name of the chosen one under them
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-2);
+  margin-bottom: var(--iv-space-5);
+
+  mat-button-toggle-group {
+    display: flex;
+  }
+
+  mat-button-toggle {
+    flex: 1;
+  }
+}
+
+.choice-label {
+  color: var(--iv-color-slate);
+  font-size: var(--iv-font-size-sm);
+}
+
+.choice-hint,
+.choice-error {
   margin: 0;
+  padding-inline: var(--iv-space-4);
+  font-size: var(--iv-font-size-sm);
+}
+
+.choice-hint {
+  color: var(--iv-color-slate);
+}
+
+.choice-error {
+  color: var(--mat-sys-error);
+}
+
+// What will be sent, a section per step, each with the button that goes back to change it
+.review {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--iv-space-5);
+
+  section {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 var(--iv-space-3);
+    padding: var(--iv-space-4) 0;
+    border-bottom: var(--iv-border-width) solid var(--iv-color-hairline);
+
+    &:first-child {
+      padding-top: 0;
+    }
+  }
+
+  h3 {
+    grid-column: 1;
+    margin: 0 0 var(--iv-space-1);
+    color: var(--iv-color-slate);
+    font-size: var(--iv-font-size-sm);
+    font-weight: var(--iv-font-weight-medium);
+  }
+
+  p {
+    grid-column: 1;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  button {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    align-self: start;
+  }
+}
+
+.iv-actions {
+  margin-top: var(--iv-space-2);
+}
+
+.switch {
+  margin: var(--iv-space-5) 0 0;
+  color: var(--iv-color-slate);
+  font-size: var(--iv-font-size-sm);
+  text-align: center;
 
   a {
     border-radius: var(--iv-radius-control);
@@ -28,54 +137,9 @@
   }
 }
 
-.iv-message {
-  margin: 0;
-}
-
-.other-problems {
-  margin: var(--iv-space-1) 0 0;
-  padding-inline-start: var(--iv-space-5);
-}
-
-// Each group of fields in two columns; the first field of a group takes the whole row
-fieldset {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 var(--iv-space-3);
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-legend {
-  margin-bottom: var(--iv-space-3);
-  padding: 0;
-  font-weight: var(--iv-font-weight-strong);
-}
-
-.wide {
-  grid-column: 1 / -1;
-}
-
-.submit {
-  align-self: flex-end;
-}
-
-// The same breakpoint as the frame (59.99em is 959.98 px at the default font size); one column on a
-// phone
+// The same breakpoint as the frame (59.99em is 959.98 px at the default font size)
 @media (max-width: 59.99em) {
   .card {
     padding: var(--iv-space-5);
-  }
-}
-
-@media (max-width: 37.49em) {
-  fieldset {
-    grid-template-columns: 1fr;
-  }
-
-  .submit {
-    align-self: stretch;
   }
 }

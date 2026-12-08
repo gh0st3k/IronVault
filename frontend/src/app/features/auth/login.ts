@@ -7,6 +7,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Session } from '../../core/auth/session';
 import { problemMessage } from '../../core/problem-detail';
 import { GuestFrame } from '../../shared/guest-frame';
+import { PasswordField } from '../../shared/password-field';
 
 @Component({
   selector: 'iv-login',
@@ -20,6 +21,7 @@ import { GuestFrame } from '../../shared/guest-frame';
     MatIcon,
     MatInput,
     MatLabel,
+    PasswordField,
     RouterLink,
   ],
   templateUrl: './login.html',
@@ -45,7 +47,13 @@ export class Login {
       required(path.email, { message: 'Enter your email.' });
       required(path.password, { message: 'Enter your password.' });
     },
-    { submission: { action: () => this.logIn() } },
+    {
+      submission: {
+        action: () => this.logIn(),
+        // The first field to fill in gets the focus, so the person types there at once
+        onInvalid: (field) => field().errorSummary()[0]?.fieldTree().focusBoundControl(),
+      },
+    },
   );
 
   private async logIn(): Promise<undefined> {

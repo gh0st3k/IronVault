@@ -1,34 +1,45 @@
-// The form is a white card over the guest frame's backdrop
+// The form is a white sheet over the guest frame's backdrop, as narrow as one column of fields
 .card {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   width: 100%;
-  max-width: 28rem;
+  max-width: var(--iv-form-width);
   height: fit-content;
   padding: var(--iv-space-6);
-  border: var(--iv-border-width) solid var(--iv-color-hairline);
-  border-radius: var(--iv-radius-panel);
+  border-radius: var(--iv-radius-sheet);
   background: var(--iv-color-surface);
 
+  h1 {
+    margin: 0;
+  }
+
   .iv-lead {
-    margin-bottom: var(--iv-space-5);
+    margin: var(--iv-space-2) 0 var(--iv-space-6);
+  }
+}
 
-    a {
-      border-radius: var(--iv-radius-control);
-      color: var(--mat-sys-primary);
-      font-weight: var(--iv-font-weight-medium);
+a {
+  border-radius: var(--iv-radius-control);
+  color: var(--mat-sys-primary);
+  font-weight: var(--iv-font-weight-medium);
 
-      &:focus-visible {
-        outline: var(--iv-focus-width) solid var(--mat-sys-primary);
-        outline-offset: var(--iv-space-1);
-      }
-    }
+  &:focus-visible {
+    outline: var(--iv-focus-width) solid var(--mat-sys-primary);
+    outline-offset: var(--iv-space-1);
   }
 }
 
 .submit {
-  margin-top: var(--iv-space-2);
+  --mat-button-filled-container-height: var(--iv-action-height);
+  margin-top: var(--iv-space-3);
+}
+
+.switch {
+  margin: var(--iv-space-5) 0 0;
+  color: var(--iv-color-slate);
+  font-size: var(--iv-font-size-sm);
+  text-align: center;
 }
 
 // The same breakpoint as the frame (59.99em is 959.98 px at the default font size)
