@@ -142,7 +142,7 @@ describe('app routes', () => {
       await harness.navigateByUrl('/');
 
       expect(TestBed.inject(Router).url).toBe('/');
-      expect(heading(harness)).toBe('Money that holds its ground.');
+      expect(heading(harness)).toBe('Every euro, accounted for.');
       expect(mainNavigation(harness)).toBeNull();
     });
 

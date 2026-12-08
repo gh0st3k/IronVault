@@ -1,0 +1,102 @@
+<!-- The account card is the same on every screen, only the balance changes -->
+<ng-template #account let-balance>
+  <div class="account">
+    <span class="account-type">Current account · EUR</span>
+    <span class="account-balance iv-figures">{{ balance }}</span>
+    <span class="account-iban iv-figures">ES80 … 0001</span>
+  </div>
+</ng-template>
+
+<div class="phone">
+  <span class="side side--volume-up" aria-hidden="true"></span>
+  <span class="side side--volume-down" aria-hidden="true"></span>
+  <span class="side side--power" aria-hidden="true"></span>
+
+  <div class="screen">
+    <iv-phone-bar [alert]="scene() === 'get-paid'" />
+
+    <div class="panels">
+      <div
+        class="panel send"
+        role="tabpanel"
+        id="panel-send"
+        aria-labelledby="tab-send"
+        [class.active]="scene() === 'send'"
+        [attr.inert]="scene() === 'send' ? null : ''"
+      >
+        <ng-container *ngTemplateOutlet="account; context: { $implicit: '€990.00' }" />
+        <div class="recipient iv-panel">
+          <span class="avatar" aria-hidden="true">CM</span>
+          <div class="who">
+            <p class="to">To <strong>Carla Méndez</strong></p>
+            <p class="iban iv-figures">{{ carlaIban | iban }}</p>
+          </div>
+        </div>
+        <p class="amount iv-figures">€10.00</p>
+        <span class="send-button iv-pill iv-pill--brass">Send</span>
+        <p class="strip">
+          <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+            <path d="m5 12.5 4.5 4.5L19 7.5" />
+          </svg>
+          Sent: €10.00 to Carla
+        </p>
+      </div>
+
+      <div
+        class="panel paid"
+        role="tabpanel"
+        id="panel-get-paid"
+        aria-labelledby="tab-get-paid"
+        [class.active]="scene() === 'get-paid'"
+        [attr.inert]="scene() === 'get-paid' ? null : ''"
+      >
+        <ng-container *ngTemplateOutlet="account; context: { $implicit: '€1,025.00' }" />
+        <p class="heading">New money</p>
+        <ul class="rows iv-panel">
+          <li>
+            <span class="avatar" aria-hidden="true">BC</span>
+            <span class="what">
+              <strong>Bruno Costa sent you €15.00</strong>
+              <span class="note">Gym</span>
+            </span>
+            <span class="iv-amount iv-amount--credit">+€15.00</span>
+          </li>
+          <li>
+            <span class="avatar" aria-hidden="true">CM</span>
+            <span class="what">
+              <strong>Carla Méndez sent you €10.00</strong>
+            </span>
+            <span class="iv-amount iv-amount--credit">+€10.00</span>
+          </li>
+        </ul>
+      </div>
+
+      <div
+        class="panel monthly"
+        role="tabpanel"
+        id="panel-every-month"
+        aria-labelledby="tab-every-month"
+        [class.active]="scene() === 'every-month'"
+        [attr.inert]="scene() === 'every-month' ? null : ''"
+      >
+        <ng-container *ngTemplateOutlet="account; context: { $implicit: '€1,025.00' }" />
+        <p class="heading">Standing orders</p>
+        <div class="order iv-panel">
+          <div class="what">
+            <strong class="order-name">Gym</strong>
+            <span class="note">€15.00, on the 9th of every month</span>
+            <span class="note">Next run 9 December 2026</span>
+          </div>
+          <span class="iv-status" data-status="ACTIVE">Paid</span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="nav" aria-hidden="true">
+      <span class="nav-item nav-item--current">Accounts</span>
+      <span class="nav-item">Cards</span>
+      <span class="nav-item">Transfers</span>
+      <span class="home-bar"></span>
+    </nav>
+  </div>
+</div>

@@ -1,16 +1,21 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, inject, signal, Signal } from '@angular/core';
-import { MatButton } from '@angular/material/button';
-import { MatIcon } from '@angular/material/icon';
-import { RouterLink } from '@angular/router';
-import { Brand } from '../../shared/brand';
+import { AccessCards } from './access-cards';
+import { CardFan } from './card-fan';
+import { LandingClosing } from './landing-closing';
+import { LandingFooter } from './landing-footer';
+import { LandingHeader } from './landing-header';
+import { LandingHero } from './landing-hero';
+import { LandingSecurity } from './landing-security';
+import { SendScene } from './send-scene';
+import { StatementSheet } from './statement-sheet';
 
 // 900 px at the default font size. Below it, or when the visitor asked for less motion, the page
 // shows the poster only: no video is downloaded or played
 const WIDE_SCREEN = '(min-width: 56.25em)';
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
-// Pixels of the QR image itself; it is drawn on the page at the size of --iv-qr-size
+// Pixels of the QR image itself; the header and the closing section draw it smaller
 const QR_PIXELS = 352;
 
 // A signal that follows a media query while the component lives
@@ -26,10 +31,21 @@ function mediaQuery(query: string): Signal<boolean> {
   return matches.asReadonly();
 }
 
-// The public page at "/": what IronVault is and a way in, for someone not logged in
+// The public page at "/": what IronVault is and a way in, for someone not logged in. It only decides what
+// depends on the visitor (screen, motion, the QR) and hands it to the sections, one component each
 @Component({
   selector: 'iv-landing',
-  imports: [Brand, MatButton, MatIcon, RouterLink],
+  imports: [
+    AccessCards,
+    CardFan,
+    LandingClosing,
+    LandingFooter,
+    LandingHeader,
+    LandingHero,
+    LandingSecurity,
+    SendScene,
+    StatementSheet,
+  ],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
 })

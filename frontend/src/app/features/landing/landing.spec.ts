@@ -31,35 +31,43 @@ describe('Landing', () => {
 
   const wide = { wide: true, reducedMotion: false };
 
-  function link(page: HTMLElement, text: string, within = 'body'): string | null | undefined {
-    const anchors = Array.from(page.querySelectorAll(`${within} a`));
-    return anchors.find((a) => a.textContent?.trim() === text)?.getAttribute('href');
-  }
-
   it('says what IronVault is and how to start', async () => {
     const page = await open(wide);
 
-    expect(page.querySelector('h1')?.textContent).toBe('Money that holds its ground.');
-    expect(page.querySelectorAll('.tile')).toHaveLength(3);
+    expect(page.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Every euro, accounted for.',
+    );
+    expect(Array.from(page.querySelectorAll('main h2')).map((h) => h.textContent)).toEqual([
+      'Send money in seconds',
+      'Cards you control',
+      'Every movement on record',
+      'Built like a real bank',
+      'Safe by design',
+      'Get €1,000 to start.',
+    ]);
     expect(page.querySelector('footer')?.textContent).toContain('The money is not real.');
   });
 
-  it('links Log in and Register in the header, and the main button to Register', async () => {
+  it('has a section for every anchor of the header', async () => {
     const page = await open(wide);
+    const anchors = Array.from(page.querySelectorAll('header a[href^="#"]')).map((a) =>
+      a.getAttribute('href')?.slice(1),
+    );
 
-    expect(link(page, 'Log in', '.bar')).toBe('/login');
-    expect(link(page, 'Register', '.bar')).toBe('/register');
-    expect(link(page, 'Get €1,000 to start')).toBe('/register');
-    expect(link(page, 'Log in', '.cta')).toBe('/login');
+    expect(anchors).toEqual(['accounts', 'cards', 'security', 'developers']);
+    for (const id of anchors) {
+      expect(page.querySelector(`main #${id}`)).not.toBeNull();
+    }
   });
 
-  it('draws the QR code of the address of the page', async () => {
+  it('draws the QR code of the address of the page once and shows it twice', async () => {
     const page = await open(wide);
-    const qr = page.querySelector<HTMLImageElement>('.qr-card img');
+    const codes = Array.from(page.querySelectorAll<HTMLImageElement>('.qr-card img'));
 
-    expect(qr?.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
-    expect(qr?.alt).toBe('QR code to open IronVault on your phone');
-    expect(page.querySelector('.qr-card')?.textContent).toContain('Scan to try it on your phone');
+    expect(codes).toHaveLength(2);
+    expect(codes[0].getAttribute('src')).toMatch(/^data:image\/png;base64,/);
+    expect(codes[1].getAttribute('src')).toBe(codes[0].getAttribute('src'));
+    expect(codes[0].alt).toBe('QR code to open IronVault on your phone');
   });
 
   it('plays the video on a wide screen with normal motion', async () => {
@@ -75,11 +83,14 @@ describe('Landing', () => {
     expect(page.querySelector('img.backdrop')?.getAttribute('src')).toBe('landing/hero.jpg');
   });
 
-  it('shows only the poster, and no QR code, on a narrow screen', async () => {
+  it('shows only the poster, no QR code and a Register pill on a narrow screen', async () => {
     const page = await open({ wide: false, reducedMotion: false });
 
     expect(page.querySelector('video')).toBeNull();
     expect(page.querySelector('img.backdrop')?.getAttribute('src')).toBe('landing/hero.jpg');
     expect(page.querySelector('.qr-card')).toBeNull();
+    expect(
+      Array.from(page.querySelectorAll('header a')).some((a) => a.textContent?.trim() === 'Register'),
+    ).toBe(true);
   });
 });

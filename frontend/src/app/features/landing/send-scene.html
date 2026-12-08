@@ -1,0 +1,28 @@
+<section class="scene" id="accounts">
+  <h2 class="iv-lp-title">Send money in seconds</h2>
+  <p class="lead">
+    Send to any IBAN in the bank. The other side hears the bell before you put your phone away.
+  </p>
+  <a class="iv-pill iv-pill--white" routerLink="/register">Open an account</a>
+
+  <iv-phone-screen [scene]="selected()" />
+
+  <div class="tabs" role="tablist" aria-label="What you can do with IronVault">
+    @for (scene of scenes; track scene.id; let i = $index) {
+      <button
+        #tab
+        type="button"
+        role="tab"
+        class="tab"
+        [id]="'tab-' + scene.id"
+        [attr.aria-controls]="'panel-' + scene.id"
+        [attr.aria-selected]="selected() === scene.id"
+        [attr.tabindex]="selected() === scene.id ? 0 : -1"
+        (click)="select(scene.id)"
+        (keydown)="move($event, i)"
+      >
+        {{ scene.label }}
+      </button>
+    }
+  </div>
+</section>

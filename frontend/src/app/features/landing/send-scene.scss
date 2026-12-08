@@ -1,0 +1,69 @@
+:host {
+  display: block;
+  background: var(--iv-color-iron);
+  color: var(--iv-color-on-iron);
+  --iv-focus-color: var(--iv-color-brass-bright);
+}
+
+.scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--iv-landing-section-space) var(--iv-landing-margin);
+  text-align: center;
+}
+
+.iv-lp-title {
+  max-width: 14ch;
+  color: var(--iv-color-on-media);
+}
+
+.lead {
+  max-width: 34rem;
+  margin: var(--iv-space-5) 0 var(--iv-space-6);
+  color: var(--iv-color-on-iron-muted);
+  font-size: var(--iv-landing-body-size);
+  line-height: 1.55;
+}
+
+.iv-pill {
+  text-decoration: none;
+}
+
+.tabs {
+  // Positioned like the phone, so the phone's shadow does not paint over the tabs
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--iv-space-3);
+  margin-top: var(--iv-space-6);
+}
+
+.tab {
+  min-height: 3rem;
+  padding: 0 var(--iv-space-6);
+  border: var(--iv-border-width) solid var(--iv-color-on-media);
+  border-radius: var(--iv-radius-pill);
+  background: transparent;
+  color: var(--iv-color-on-media);
+  font: inherit;
+  font-weight: var(--iv-font-weight-medium);
+  cursor: pointer;
+
+  &[aria-selected='true'] {
+    background: var(--iv-color-on-media);
+    color: var(--iv-color-ink);
+  }
+}
+
+@media (max-width: 56.24em) {
+  // Three pills in one row on a 360 px phone
+  .tabs {
+    gap: var(--iv-space-2);
+  }
+
+  .tab {
+    padding-inline: var(--iv-space-4);
+  }
+}

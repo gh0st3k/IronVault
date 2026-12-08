@@ -1,0 +1,30 @@
+<section class="iv-lp-split" id="cards">
+  <div class="iv-lp-media" role="img" aria-label="Three IronVault cards: iron, brass and white">
+    @for (card of cards; track card.tone; let i = $index) {
+      <div class="card" [class]="card.tone" [style.--n]="i" aria-hidden="true">
+        <span class="top">
+          <span class="mark">IronVault</span>
+          <span class="type">Debit</span>
+        </span>
+        <span class="chip"></span>
+        <span class="bottom">
+          <span class="number iv-figures">•••• {{ card.lastFour }}</span>
+          <span class="expiry">
+            <span class="expiry-label">Expires</span>
+            <span class="iv-figures">{{ card.expiry }}</span>
+          </span>
+        </span>
+      </div>
+    }
+  </div>
+
+  <div class="iv-lp-text">
+    <h2 class="iv-lp-title">Cards you control</h2>
+    <div class="iv-lp-features">
+      <p><strong>Block it in one tap.</strong> Unblock it when the card turns up.</p>
+      <p><strong>Set a daily limit.</strong> Every payment checks what is left of it today.</p>
+      <p><strong>See what it can still pay today,</strong> before you try.</p>
+      <p><strong>Only the last four digits</strong> ever leave the bank.</p>
+    </div>
+  </div>
+</section>

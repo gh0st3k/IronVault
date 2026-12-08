@@ -1,0 +1,50 @@
+<section class="access" id="developers">
+  <div class="intro">
+    <h2 class="iv-lp-title">Built like a real bank</h2>
+    <p>
+      The web app, another bank's service and an agent all go through the same doors, with the same
+      rules: an account that is not yours is not yours, whoever asks.
+    </p>
+  </div>
+
+  <div class="row" role="region" aria-label="Ways into the bank" tabindex="0">
+    @for (card of cards; track card.title; let i = $index) {
+      <article class="card" [class.raised]="i % 2 === 1">
+        <h3>{{ card.title }}</h3>
+        @if (card.docs) {
+          <a class="docs" href="/scalar">Open the API docs</a>
+        }
+        @switch (card.kind) {
+          @case ('mcp') {
+            <div class="exchange">
+              <p class="message agent">
+                <span class="who">Agent</span>
+                <span>Balance of <span class="iv-figures">{{ foreignIban | iban }}</span>?</span>
+              </p>
+              <p class="message bank">
+                <span class="who">IronVault</span>
+                <strong>Access denied</strong>
+                <span class="quiet">No balance is returned.</span>
+              </p>
+            </div>
+          }
+          @case ('grpc') {
+            <pre class="contract"><code>@for (line of contract; track $index) {<span>{{ line }}</span>}</code></pre>
+          }
+          @case ('api') {
+            <ul class="endpoints">
+              @for (endpoint of endpoints; track endpoint.path + endpoint.method) {
+                <li>
+                  <span class="method">{{ endpoint.method }}</span>
+                  <code>{{ endpoint.path }}</code>
+                  <span class="status">{{ endpoint.status }}</span>
+                </li>
+              }
+            </ul>
+          }
+        }
+        <pre class="call"><code>@for (line of card.lines; track $index) {<span [class.comment]="line.startsWith('#')">{{ line }}</span>}</code></pre>
+      </article>
+    }
+  </div>
+</section>

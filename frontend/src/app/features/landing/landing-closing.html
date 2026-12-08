@@ -1,0 +1,17 @@
+<section class="closing">
+  <div class="offer">
+    <h2 class="iv-lp-title">Get €1,000 to start.</h2>
+    <a class="iv-pill iv-pill--brass" routerLink="/register">Register</a>
+  </div>
+
+  @if (wide()) {
+    <aside class="qr-card">
+      @if (qr()) {
+        <img [src]="qr()" alt="QR code to open IronVault on your phone" />
+      } @else {
+        <div class="qr-wait" aria-hidden="true"></div>
+      }
+      <p>Scan to try it on your phone</p>
+    </aside>
+  }
+</section>
