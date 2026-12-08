@@ -1,0 +1,78 @@
+:host {
+  display: block;
+}
+
+// The second two-column section follows the first on the same white page, so it only needs the space
+// below it
+.iv-lp-split {
+  padding-top: 0;
+}
+
+.iv-lp-media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sheet {
+  box-sizing: border-box;
+  width: 78%;
+  padding: 3.6cqw 4cqw;
+  border-radius: var(--iv-radius-panel);
+  background: var(--iv-color-surface);
+  box-shadow: 0 1.4cqw 3cqw rgb(0 0 0 / 0.08);
+  font-size: 2.8cqw;
+}
+
+h3 {
+  margin: 0 0 3cqw;
+  font-size: 4cqw;
+  font-weight: var(--iv-font-weight-strong);
+  letter-spacing: -0.01em;
+}
+
+dl {
+  margin: 0;
+}
+
+dl div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--iv-space-4);
+  padding: 2cqw 0;
+  border-top: var(--iv-border-width) solid var(--iv-color-hairline);
+}
+
+dt {
+  color: var(--iv-color-slate);
+}
+
+dd {
+  margin: 0;
+  font-weight: var(--iv-font-weight-medium);
+  text-align: end;
+}
+
+.credit {
+  color: var(--iv-color-credit);
+}
+
+.closing {
+  border-top-color: var(--iv-color-ink);
+
+  dt {
+    color: var(--iv-color-ink);
+    font-weight: var(--iv-font-weight-strong);
+  }
+
+  dd {
+    font-size: 3.6cqw;
+    font-weight: var(--iv-font-weight-bold);
+  }
+}
+
+.count {
+  margin: 1.6cqw 0 0;
+  color: var(--iv-color-slate);
+}
