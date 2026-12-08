@@ -13,7 +13,7 @@
           @if (movement.description) {
             {{ label(movement.type) }} ·
           }
-          {{ movement.createdAt | date: 'MMM d, y' }}
+          {{ movement.createdAt | date: 'mediumDate' }}
         </span>
       </li>
     }
@@ -25,7 +25,8 @@
       <ng-container matColumnDef="date">
         <th mat-header-cell *matHeaderCellDef>Date</th>
         <td mat-cell *matCellDef="let movement" class="date">
-          {{ movement.createdAt | date: 'MMM d, y, h:mm a' }}
+          {{ movement.createdAt | date: 'mediumDate' }},
+          {{ movement.createdAt | date: 'shortTime' }}
         </td>
       </ng-container>
 
