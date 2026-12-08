@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { adminGuard, customerGuard, guestGuard, loggedInGuard } from './core/auth/guards';
+import { adminGuard, customerGuard, guestGuard, loggedInGuard, visitorGuard } from './core/auth/guards';
 
 // Each feature brings its own routes file, loaded only when the user first opens that section, so
 // work on a feature never needs to touch this file
@@ -15,6 +15,15 @@ export const routes: Routes = [
     path: 'register',
     canMatch: [guestGuard],
     loadChildren: () => import('./features/customer/register.routes'),
+  },
+  {
+    // The public page for visitors. For someone logged in the guard says no and "/" falls through to
+    // the shell below, which sends them on to their accounts
+    path: '',
+    pathMatch: 'full',
+    canMatch: [visitorGuard],
+    title: 'Money that holds its ground',
+    loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
   },
   {
     // Everything inside the shell needs someone logged in; anyone else lands on /login. The shell

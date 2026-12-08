@@ -129,7 +129,7 @@ describe('app routes', () => {
   });
 
   describe('for a visitor who is not logged in', () => {
-    it.each(['/', '/accounts', '/profile', '/no-such-page'])(
+    it.each(['/accounts', '/profile', '/no-such-page'])(
       'sends %s to the login page',
       async (url) => {
         await harness.navigateByUrl(url);
@@ -137,6 +137,14 @@ describe('app routes', () => {
         expect(TestBed.inject(Router).url).toBe('/login');
       },
     );
+
+    it('shows the landing page at the root of the app', async () => {
+      await harness.navigateByUrl('/');
+
+      expect(TestBed.inject(Router).url).toBe('/');
+      expect(heading(harness)).toBe('Money that holds its ground.');
+      expect(mainNavigation(harness)).toBeNull();
+    });
 
     it.each([
       ['/login', 'Log in'],
