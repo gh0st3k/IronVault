@@ -5,6 +5,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
+import { Session } from '../../core/auth/session';
 import { problemMessage } from '../../core/problem-detail';
 import { ConfirmData, ConfirmDialog } from '../../shared/confirm-dialog';
 import { LoadError } from '../../shared/load-error';
@@ -24,6 +25,8 @@ import { CARD_STATUS_LABELS, CardResponse, CardStatus, lastFour } from './models
 })
 export class AccountCards {
   readonly account = input.required<AccountResponse>();
+
+  protected readonly isAdmin = inject(Session).isAdmin;
 
   private readonly api = inject(CardApi);
   private readonly dialog = inject(MatDialog);

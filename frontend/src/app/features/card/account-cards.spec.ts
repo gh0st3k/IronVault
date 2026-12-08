@@ -7,6 +7,7 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { provideRouter } from '@angular/router';
+import { logInAs } from '../../../testing/log-in';
 import { AccountResponse } from '../account/models';
 import { AccountCards } from './account-cards';
 import { CardResponse } from './models';
@@ -232,6 +233,16 @@ describe('AccountCards', () => {
       expect(links[0].querySelector('iv-card-tile')).not.toBeNull();
       expect(page().querySelectorAll('a.tile-link button').length).toBe(0);
       expect(page().querySelectorAll('.actions button').length).toBe(4);
+    });
+
+    // The card pages are the customers' own: the administrator would be sent back to the home page
+    it('shows the administrator the tiles without a link, and keeps the buttons', async () => {
+      await logInAs(['ADMIN']);
+      await show([card()]);
+
+      expect(page().querySelector('a.tile-link')).toBeNull();
+      expect(tiles().length).toBe(1);
+      expect(page().querySelectorAll('.actions button').length).toBe(2);
     });
 
     it('offers nothing on a cancelled card, which is final', async () => {
