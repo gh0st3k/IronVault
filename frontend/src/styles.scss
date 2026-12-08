@@ -415,12 +415,14 @@ h3 {
 
 // A help line or an error longer than the well wraps under it instead of running into the next field:
 // the room of one line stays under every well, and a second line pushes what follows down. Material
-// draws these lines out of the flow in its fixed sizing, hence the overrides
+// draws these lines out of the flow in its fixed sizing, hence the overrides. A field sized to its
+// help line, like a filter in a row, keeps no room when it has none
 .mat-mdc-form-field .mat-mdc-form-field-bottom-align::before {
   content: none;
 }
 
-.mat-mdc-form-field .mat-mdc-form-field-subscript-wrapper {
+.mat-mdc-form-field
+  .mat-mdc-form-field-subscript-wrapper:not(.mat-mdc-form-field-subscript-dynamic-size) {
   min-block-size: calc(var(--iv-font-size-sm) * var(--iv-line-height-text));
 }
 
