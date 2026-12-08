@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -55,9 +56,15 @@ public class StatementController {
     @ApiResponses({
             @ApiResponse(responseCode = "202", description = "Statement accepted, PENDING. Location is where to poll",
                     headers = @Header(name = "Location", description = "URL of the statement, /api/statements/{id}"),
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = StatementResponse.class))),
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = StatementResponse.class),
+                            examples = @ExampleObject(name = "pending", summary = "Accepted: no figures until it is READY", value = """
+                                    {"id": 1, "iban": "ES8099990001450000000001", "month": "2026-11", "status": "PENDING",
+                                     "createdAt": "2026-12-08T16:01:21Z"}"""))),
             @ApiResponse(responseCode = "400", description = "Missing or malformed month, or a month that has not started",
-                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class),
+                            examples = @ExampleObject(name = "futureMonth", summary = "A month that has not started", value = """
+                                    {"title": "Invalid input", "status": 400, "detail": "Month 2099-01 has not started yet",
+                                     "instance": "/api/accounts/ES8099990001450000000001/statements"}"""))),
             @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "The caller does not own the account (also for an IBAN that does not exist)",
@@ -209,7 +216,11 @@ public class StatementController {
             @ApiResponse(responseCode = "404", description = "No statement with that id (admin only sees this)",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "409", description = "The statement is still PENDING",
-                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class),
+                            examples = @ExampleObject(name = "stillPending", summary = "Its job is still running", value = """
+                                    {"title": "Business rule violated", "status": 409,
+                                     "detail": "Statement 2 is still being built and cannot be deleted",
+                                     "instance": "/api/statements/2"}""")))
     })
     @DeleteMapping("/statements/{id}")
     public ResponseEntity<Void> delete(
