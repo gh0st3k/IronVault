@@ -1,37 +1,43 @@
-<h1>Profile</h1>
-<p class="iv-lead">Your personal data and how the bank reaches you.</p>
+<h1 i18n="@@profile.title">Profile</h1>
+<p class="iv-lead" i18n="@@profile.lead">Your personal data and how the bank reaches you.</p>
 
 @if (customer.isLoading()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Loading your profile" />
+  <mat-progress-bar
+    mode="indeterminate"
+    i18n-aria-label="@@profile.loading"
+    aria-label="Loading your profile"
+  />
 }
 
 @if (!detail() && customer.error(); as error) {
   <iv-load-error [error]="error" (retry)="customer.reload()" />
 } @else if (detail(); as current) {
   <section class="personal iv-panel" aria-labelledby="personal-heading">
-    <h2 id="personal-heading">Personal data</h2>
+    <h2 id="personal-heading" i18n="@@profile.personal">Personal data</h2>
     <dl>
       <div>
-        <dt>Name</dt>
+        <dt i18n="@@profile.name">Name</dt>
         <dd>{{ fullName() }}</dd>
       </div>
       <div>
-        <dt>Document</dt>
+        <dt i18n="@@profile.document">Document</dt>
         <dd>
-          <span class="iv-figures">{{ current.documentType }} {{ current.documentNumber }}</span>
+          <span class="iv-figures">{{ documentName() }} {{ current.documentNumber }}</span>
           <span class="quiet"> · {{ current.documentCountry }}</span>
         </dd>
       </div>
       <div>
-        <dt>Date of birth</dt>
+        <dt i18n="@@register.birthDate">Date of birth</dt>
         <dd>{{ current.birthDate | date: 'longDate' }}</dd>
       </div>
     </dl>
-    <p class="quiet">To correct these, ask the bank: they cannot be changed here.</p>
+    <p class="quiet" i18n="@@profile.personal.note">
+      To correct these, ask the bank: they cannot be changed here.
+    </p>
   </section>
 
   <form class="contact iv-panel" [formRoot]="contactForm" aria-labelledby="contact-heading">
-    <h2 id="contact-heading">Contact details</h2>
+    <h2 id="contact-heading" i18n="@@profile.contact">Contact details</h2>
 
     <!-- The record could not be read again after a save or a conflict: what is shown stays -->
     @if (customer.error(); as error) {
@@ -46,7 +52,7 @@
     }
 
     <mat-form-field>
-      <mat-label>Email</mat-label>
+      <mat-label i18n="@@form.email">Email</mat-label>
       <input
         matInput
         class="email"
@@ -60,13 +66,13 @@
     </mat-form-field>
 
     <mat-form-field>
-      <mat-label>Phone</mat-label>
+      <mat-label i18n="@@form.phone">Phone</mat-label>
       <input matInput class="phone" type="tel" autocomplete="tel" [formField]="contactForm.phone" />
       <mat-error>{{ contactForm.phone().errors()[0]?.message }}</mat-error>
     </mat-form-field>
 
     <mat-form-field>
-      <mat-label>Address</mat-label>
+      <mat-label i18n="@@form.address">Address</mat-label>
       <input
         matInput
         class="address"
@@ -84,17 +90,17 @@
       >
         @if (saving()) {
           <span class="iv-spinner" aria-hidden="true"></span>
-          Saving
+          <ng-container i18n="@@profile.saving">Saving</ng-container>
         } @else {
-          Save changes
+          <ng-container i18n="@@profile.save">Save changes</ng-container>
         }
       </button>
     </div>
   </form>
 
   <section class="danger iv-panel" aria-labelledby="danger-heading">
-    <h2 id="danger-heading">Close your customer profile</h2>
-    <p class="quiet">
+    <h2 id="danger-heading" i18n="@@profile.close.heading">Close your customer profile</h2>
+    <p class="quiet" i18n="@@profile.close.lead">
       Every account of yours must be closed first. Closing the profile cannot be undone.
     </p>
     @if (closeProblem()) {
@@ -104,7 +110,7 @@
       </p>
     }
     <button matButton="outlined" type="button" [disabled]="closing()" (click)="askToClose()">
-      Close my customer profile
+      <ng-container i18n="@@profile.close.button">Close my customer profile</ng-container>
     </button>
   </section>
 }

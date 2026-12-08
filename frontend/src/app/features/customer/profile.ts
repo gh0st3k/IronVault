@@ -72,6 +72,12 @@ export class Profile {
       : [detail.firstName, detail.firstSurname, detail.secondSurname].filter(Boolean).join(' ');
   });
 
+  // The document by the name on it: DNI and NIE as they are, a passport in the language of the app
+  protected readonly documentName = computed(() => {
+    const type = this.detail()?.documentType;
+    return type === 'PASSPORT' ? $localize`:@@document.passport:Passport` : type;
+  });
+
   // What the form holds: the contact details of the record, and again each time the record is read,
   // so after a save or a conflict it shows what the API has
   private readonly contact = linkedSignal<CustomerDetail | undefined, ContactDetails>({
