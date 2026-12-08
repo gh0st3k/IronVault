@@ -7,7 +7,8 @@
 
 .security {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  // The same two columns as the sections above: the sentences start on the same line
+  grid-template-columns: minmax(0, var(--iv-landing-media-width)) minmax(0, 1fr);
   column-gap: var(--iv-space-9);
   align-items: start;
   padding: var(--iv-landing-section-space) var(--iv-landing-margin);
