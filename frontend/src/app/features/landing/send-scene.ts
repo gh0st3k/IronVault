@@ -1,8 +1,6 @@
 import { Component, ElementRef, signal, viewChildren } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { IbanPipe } from '../../shared/iban-pipe';
-
-type SceneId = 'send' | 'get-paid' | 'every-month';
+import { PhoneScreen, SceneId } from './phone-screen';
 
 interface Scene {
   id: SceneId;
@@ -14,7 +12,7 @@ interface Scene {
 // between the tabs and select the one they land on
 @Component({
   selector: 'iv-send-scene',
-  imports: [IbanPipe, RouterLink],
+  imports: [PhoneScreen, RouterLink],
   templateUrl: './send-scene.html',
   styleUrl: './send-scene.scss',
 })
@@ -25,9 +23,6 @@ export class SendScene {
     { id: 'every-month', label: 'Every month' },
   ];
   protected readonly selected = signal<SceneId>('send');
-
-  // The IBAN as the API keeps it; the pipe prints it in groups of four
-  protected readonly carlaIban = 'ES9699990001430000000005';
 
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('tab');
 
