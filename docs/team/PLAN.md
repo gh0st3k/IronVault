@@ -205,6 +205,9 @@ Nico
   customer table fits a 360 px phone (#315), the tunnel opens well before the talk (#317)
 - [x] Second rehearsal through the Funnel on a fresh stack with private passwords, 8 Dec at 10:15: the 31 API
   steps pass, MCP included, and every page as Ana and as the administrator at 1440, 390 and 360 px
+- [x] Merged at noon on 8 Dec, Nico's side: a statement as a CSV file (#295), at most two statements built at once
+  (#296), a daily quota on statement requests (#297), the card reads in version 2.0 (#298), example answers in
+  the card API docs (#299). Next for Nico: #325 to #329
 
 ### Phase 4 — web app and wrap-up (Sun 13 - Tue 15 Dec)
 - [x] Web app: live notifications (#70), money movements (#74), history (#75), all Hugo's side since 5 Dec
