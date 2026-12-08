@@ -1,10 +1,7 @@
 <iv-guest-frame>
   <form class="card" [formRoot]="loginForm">
     <h1>Log in</h1>
-    <p class="iv-lead">
-      Use the email and password of your IronVault account. No account yet?
-      <a routerLink="/register">Create one</a>
-    </p>
+    <p class="iv-lead">Welcome back. Use the email and password of your IronVault account.</p>
 
     @if (notice()) {
       <p class="iv-message iv-message--notice" role="status">
@@ -19,25 +16,37 @@
       </p>
     }
 
-    <mat-form-field appearance="outline">
+    <mat-form-field>
       <mat-label>Email</mat-label>
-      <input matInput type="email" autocomplete="username" [formField]="loginForm.email" />
+      <input
+        matInput
+        type="email"
+        autocomplete="username"
+        autocapitalize="off"
+        spellcheck="false"
+        [formField]="loginForm.email"
+      />
       <mat-error>{{ loginForm.email().errors()[0]?.message }}</mat-error>
     </mat-form-field>
 
-    <mat-form-field appearance="outline">
-      <mat-label>Password</mat-label>
-      <input
-        matInput
-        type="password"
-        autocomplete="current-password"
-        [formField]="loginForm.password"
-      />
-      <mat-error>{{ loginForm.password().errors()[0]?.message }}</mat-error>
-    </mat-form-field>
+    <iv-password-field [formField]="loginForm.password" />
 
-    <button matButton="filled" type="submit" class="submit" [disabled]="loginForm().submitting()">
-      {{ loginForm().submitting() ? 'Logging in' : 'Log in' }}
+    <!-- Not disabled while it waits: a disabled button drops the focus, and submit ignores a second
+         press by itself -->
+    <button
+      matButton="filled"
+      type="submit"
+      class="submit"
+      [attr.aria-disabled]="loginForm().submitting() || null"
+    >
+      @if (loginForm().submitting()) {
+        <span class="iv-spinner" aria-hidden="true"></span>
+        Logging in
+      } @else {
+        Log in
+      }
     </button>
+
+    <p class="switch">No account yet? <a routerLink="/register">Create one</a></p>
   </form>
 </iv-guest-frame>
