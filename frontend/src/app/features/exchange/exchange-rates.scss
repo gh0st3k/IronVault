@@ -20,6 +20,11 @@ iv-load-error,
   align-self: stretch;
 }
 
+// The choice of base sits on the grey paper, not on a white sheet: its track is white
+mat-button-toggle-group {
+  --iv-segmented-track: var(--iv-color-surface);
+}
+
 .rates {
   display: flex;
   flex-direction: column;

@@ -235,6 +235,20 @@ html {
     )
   );
 
+  // A choice between a few values (a currency, a type of document) is a row of segments on a grey
+  // track, the chosen one a black pill, as a phone's segmented control
+  @include mat.button-toggle-overrides(
+    (
+      shape: var(--iv-radius-pill),
+      height: var(--iv-action-height),
+      divider-color: transparent,
+      text-color: var(--iv-color-ink),
+      selected-state-background-color: var(--iv-color-iron),
+      selected-state-text-color: var(--iv-color-on-iron),
+      label-text-weight: var(--iv-font-weight-medium),
+    )
+  );
+
   // The fields: a well with no line under it. The label is slate at rest and deep blue while the field
   // has the focus, and the help and error lines under the well are as big as the app's small text
   @include mat.form-field-overrides(
@@ -446,6 +460,18 @@ h3 {
 @keyframes iv-spin {
   to {
     transform: rotate(1turn);
+  }
+}
+
+// The track of a segmented choice, and its segments as pills inside it. A dark ground sets
+// --iv-segmented-track to its own raised tone
+.mat-button-toggle-group-appearance-standard {
+  gap: var(--iv-space-1);
+  padding: var(--iv-space-1);
+  background: var(--iv-segmented-track, var(--iv-color-field));
+
+  .mat-button-toggle-appearance-standard {
+    border-radius: var(--iv-radius-pill);
   }
 }
 
