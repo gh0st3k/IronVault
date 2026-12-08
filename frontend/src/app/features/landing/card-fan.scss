@@ -19,7 +19,7 @@
   background: var(--iv-card-face);
   color: var(--iv-card-ink);
   box-shadow: 0 1.4cqw 3cqw rgb(0 0 0 / 0.18);
-  font-size: 2.6cqw;
+  font-size: max(2.6cqw, var(--iv-font-size-xs));
   transform: translateX(var(--shift)) rotate(var(--tilt));
 }
 
@@ -36,7 +36,7 @@
 }
 
 .number {
-  font-size: 3cqw;
+  font-size: max(3cqw, var(--iv-font-size-sm));
   font-weight: var(--iv-font-weight-medium);
   letter-spacing: 0.08em;
 }
