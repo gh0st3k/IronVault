@@ -13,6 +13,7 @@ import {
 import { MatIcon } from '@angular/material/icon';
 import { MatError, MatFormField, MatInput, MatLabel } from '@angular/material/input';
 import { AmountField } from '../../shared/amount-field';
+import { atMost } from '../../shared/form-messages';
 import { formatIban } from '../../shared/iban-pipe';
 import { amountRules, toAmount } from './amount';
 import { MovementRequest, TransactionResponse } from './models';
@@ -74,7 +75,7 @@ export class MovementDialog {
     this.movement,
     (path) => {
       amountRules(path.amount);
-      maxLength(path.description, 255, { message: 'Use at most 255 characters.' });
+      maxLength(path.description, 255, { message: atMost(255) });
     },
     { submission: { action: () => this.send() } },
   );
