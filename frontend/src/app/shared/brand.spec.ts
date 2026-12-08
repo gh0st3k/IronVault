@@ -15,12 +15,12 @@ describe('Brand', () => {
     expect(mark.getAttribute('aria-label')).toBe('IronVault');
   });
 
-  it('draws the wheel as the o of the name, hidden from screen readers', async () => {
+  it('spells IRON VAULT in capitals, two words, with the wheel as the O, hidden from screen readers', async () => {
     const mark = await render();
     const wheel = mark.querySelector('svg.wheel');
 
-    expect(wheel?.previousSibling?.textContent).toBe('Ir');
-    expect(wheel?.nextSibling?.textContent).toBe('nVault');
+    expect(wheel?.previousSibling?.textContent).toBe('IR');
+    expect(wheel?.nextSibling?.textContent).toBe('N VAULT');
     expect(wheel?.getAttribute('aria-hidden')).toBe('true');
   });
 });
