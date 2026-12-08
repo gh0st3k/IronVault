@@ -81,6 +81,9 @@
     "landing.statement.out": "Saídas",
     "landing.statement.closing": "Saldo final",
     "landing.statement.count": "14 movementos",
-    "language.picker": "Idioma"
+    "language.picker": "Idioma",
+    "password.show": "Amosar contrasinal",
+    "password.ruleMet": "(cumprido)",
+    "password.label": "Contrasinal"
   }
 }

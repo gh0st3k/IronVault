@@ -81,6 +81,9 @@
     "landing.statement.out": "Salidas",
     "landing.statement.closing": "Saldo final",
     "landing.statement.count": "14 movimientos",
-    "language.picker": "Idioma"
+    "language.picker": "Idioma",
+    "password.show": "Mostrar contraseña",
+    "password.ruleMet": "(cumplido)",
+    "password.label": "Contraseña"
   }
 }
