@@ -27,11 +27,26 @@ interface NavItem {
 
 // One entry per section of the bank; each path is the lazy route of a feature folder in app.routes.ts
 const NAV_ITEMS: readonly NavItem[] = [
-  { label: 'Accounts', path: '/accounts', icon: 'account_balance' },
-  { label: 'Cards', path: '/cards', icon: 'credit_card', customerOnly: true },
-  { label: 'Transactions', path: '/transactions', icon: 'swap_horiz', customerOnly: true },
-  { label: 'Exchange', path: '/exchange', icon: 'currency_exchange' },
-  { label: 'Audit log', path: '/audit-log', icon: 'fact_check', adminOnly: true },
+  { label: $localize`:@@accounts.title:Accounts`, path: '/accounts', icon: 'account_balance' },
+  {
+    label: $localize`:@@cards.title:Cards`,
+    path: '/cards',
+    icon: 'credit_card',
+    customerOnly: true,
+  },
+  {
+    label: $localize`:@@transactions.title:Transactions`,
+    path: '/transactions',
+    icon: 'swap_horiz',
+    customerOnly: true,
+  },
+  { label: $localize`:@@exchange.title:Exchange`, path: '/exchange', icon: 'currency_exchange' },
+  {
+    label: $localize`:@@audit.title:Audit log`,
+    path: '/audit-log',
+    icon: 'fact_check',
+    adminOnly: true,
+  },
 ];
 
 // Below this width the rail folds away behind a menu button (README, "Layout")

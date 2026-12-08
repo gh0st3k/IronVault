@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatBadge } from '@angular/material/badge';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -31,7 +31,7 @@ import { Notifications } from '../notifications/notifications';
       <button
         matIconButton
         type="button"
-        [attr.aria-label]="'Notifications, ' + notifications.unread() + ' unread'"
+        [attr.aria-label]="label()"
         [matMenuTriggerFor]="menu"
         (menuOpened)="notifications.markAllRead()"
         [matBadge]="notifications.unread()"
@@ -47,9 +47,13 @@ import { Notifications } from '../notifications/notifications';
             }}</mat-icon>
             <span class="entry__text">
               <span class="entry__line">
-                <span class="entry__what">{{
-                  notice.direction === 'received' ? 'Received' : 'Sent'
-                }}</span>
+                <span class="entry__what">
+                  @if (notice.direction === 'received') {
+                    <ng-container i18n="@@bell.received">Received</ng-container>
+                  } @else {
+                    <ng-container i18n="@@bell.sent">Sent</ng-container>
+                  }
+                </span>
                 <span
                   class="iv-amount"
                   [class.iv-amount--credit]="notice.direction === 'received'"
@@ -57,9 +61,15 @@ import { Notifications } from '../notifications/notifications';
                 >
               </span>
               <span class="entry__line entry__quiet">
-                <span class="iv-figures">{{
-                  (notice.direction === 'received' ? 'from ' : 'to ') + (notice.otherIban | iban)
-                }}</span>
+                <span class="iv-figures">
+                  @if (notice.direction === 'received') {
+                    <ng-container i18n="@@bell.from"
+                      >from {{ notice.otherIban | iban }}</ng-container
+                    >
+                  } @else {
+                    <ng-container i18n="@@bell.to">to {{ notice.otherIban | iban }}</ng-container>
+                  }
+                </span>
                 <time [attr.datetime]="notice.completedAt">{{
                   notice.completedAt | date: 'short'
                 }}</time>
@@ -67,7 +77,7 @@ import { Notifications } from '../notifications/notifications';
             </span>
           </a>
         } @empty {
-          <div mat-menu-item disabled class="entry">No notifications yet</div>
+          <div mat-menu-item disabled class="entry" i18n="@@bell.none">No notifications yet</div>
         }
       </mat-menu>
     }
@@ -101,4 +111,8 @@ import { Notifications } from '../notifications/notifications';
 export class NotificationBell {
   protected readonly session = inject(Session);
   protected readonly notifications = inject(Notifications);
+  // What a screen reader calls the bell: "Notifications, 2 unread"
+  protected readonly label = computed(
+    () => $localize`:@@bell.label:Notifications, ${this.notifications.unread()}:unread: unread`,
+  );
 }

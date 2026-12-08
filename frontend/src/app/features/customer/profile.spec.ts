@@ -116,6 +116,19 @@ describe('Profile', () => {
     expect(page().querySelector('.personal')?.textContent).not.toContain('null');
   });
 
+  it('names a passport by the word, not by the code of the API', async () => {
+    await answer({
+      ...DETAIL,
+      documentType: 'PASSPORT',
+      documentCountry: 'PT',
+      documentNumber: 'X1234567',
+    });
+
+    const text = page().querySelector('.personal')?.textContent ?? '';
+    expect(text).toContain('Passport X1234567');
+    expect(text).not.toContain('PASSPORT');
+  });
+
   it('starts the form with the email, the phone and the address of the record', async () => {
     await answer(DETAIL);
 
