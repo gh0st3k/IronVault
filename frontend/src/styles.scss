@@ -353,6 +353,50 @@ h3 {
   }
 }
 
+// Text on one side, a media block on the other: the media is as tall as the text column, the heading
+// sits at the top of the column and the sentences at the bottom. A phone stacks them
+.iv-lp-split {
+  display: grid;
+  grid-template-columns: minmax(0, var(--iv-landing-media-width)) minmax(0, 1fr);
+  column-gap: var(--iv-space-9);
+  align-items: stretch;
+  padding: var(--iv-landing-section-space) var(--iv-landing-margin);
+  background: var(--iv-color-surface);
+}
+
+.iv-lp-split--mirrored {
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--iv-landing-media-width));
+}
+
+.iv-lp-media {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 560 / 620;
+  border-radius: var(--iv-radius-media);
+  background: var(--iv-color-paper);
+  container-type: inline-size;
+}
+
+.iv-lp-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--iv-space-8);
+}
+
+@media (max-width: 56.24em) {
+  .iv-lp-split,
+  .iv-lp-split--mirrored {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--iv-space-7);
+  }
+
+  .iv-lp-text {
+    gap: var(--iv-space-5);
+  }
+}
+
 .iv-pill {
   display: inline-flex;
   align-items: center;
