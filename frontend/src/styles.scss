@@ -413,6 +413,11 @@ h3 {
   box-shadow: inset 0 0 0 var(--iv-focus-width) var(--mat-sys-error);
 }
 
+// A field's help line is slate like its label: quieter than what was typed, still 5:1 on white
+.mat-mdc-form-field-hint {
+  color: var(--iv-color-slate);
+}
+
 // The buttons that end a form or a dialog: taller than the others, the main one last. On a phone they
 // take the whole width, one under the other, so the main one sits at the bottom, under the thumb
 .iv-actions {
