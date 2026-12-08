@@ -35,8 +35,8 @@ public class Transfer {
     private Long id;
 
     // The client's Idempotency-Key header: a replay of the same request finds this transfer instead of making
-    // a second one
-    @Column(nullable = false, unique = true, updatable = false)
+    // a second one. Unique per source account (V13), not across the bank
+    @Column(nullable = false, updatable = false)
     private UUID idempotencyKey;
 
     // LAZY: reading a transfer does not load both accounts unless someone asks for them
