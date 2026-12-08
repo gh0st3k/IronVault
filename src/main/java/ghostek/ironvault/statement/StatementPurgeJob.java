@@ -6,7 +6,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 // The bank removes the statements that failed a week ago (course page 20): they hold no figures, and the client can
-// ask for the month again at any time. The fourth nightly job, after the ledger check and the card expiry
+// ask for the month again at any time. The third nightly job, after the ledger check and the card expiry
 @Slf4j
 @Component
 @RequiredArgsConstructor
