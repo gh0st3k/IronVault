@@ -24,8 +24,10 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     // CustomerId: Spring follows the customer relation and compares its id
     List<Account> findByCustomerIdOrderByIdAsc(Long customerId);
 
-    // SELECT ... FOR UPDATE: PostgreSQL locks the row until the transaction ends. Closing reads the account
-    // with it first, so a card issued at the same moment waits and then sees the account already CLOSED
+    // PESSIMISTIC_WRITE: on PostgreSQL Hibernate 7 sends SELECT ... FOR NO KEY UPDATE, which locks the row until
+    // the transaction ends. Closing reads the account with it first; issuing a card reads it FOR SHARE
+    // (findByIbanForShare), which conflicts with it, so a card issued at the same moment waits and then sees the
+    // account already CLOSED
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Account a where a.iban = :iban")
     Optional<Account> findByIbanForUpdate(String iban);
