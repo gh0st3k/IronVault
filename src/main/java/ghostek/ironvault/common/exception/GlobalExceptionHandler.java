@@ -11,6 +11,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -125,6 +127,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setDetail("Some fields are not valid");
         problem.setProperty("errors", errors);
         return handleExceptionInternal(ex, problem, headers, status, request);
+    }
+
+    // The last resort: anything no other handler knows. Handlers for a more specific exception win, so this only
+    // sees what is left. The client gets a generic problem, the message and stack trace go to the log. Security's
+    // exceptions are thrown again: its filter turns them into the 401 and 403 answers, and answering 500 here
+    // would hide them
+    @ExceptionHandler(Exception.class)
+    public ProblemDetail handleUnexpectedException(Exception e, WebRequest request) throws Exception {
+        if (e instanceof AccessDeniedException || e instanceof AuthenticationException) {
+            throw e;
+        }
+        logger.error("Unexpected error", e);
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error");
+        problem.setTitle("Internal server error");
+        return problem;
     }
 
     // Spring wraps Hibernate's exception, which knows the constraint name without the values
