@@ -92,8 +92,8 @@ public class NotificationService {
     }
 
     // A new builder for every emitter: a builder adds its closing line each time it is built. Any failure
-    // only drops that stream: this runs after a transfer committed, and an exception here would reach the
-    // client that made it, or stop the other customer's event
+    // only drops that stream: an exception here would skip the other customer's event, and Spring would only
+    // log it, since AFTER_COMMIT listeners run once the transaction has completed
     private void send(Long customerId, SseEmitter emitter, Supplier<SseEmitter.SseEventBuilder> event) {
         try {
             emitter.send(event.get());

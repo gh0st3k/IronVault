@@ -50,7 +50,8 @@ public class TransferService {
         BigDecimal amount = request.amount().setScale(2);
 
         // A replay of a request already served: answer the original transfer, move nothing, announce nothing.
-        // Two replays racing each other both miss here; the UNIQUE key then stops the second insert (409)
+        // Two requests racing each other both miss here; the UNIQUE key then stops the second insert, and
+        // TransferController answers it with the transfer that won
         Optional<Transfer> previous = transferRepository.findByIdempotencyKey(idempotencyKey);
         if (previous.isPresent()) {
             return replay(previous.get(), idempotencyKey, fromIban, toIban, amount);
