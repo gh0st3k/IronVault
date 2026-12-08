@@ -44,7 +44,7 @@ public class WelcomeCredit {
         as(customerId, () -> {
             String iban = accountService.open(customerId, new AccountRequest(AccountType.CHECKING, AccountCurrency.EUR))
                     .iban();
-            transactionService.deposit(iban, new MovementRequest(amount, "Welcome credit"));
+            transactionService.deposit(iban, null, new MovementRequest(amount, "Welcome credit"));
         });
     }
 

@@ -30,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -209,6 +210,60 @@ class CashMovementApiTest {
     }
 
     // Reading a movement is like reading its account: the owner or an admin
+    // An Idempotency-Key makes a deposit safe to send again after a lost answer (#374): the same key answers the
+    // movement already made, with its Location, and the money moves once
+    @Test
+    void deposit_replayedWithTheSameKey_returnsTheSameMovementAndMovesTheMoneyOnce() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        UUID key = UUID.randomUUID();
+        String location = keyed(asCustomer(ana), iban, "deposits", "40.00", key)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader("Location");
+
+        keyed(asCustomer(ana), iban, "deposits", "40.00", key)
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", location))
+                .andExpect(jsonPath("$.balanceAfter").value(40.00));
+
+        assertThat(balanceOf(iban)).isEqualByComparingTo("40.00");
+        assertThat(transactionRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void withdraw_replayedWithTheSameKey_takesTheMoneyOnce() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        deposit(asCustomer(ana), iban, "100.00", null).andExpect(status().isCreated());
+        UUID key = UUID.randomUUID();
+        keyed(asCustomer(ana), iban, "withdrawals", "30.00", key).andExpect(status().isCreated());
+
+        keyed(asCustomer(ana), iban, "withdrawals", "30.00", key)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.balanceAfter").value(70.00));
+
+        assertThat(balanceOf(iban)).isEqualByComparingTo("70.00");
+        assertThat(transactionRepository.count()).isEqualTo(2);
+    }
+
+    // The same key for another movement is a client bug, as for transfers: refused, nothing moves
+    @Test
+    void deposit_sameKeyWithAnotherAmountOrAsAWithdrawal_returns422AndMovesNothingMore() throws Exception {
+        long ana = registerCustomer();
+        String iban = openAccount(ana);
+        UUID key = UUID.randomUUID();
+        keyed(asCustomer(ana), iban, "deposits", "40.00", key).andExpect(status().isCreated());
+
+        keyed(asCustomer(ana), iban, "deposits", "41.00", key)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.title").value("Idempotency key already used"));
+        keyed(asCustomer(ana), iban, "withdrawals", "40.00", key)
+                .andExpect(status().isUnprocessableContent());
+
+        assertThat(balanceOf(iban)).isEqualByComparingTo("40.00");
+        assertThat(transactionRepository.count()).isEqualTo(1);
+    }
+
     @Test
     void getMovement_ownerOrAdmin_returns200() throws Exception {
         long ana = registerCustomer();
@@ -253,6 +308,15 @@ class CashMovementApiTest {
     private ResultActions deposit(RequestPostProcessor who, String iban, String amount, String description)
             throws Exception {
         return move(who, iban, "deposits", amount, description);
+    }
+
+    private ResultActions keyed(RequestPostProcessor who, String iban, String kind, String amount, UUID key)
+            throws Exception {
+        return mockMvc.perform(post("/api/accounts/{iban}/" + kind, iban)
+                .with(who)
+                .header("Idempotency-Key", key.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"amount\": %s}".formatted(amount)));
     }
 
     private ResultActions move(RequestPostProcessor who, String iban, String kind, String amount,

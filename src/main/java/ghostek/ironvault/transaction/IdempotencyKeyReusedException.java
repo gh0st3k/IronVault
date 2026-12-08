@@ -6,8 +6,9 @@ import org.springframework.web.ErrorResponseException;
 
 import java.util.UUID;
 
-// The same Idempotency-Key sent with a different transfer. 422: the request is well formed, but the key
-// already names another transfer, and guessing which one the client meant could move money twice
+// The same Idempotency-Key sent with a different transfer, deposit or withdrawal. 422: the request is well
+// formed, but the key already names another movement, and guessing which one the client meant could move money
+// twice
 public class IdempotencyKeyReusedException extends ErrorResponseException {
 
     public IdempotencyKeyReusedException(UUID key) {
@@ -16,7 +17,7 @@ public class IdempotencyKeyReusedException extends ErrorResponseException {
 
     private static ProblemDetail asProblemDetail(UUID key) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT,
-                "Idempotency-Key " + key + " was already used for a different transfer");
+                "Idempotency-Key " + key + " was already used for a different request");
         problem.setTitle("Idempotency key already used");
         return problem;
     }

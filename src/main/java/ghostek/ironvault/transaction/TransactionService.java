@@ -3,6 +3,7 @@ package ghostek.ironvault.transaction;
 import ghostek.ironvault.account.Account;
 import ghostek.ironvault.account.AccountService;
 import ghostek.ironvault.account.AccountStatus;
+import ghostek.ironvault.account.Iban;
 import ghostek.ironvault.common.exception.BusinessRuleException;
 import ghostek.ironvault.common.exception.ResourceNotFoundException;
 import ghostek.ironvault.transaction.dto.MovementRequest;
@@ -22,6 +23,8 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 // Every movement of money changes a balance and writes its ledger row in the same transaction (course page
 // 23): both happen or neither does. Two movements on one account at the same time are caught by @Version on
@@ -34,25 +37,41 @@ public class TransactionService {
     // Accounts belong to another module: we ask its service for the entity, never its repository
     private final AccountService accountService;
 
-    // Money moves only by its owner's hand (#55): an admin can read every account but not empty one
+    // Money moves only by its owner's hand (#55): an admin can read every account but not empty one.
+    // idempotencyKey may be null: the client sent none, and the deposit is made every time it is asked
     @Transactional
     @PreAuthorize("@accountAccess.isOwner(#iban, authentication)")
-    public TransactionResponse deposit(String iban, MovementRequest request) {
+    public TransactionResponse deposit(String iban, UUID idempotencyKey, MovementRequest request) {
+        Optional<TransactionResponse> previous = previous(iban, idempotencyKey, TransactionType.DEPOSIT, request);
+        if (previous.isPresent()) {
+            return previous.get();
+        }
         Account account = accountService.getEntityByIban(iban);
         requireActive(account);
         requireRoomFor(account, amountOf(request));
 
         // No save(): the account is managed, so Hibernate writes the new balance when the transaction commits
         account.setBalance(account.getBalance().add(amountOf(request)));
-        return TransactionResponse.from(record(account, TransactionType.DEPOSIT, request));
+        return TransactionResponse.from(record(account, TransactionType.DEPOSIT, request, idempotencyKey));
     }
 
     // The balance never goes below zero: the service refuses first with a 422 that says how much there is, and
     // the CHECK (balance >= 0) on the accounts table is the second guard behind it
     @Transactional
     @PreAuthorize("@accountAccess.isOwner(#iban, authentication)")
-    public TransactionResponse withdraw(String iban, MovementRequest request) {
-        return debit(iban, request, TransactionType.WITHDRAWAL);
+    public TransactionResponse withdraw(String iban, UUID idempotencyKey, MovementRequest request) {
+        Optional<TransactionResponse> previous = previous(iban, idempotencyKey, TransactionType.WITHDRAWAL, request);
+        return previous.orElseGet(() -> debit(iban, request, TransactionType.WITHDRAWAL, idempotencyKey));
+    }
+
+    // For the loser of a race between two requests with the same key: its insert hit the UNIQUE account and key
+    // once the winner committed, so the winner's movement is there now. Its own transaction, since the loser's
+    // one is already rolled back. Empty when no movement has the key, so the caller keeps the original error
+    @Transactional(readOnly = true)
+    @PreAuthorize("@accountAccess.isOwner(#iban, authentication)")
+    public Optional<TransactionResponse> replayAfterRace(String iban, UUID idempotencyKey, TransactionType type,
+                                                         MovementRequest request) {
+        return previous(iban, idempotencyKey, type, request);
     }
 
     // A card payment takes the money as a withdrawal does, and the history shows it as CARD_PAYMENT. Called by the
@@ -60,7 +79,7 @@ public class TransactionService {
     @Transactional
     @PreAuthorize("@accountAccess.isOwner(#iban, authentication)")
     public TransactionResponse payWithCard(String iban, MovementRequest request) {
-        return debit(iban, request, TransactionType.CARD_PAYMENT);
+        return debit(iban, request, TransactionType.CARD_PAYMENT, null);
     }
 
     // Same rule as reading the account: the owner or an admin. Anyone else gets 403 before the lookup, even for
@@ -153,7 +172,7 @@ public class TransactionService {
 
     // Money that leaves an account by itself: a withdrawal or a card payment. Not enough money is a 422 that says
     // how much there is, and nothing is written
-    private TransactionResponse debit(String iban, MovementRequest request, TransactionType type) {
+    private TransactionResponse debit(String iban, MovementRequest request, TransactionType type, UUID idempotencyKey) {
         Account account = accountService.getEntityByIban(iban);
         requireActive(account);
         // compareTo, not equals: BigDecimal equals also compares the scale
@@ -162,7 +181,23 @@ public class TransactionService {
         }
 
         account.setBalance(account.getBalance().subtract(amountOf(request)));
-        return TransactionResponse.from(record(account, type, request));
+        return TransactionResponse.from(record(account, type, request, idempotencyKey));
+    }
+
+    // A movement already made with this key on this account answers the request again and moves nothing. The key
+    // must come back with the same movement: another type or amount is a client bug (422), as for transfers
+    private Optional<TransactionResponse> previous(String iban, UUID idempotencyKey, TransactionType type,
+                                                   MovementRequest request) {
+        if (idempotencyKey == null) {
+            return Optional.empty();
+        }
+        return transactionRepository.findByAccountIbanAndIdempotencyKey(Iban.normalize(iban), idempotencyKey)
+                .map(done -> {
+                    if (done.getType() != type || done.getAmount().compareTo(amountOf(request)) != 0) {
+                        throw new IdempotencyKeyReusedException(idempotencyKey);
+                    }
+                    return TransactionResponse.from(done);
+                });
     }
 
     // Always two decimals, like NUMERIC(19,2): the answer to the POST reads the same as a later GET. setScale
@@ -172,7 +207,7 @@ public class TransactionService {
     }
 
     // The ledger row keeps the balance right after the movement and the account's currency at that moment
-    private Transaction record(Account account, TransactionType type, MovementRequest request) {
+    private Transaction record(Account account, TransactionType type, MovementRequest request, UUID idempotencyKey) {
         Transaction transaction = new Transaction();
         transaction.setAccount(account);
         transaction.setType(type);
@@ -181,6 +216,7 @@ public class TransactionService {
         transaction.setCurrency(account.getCurrency());
         // Blank is no description: a row of spaces would look like data
         transaction.setDescription(StringUtils.hasText(request.description()) ? request.description().strip() : null);
+        transaction.setIdempotencyKey(idempotencyKey);
         return transactionRepository.save(transaction);
     }
 }
