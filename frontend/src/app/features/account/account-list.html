@@ -1,13 +1,17 @@
-<header class="heading">
-  <div>
-    <h1>Accounts</h1>
-    <p class="iv-lead">Your accounts, with what each one holds today.</p>
-  </div>
-  <button matButton="filled" type="button" (click)="openAccount()">
+<h1>Accounts</h1>
+<p class="iv-lead">Your accounts, with what each one holds today.</p>
+
+<!-- The quick actions: in the hero of the total when there is one, on their own when there is none -->
+<ng-template #actions>
+  <a matButton="filled" routerLink="/transfers/new">
+    <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+    Transfer
+  </a>
+  <button matButton="outlined" type="button" (click)="openAccount()">
     <mat-icon aria-hidden="true">add</mat-icon>
     Open an account
   </button>
-</header>
+</ng-template>
 
 @if (accounts.isLoading()) {
   <mat-progress-bar mode="indeterminate" aria-label="Loading your accounts" />
@@ -26,7 +30,11 @@
     <!-- It gets the accounts to know when they were read again: a transfer that arrives, a new
          account. The total itself comes from the bank -->
     @if (hasOpenAccount()) {
-      <iv-total-balance [customerId]="customerId()" [accounts]="accounts.value()" />
+      <iv-total-balance [customerId]="customerId()" [accounts]="accounts.value()">
+        <ng-container [ngTemplateOutlet]="actions" />
+      </iv-total-balance>
+    } @else {
+      <div class="actions"><ng-container [ngTemplateOutlet]="actions" /></div>
     }
     <iv-account-table [accounts]="accounts.value()" />
   }

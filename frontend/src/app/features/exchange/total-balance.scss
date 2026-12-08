@@ -1,23 +1,39 @@
+// The hero of the accounts page: the total on iron, the currency choice and the quick actions beside
+// it. The buttons and the toggle are Material's, recoloured for a dark ground through their own tokens
 :host {
   display: block;
-  margin-block-end: var(--iv-space-4);
+  margin-block-end: var(--iv-space-5);
+  --iv-focus-color: var(--iv-color-brass-bright);
+  --mat-button-toggle-text-color: var(--iv-color-on-iron);
+  --mat-button-toggle-divider-color: var(--iv-color-on-iron-muted);
+  --mat-button-toggle-state-layer-color: var(--iv-color-on-iron);
+  --mat-button-toggle-selected-state-background-color: var(--iv-color-brass-bright);
+  --mat-button-toggle-selected-state-text-color: var(--iv-color-iron);
+  --mat-button-filled-container-color: var(--iv-color-brass-bright);
+  --mat-button-filled-label-text-color: var(--iv-color-iron);
+  --mat-button-outlined-label-text-color: var(--iv-color-on-media);
+  --mat-button-outlined-outline-color: var(--iv-color-on-media);
+  --mat-button-outlined-state-layer-color: var(--iv-color-on-media);
+  --mat-progress-bar-active-indicator-color: var(--iv-color-brass-bright);
+  --mat-progress-bar-track-color: var(--iv-color-iron-raised);
 }
 
-// The title on the left and the choice of currency on the right; on a narrow screen the choice goes
-// under the title
-.heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--iv-space-3);
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--iv-space-5) var(--iv-space-7);
+  box-sizing: border-box;
+  padding: var(--iv-space-6);
+  border-radius: var(--iv-radius-panel);
+  background: var(--iv-color-iron);
+  color: var(--iv-color-on-iron);
+}
 
-  h2 {
-    margin: 0;
-    color: var(--iv-color-slate);
-    font-size: var(--iv-font-size-md);
-    font-weight: var(--iv-font-weight-medium);
-  }
+h2 {
+  margin: 0;
+  color: var(--iv-color-on-iron-muted);
+  font-size: var(--iv-font-size-md);
+  font-weight: var(--iv-font-weight-medium);
 }
 
 .bar {
@@ -27,12 +43,47 @@
 
 .total {
   margin: 0;
-  font-size: var(--iv-font-size-xxl);
+  color: var(--iv-color-on-media);
+  font-size: var(--iv-hero-amount-size);
+  font-weight: var(--iv-font-weight-bold);
+  line-height: var(--iv-line-height-heading);
+  letter-spacing: -0.03em;
   text-align: start;
 }
 
 .detail {
-  margin: var(--iv-space-1) 0 0;
-  color: var(--iv-color-slate);
+  margin: var(--iv-space-2) 0 0;
+  color: var(--iv-color-on-iron-muted);
   font-size: var(--iv-font-size-sm);
+}
+
+// The choice of currency at the top right, the actions at the bottom right
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--iv-space-5);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--iv-space-3);
+}
+
+@media (max-width: 37.49em) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--iv-space-5);
+  }
+
+  .side {
+    align-items: flex-start;
+  }
+
+  .actions {
+    justify-content: flex-start;
+  }
 }
