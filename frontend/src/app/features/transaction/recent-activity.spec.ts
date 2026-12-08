@@ -95,6 +95,20 @@ describe('RecentActivity', () => {
     expect(loadMore()).toBeUndefined();
   });
 
+  it('keeps the same Load more button on screen, disabled, while the older movements load', async () => {
+    await answer(feedRequest(), { data: [movement(5), movement(4)], nextCursor: 4 });
+    const button = loadMore()!;
+
+    button.click();
+    await settle();
+
+    expect(loadMore()).toBe(button);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    await answer(feedRequest(), { data: [movement(3)], nextCursor: 3 });
+    expect(loadMore()).toBe(button);
+    expect(button.getAttribute('aria-disabled')).not.toBe('true');
+  });
+
   it('offers no Load more while the newest movements are read again', async () => {
     await answer(feedRequest(), { data: [movement(5), movement(4)], nextCursor: 4 });
 

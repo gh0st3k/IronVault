@@ -56,6 +56,25 @@ export class RecentActivity {
     },
   });
 
+  // The cursor "Load more" offers. It stays while an older page loads, so the button is not removed
+  // and the focus stays on it; while the newest page is read again it is none, since the old one is stale
+  protected readonly nextCursor = linkedSignal<
+    { iban: string; cursor: number | undefined; next: number | null | undefined },
+    number | null
+  >({
+    source: () => ({
+      iban: this.iban(),
+      cursor: this.cursor(),
+      next: this.page.hasValue() && !this.page.isLoading() ? this.page.value().nextCursor : undefined,
+    }),
+    computation: ({ iban, cursor, next }, previous) => {
+      if (next !== undefined) {
+        return next;
+      }
+      return cursor !== undefined && previous?.source.iban === iban ? previous.value : null;
+    },
+  });
+
   // After a movement on the account. With only the newest page shown it is read again. With older pages
   // loaded the newest page is read apart and only its new rows go on top, so what the customer has
   // scrolled to stays; "Load more" goes on from the oldest page read
@@ -89,6 +108,8 @@ export class RecentActivity {
   }
 
   protected loadMore(nextCursor: number): void {
-    this.cursor.set(nextCursor);
+    if (!this.page.isLoading()) {
+      this.cursor.set(nextCursor);
+    }
   }
 }
