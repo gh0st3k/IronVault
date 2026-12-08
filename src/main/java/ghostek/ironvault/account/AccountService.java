@@ -33,8 +33,8 @@ public class AccountService {
     private final AccountRepository accountRepository;
     // Customers belong to another module: we ask its service, never its repository
     private final CustomerService customerService;
-    // Closing an account is announced as an event: the cards module cancels its cards without this service
-    // depending on it (the cards service already depends on this one)
+    // Closing an account is announced as an event: the cards module cancels its cards and the standing orders
+    // module its orders, without this service depending on them (both already depend on this one)
     private final ApplicationEventPublisher eventPublisher;
 
     // The customer lookup and the insert run in one transaction. The sequence is the exception: PostgreSQL
