@@ -6,12 +6,12 @@
 .card {
   position: absolute;
   left: 50%;
-  top: calc(3% + var(--n) * 29.5%);
+  top: calc(5% + var(--n) * 28%);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  width: 52cqw;
+  width: 50cqw;
   aspect-ratio: 1.586;
   padding: 3.4cqw;
   border: var(--iv-border-width) solid var(--iv-card-edge);
