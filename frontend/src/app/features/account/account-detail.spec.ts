@@ -11,7 +11,6 @@ import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
-import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -281,13 +280,21 @@ describe('AccountDetail', () => {
   });
 
   describe('moving money', () => {
+    // The amount field of the dialog is the app's own control: typed like a browser does
+    async function typeAmount(value: string): Promise<void> {
+      const input = document.querySelector<HTMLInputElement>('iv-amount-field input')!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      await harness.fixture.whenStable();
+    }
+
     it('deposits from the account page, then shows the new balance from the API', async () => {
       await answer(account());
       const screen = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
 
       await (await screen.getHarness(MatButtonHarness.with({ text: /Deposit/ }))).click();
       const dialog = await screen.getHarness(MatDialogHarness);
-      await (await dialog.getHarness(MatInputHarness.with({ selector: '.amount' }))).setValue('100');
+      await typeAmount('100');
       await (await dialog.getHarness(MatButtonHarness.with({ text: 'Deposit' }))).click();
       backend.expectOne(`/api/accounts/${IBAN}/deposits`).flush(
         {
@@ -315,7 +322,7 @@ describe('AccountDetail', () => {
       const orders = harness.fixture.debugElement.query(By.directive(AccountStandingOrders));
       await (await screen.getHarness(MatButtonHarness.with({ text: /Deposit/ }))).click();
       const dialog = await screen.getHarness(MatDialogHarness);
-      await (await dialog.getHarness(MatInputHarness.with({ selector: '.amount' }))).setValue('100');
+      await typeAmount('100');
       await (await dialog.getHarness(MatButtonHarness.with({ text: 'Deposit' }))).click();
       const deposit = backend.expectOne(`/api/accounts/${IBAN}/deposits`);
       orders.componentInstance.settled.emit();
@@ -347,12 +354,14 @@ describe('AccountDetail', () => {
 
     it('lists the recent activity, and reads it again after a movement', async () => {
       expect((await answer(account())).length).toBe(1);
-      expect(page().querySelector('iv-recent-activity h2')?.textContent).toContain('Recent activity');
+      expect(page().querySelector('iv-recent-activity h2')?.textContent).toContain(
+        'Recent activity',
+      );
       const screen = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
 
       await (await screen.getHarness(MatButtonHarness.with({ text: /Withdraw/ }))).click();
       const dialog = await screen.getHarness(MatDialogHarness);
-      await (await dialog.getHarness(MatInputHarness.with({ selector: '.amount' }))).setValue('40');
+      await typeAmount('40');
       await (await dialog.getHarness(MatButtonHarness.with({ text: 'Withdraw' }))).click();
       backend.expectOne(`/api/accounts/${IBAN}/withdrawals`).flush(
         {
@@ -435,7 +444,9 @@ describe('AccountDetail', () => {
     });
 
     it('goes back to the list too when the address has the IBAN in lowercase and with spaces', async () => {
-      void TestBed.inject(Router).navigateByUrl('/accounts/es80%209999%200001%204500%200000%200001');
+      void TestBed.inject(Router).navigateByUrl(
+        '/accounts/es80%209999%200001%204500%200000%200001',
+      );
       await answer(account({ balance: 0 }));
 
       await choose(await pressClose(), 'Close account');
@@ -558,7 +569,9 @@ describe('AccountDetail', () => {
           'Account ES80 9999 0001 4500 0000 0001 was not closed. The balance must be zero to close',
         );
         expect(page().querySelector('[role="alert"]')).toBeNull();
-        expect(page().querySelector('h1')?.textContent?.trim()).toBe('ES53 9999 0001 4500 0000 0002');
+        expect(page().querySelector('h1')?.textContent?.trim()).toBe(
+          'ES53 9999 0001 4500 0000 0002',
+        );
       });
 
       it('stays on the other account when the first one is closed', async () => {
@@ -606,7 +619,9 @@ describe('AccountDetail', () => {
 
         expect(TestBed.inject(Router).url).toBe('/transactions');
         const snackBar = await screen.getHarness(MatSnackBarHarness);
-        expect(await snackBar.getMessage()).toBe('Account ES80 9999 0001 4500 0000 0001 is closed.');
+        expect(await snackBar.getMessage()).toBe(
+          'Account ES80 9999 0001 4500 0000 0001 is closed.',
+        );
       });
     });
 
@@ -744,7 +759,9 @@ describe('AccountDetail', () => {
         expect(shownStatus()).toBe('Frozen');
         expect(actions()).toEqual(['Unfreeze account', 'Close account']);
         const snackBar = await screen.getHarness(MatSnackBarHarness);
-        expect(await snackBar.getMessage()).toBe('Account ES80 9999 0001 4500 0000 0001 is frozen.');
+        expect(await snackBar.getMessage()).toBe(
+          'Account ES80 9999 0001 4500 0000 0001 is frozen.',
+        );
       });
 
       it('unfreezes at once, without asking', async () => {
@@ -784,15 +801,18 @@ describe('AccountDetail', () => {
         await answer(account({ status: 'FROZEN' }));
 
         await press();
-        backend
-          .expectOne(STATUS_URL)
-          .flush({ title: 'Service Unavailable', status: 503, detail: 'Try again in a moment' }, {
+        backend.expectOne(STATUS_URL).flush(
+          { title: 'Service Unavailable', status: 503, detail: 'Try again in a moment' },
+          {
             status: 503,
             statusText: 'Service Unavailable',
-          });
+          },
+        );
         await answer(account({ status: 'FROZEN' }));
 
-        expect(page().querySelector('[role="alert"]')?.textContent).toContain('Try again in a moment');
+        expect(page().querySelector('[role="alert"]')?.textContent).toContain(
+          'Try again in a moment',
+        );
         expect(actions()).toEqual(['Unfreeze account', 'Close account']);
         expect(waits()).toBe(false);
 
@@ -939,7 +959,9 @@ describe('AccountDetail', () => {
           expect(await snackBar.getMessage()).toBe(
             'Account ES80 9999 0001 4500 0000 0001 is active again.',
           );
-          expect(page().querySelector('h1')?.textContent?.trim()).toBe('ES53 9999 0001 4500 0000 0002');
+          expect(page().querySelector('h1')?.textContent?.trim()).toBe(
+            'ES53 9999 0001 4500 0000 0002',
+          );
           expect(waits()).toBe(false);
         });
 

@@ -8,7 +8,6 @@ import { MatButtonHarness } from '@angular/material/button/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
-import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { TransactionResponse } from './models';
 import { MovementData, MovementDialog } from './movement-dialog';
@@ -34,7 +33,7 @@ describe('MovementDialog', () => {
   let screen: HarnessLoader;
   let closedWith: TransactionResponse | undefined;
 
-  function open(kind: MovementData['kind']): void {
+  function open(kind: MovementData['kind'], balance?: number): void {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -48,7 +47,7 @@ describe('MovementDialog', () => {
     closedWith = undefined;
     TestBed.inject(MatDialog)
       .open<MovementDialog, MovementData, TransactionResponse>(MovementDialog, {
-        data: { iban: IBAN, currency: 'EUR', kind },
+        data: { iban: IBAN, currency: 'EUR', kind, balance },
       })
       .afterClosed()
       .subscribe((movement) => (closedWith = movement));
@@ -56,11 +55,13 @@ describe('MovementDialog', () => {
 
   afterEach(() => backend.verify());
 
+  // The amount field is the app's own control, not a Material input: typed like a browser does
   async function fillIn(amount: string, description = ''): Promise<void> {
     const dialog = await screen.getHarness(MatDialogHarness);
-    await (await dialog.getHarness(MatInputHarness.with({ selector: '.amount' }))).setValue(
-      amount,
-    );
+    const input = document.querySelector<HTMLInputElement>('iv-amount-field input')!;
+    input.value = amount;
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('blur'));
     await (
       await dialog.getHarness(MatInputHarness.with({ selector: '.description' }))
     ).setValue(description);
@@ -140,8 +141,15 @@ describe('MovementDialog', () => {
     await press('Deposit');
 
     backend.expectNone(`/api/accounts/${IBAN}/deposits`);
-    const field = await screen.getHarness(MatFormFieldHarness.with({ floatingLabelText: 'Amount' }));
-    expect(await field.getTextErrors()).toEqual(['Use at most 2 decimals.']);
+    expect(document.querySelector('iv-amount-field .error')?.textContent?.trim()).toBe(
+      'Use at most 2 decimals.',
+    );
+  });
+
+  it('shows the balance of the account under the amount', async () => {
+    open('withdrawal', 70);
+
+    expect(await dialogText()).toContain('Balance €70.00');
   });
 
   it('shows the detail and the balance when there is not enough money', async () => {
@@ -160,9 +168,11 @@ describe('MovementDialog', () => {
     );
     await new Promise((resolve) => setTimeout(resolve));
 
-    const text = await dialogText();
-    expect(text).toContain('does not have enough money for this movement');
-    expect(text).toContain('Balance: €70.00');
+    const error = document.querySelector('iv-amount-field .error')?.textContent ?? '';
+    expect(error).toContain('does not have enough money for this movement');
+    expect(error).toContain('Balance: €70.00');
+    expect(document.activeElement).toBe(document.querySelector('iv-amount-field input'));
+    expect(document.querySelector('[role="alert"]')).toBeNull();
     expect(closedWith).toBeUndefined();
   });
 
@@ -179,6 +189,23 @@ describe('MovementDialog', () => {
       );
     await new Promise((resolve) => setTimeout(resolve));
 
-    expect(await dialogText()).toContain('The account is frozen');
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      'The account is frozen',
+    );
+  });
+
+  it('says it is depositing while the API answers', async () => {
+    open('deposit');
+    await fillIn('10');
+
+    await press('Deposit');
+
+    const submit = document.querySelector<HTMLButtonElement>('mat-dialog-actions [type="submit"]')!;
+    expect(submit.textContent?.trim()).toBe('Depositing');
+    expect(submit.getAttribute('aria-disabled')).toBe('true');
+    backend
+      .expectOne(`/api/accounts/${IBAN}/deposits`)
+      .flush(DEPOSIT, { status: 201, statusText: 'Created' });
+    await new Promise((resolve) => setTimeout(resolve));
   });
 });
