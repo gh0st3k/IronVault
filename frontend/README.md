@@ -57,8 +57,10 @@ Each feature adds its pages to its own `<name>.routes.ts`, never to `app.routes.
 
 Logging in (`features/auth`) posts the email and password to `POST /api/auth/login`. The session service
 (`core/auth/session.ts`) keeps the access token and its claims (`sub`, `roles`, `exp`) in signals, in memory
-only, never in `localStorage`, `sessionStorage` or a cookie, so a reload means logging in again. A token
-without valid `sub`, `exp` and `roles` claims is refused at login. The interceptor adds
+only, never in `localStorage`, `sessionStorage` or a cookie written by JavaScript. A reload starts without
+it: before the first page opens, `core/auth/restore-session.ts` asks for a new one with the HttpOnly refresh
+cookie, so the session survives. A token without valid `sub`, `exp` and `roles` claims is refused at login.
+The interceptor adds
 `Authorization: Bearer <token>` to `/api/` requests and to nothing else, never to the login itself; when the
 API answers 401 to a request that carried the current token, the session ends and the user goes back to the
 login page with a notice and a `returnUrl`, which the login page follows only to a path inside the app. The
