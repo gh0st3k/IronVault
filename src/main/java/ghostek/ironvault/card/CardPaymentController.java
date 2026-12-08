@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -50,17 +51,31 @@ public class CardPaymentController {
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Paid. Location points to the payment",
                     headers = @Header(name = "Location", description = "URL of the payment, /api/cards/{id}/payments/{paymentId}"),
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = CardPaymentResponse.class))),
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = CardPaymentResponse.class),
+                            examples = @ExampleObject(name = "payment", summary = "25.50 paid at a cafe", value = """
+                                    {"id": 1, "cardId": 1, "amount": 25.50, "currency": "EUR", "merchant": "Cafe Central",
+                                     "transactionId": 2, "createdAt": "2026-12-08T10:25:09Z"}"""))),
             @ApiResponse(responseCode = "400", description = "Amount missing, not positive or with more than two decimals, or merchant blank or too long",
-                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class),
+                            examples = @ExampleObject(name = "missingAmount", summary = "No amount in the body", value = """
+                                    {"title": "Invalid request", "status": 400, "detail": "Some fields are not valid",
+                                     "instance": "/api/cards/1/payments", "errors": {"amount": "Amount is required"}}"""))),
             @ApiResponse(responseCode = "401", description = "Missing, expired or invalid access token",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "403", description = "The caller does not own the card (an admin too, and any unknown id)",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "409", description = "The card is not ACTIVE or has expired, the daily limit would be passed, or the account is not active",
-                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class),
+                            examples = @ExampleObject(name = "dailyLimitPassed", summary = "30.00 with 24.50 left of a limit of 50.00", value = """
+                                    {"title": "Business rule violated", "status": 409,
+                                     "detail": "Card 1 has 24.50 left of its daily limit of 50.00 today",
+                                     "instance": "/api/cards/1/payments"}"""))),
             @ApiResponse(responseCode = "422", description = "Not enough money in the account; the problem says how much there is",
-                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class),
+                            examples = @ExampleObject(name = "notEnoughMoney", summary = "500.00 from an account with 74.50", value = """
+                                    {"title": "Insufficient funds", "status": 422,
+                                     "detail": "Account ES8099990001450000000001 does not have enough money for this movement",
+                                     "instance": "/api/cards/1/payments", "balance": 74.50}""")))
     })
     @PostMapping
     public ResponseEntity<CardPaymentResponse> pay(

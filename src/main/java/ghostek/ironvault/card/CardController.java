@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -240,8 +241,14 @@ public class CardController {
 
     // PUT /api/cards/{id}/status: 200 with the card. @Valid answers 400 if status is missing, and Jackson
     // answers 400 for a value that is not a CardStatus. A change the rules forbid is a 409
+    // The request body is described in @Operation with the swagger @RequestBody, written in full because Spring's
+    // @RequestBody on the parameter has the same name. @ExampleObject puts a whole example body in the docs
     @Operation(summary = "Change a card's status",
-            description = "ACTIVE and BLOCKED go back and forth, CANCELLED is final. The same status again changes nothing. The owner of its account or an admin.")
+            description = "ACTIVE and BLOCKED go back and forth, CANCELLED is final. The same status again changes nothing. The owner of its account or an admin.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+                    mediaType = "application/json", schema = @Schema(implementation = CardStatusRequest.class),
+                    examples = @ExampleObject(name = "block", summary = "Block the card", value = """
+                            {"status": "BLOCKED"}"""))))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "The card with its new status",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = CardResponse.class))),
@@ -254,7 +261,11 @@ public class CardController {
             @ApiResponse(responseCode = "404", description = "No card with that id (admin only sees this)",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "409", description = "The card is cancelled",
-                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class),
+                            examples = @ExampleObject(name = "cancelledCard", summary = "ACTIVE asked for a cancelled card", value = """
+                                    {"title": "Business rule violated", "status": 409,
+                                     "detail": "Card 1 is cancelled and cannot change its status",
+                                     "instance": "/api/cards/1/status"}""")))
     })
     @PutMapping("/cards/{id}/status")
     public CardResponse changeStatus(
@@ -265,7 +276,12 @@ public class CardController {
     // PATCH /api/cards/{id} with Content-Type application/json-patch+json, the media type of RFC 6902; consumes makes
     // any other type a 415. 204 with no body, as the other PATCH of the API
     @Operation(summary = "Change a card's daily limit",
-            description = "JSON Patch (RFC 6902) on /dailyLimit only, from 1.00 to 5000.00. The status has its own endpoint. The owner of its account or an admin.")
+            description = "JSON Patch (RFC 6902) on /dailyLimit only, from 1.00 to 5000.00. The status has its own endpoint. The owner of its account or an admin.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+                    mediaType = "application/json-patch+json",
+                    examples = @ExampleObject(name = "newLimit", summary = "Check the limit, then set it to 600.00", value = """
+                            [{"op": "test", "path": "/dailyLimit", "value": 1000.00},
+                             {"op": "replace", "path": "/dailyLimit", "value": 600.00}]"""))))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Patch applied, no body"),
             @ApiResponse(responseCode = "400", description = "Unreadable JSON, or an operation without op, path or value",
@@ -281,7 +297,11 @@ public class CardController {
             @ApiResponse(responseCode = "415", description = "Content-Type is not application/json-patch+json",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "422", description = "The patch touches another path, gives a value of the wrong type, or leaves an invalid limit",
-                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class),
+                            examples = @ExampleObject(name = "anotherPath", summary = "A patch on /status", value = """
+                                    {"title": "Invalid patch", "status": 422,
+                                     "detail": "The patch touches data that cannot be changed",
+                                     "instance": "/api/cards/1", "errors": {"/status": "Only /dailyLimit can be patched"}}""")))
     })
     @PatchMapping(path = "/cards/{id}", consumes = "application/json-patch+json")
     public ResponseEntity<Void> patch(@Parameter(description = "Id of the card", example = "1") @PathVariable Long id,
