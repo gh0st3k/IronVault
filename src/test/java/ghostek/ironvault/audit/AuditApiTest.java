@@ -133,6 +133,22 @@ class AuditApiTest {
                 .andExpect(jsonPath("$.content[*].id").value(contains(bToC.getId().intValue(), aToB.getId().intValue())));
     }
 
+    // An IBAN as people write it, in groups of four and in lower case, finds the same lines (#351)
+    @Test
+    void list_byIbanWithSpacesInLowerCase_returnsTheSameLines() throws Exception {
+        long ana = registerCustomer();
+        String a = openAccount(ana);
+        String b = openAccount(ana);
+        AuditEntry aToB = auditEntry(a, b, "10.00");
+        AuditEntry bToA = auditEntry(b, a, "20.00");
+        String typed = a.toLowerCase(Locale.ROOT).replaceAll("(.{4})(?!$)", "$1 ");
+
+        mockMvc.perform(get("/api/audit-log").param("iban", typed).with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id").value(contains(bToA.getId().intValue(), aToB.getId().intValue())))
+                .andExpect(jsonPath("$.page.totalElements").value(2));
+    }
+
     @Test
     void list_byIbanPageOfOne_returnsOneLineAndTheTotals() throws Exception {
         long ana = registerCustomer();
