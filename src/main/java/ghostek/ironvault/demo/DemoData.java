@@ -31,6 +31,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -65,6 +66,12 @@ public class DemoData implements ApplicationRunner {
     private int day = Integer.MAX_VALUE;
     private int movementOfDay;
 
+    // The moment given to each demo transfer, to give the same one to its audit line
+    private record DatedTransfer(long id, OffsetDateTime moment) {
+    }
+
+    private final List<DatedTransfer> datedTransfers = new ArrayList<>();
+
     @Override
     public void run(ApplicationArguments args) {
         if (customerService.findByEmail(ANA_EMAIL).isPresent()) {
@@ -82,6 +89,7 @@ public class DemoData implements ApplicationRunner {
         // One transaction for the whole seed: the services' @Transactional methods join it (REQUIRED), so a
         // failure halfway leaves nothing behind, and the check above can trust that Ana means everything
         transactionTemplate.executeWithoutResult(status -> seed());
+        dateAuditLines();
         log.info("Demo data loaded: 3 customers, 5 accounts, 2 cards and a month of movements");
     }
 
@@ -162,6 +170,30 @@ public class DemoData implements ApplicationRunner {
         OffsetDateTime moment = nextMoment(daysAgo);
         jdbc.update("update transfers set created_at = ? where id = ?", moment, id);
         jdbc.update("update transactions set created_at = ? where transfer_id = ?", moment, id);
+        datedTransfers.add(new DatedTransfer(id, moment));
+    }
+
+    // The audit lines are written by an @Async listener after the seed commits, with the current time. Wait
+    // for them (a few seconds at most), then give each the date of its transfer so the log matches the history
+    private void dateAuditLines() {
+        List<Long> ids = datedTransfers.stream().map(DatedTransfer::id).toList();
+        for (int attempt = 0; attempt < 100; attempt++) {
+            long lines = jdbc.queryForObject("select count(*) from audit_log where transfer_id = any (?)",
+                    Long.class, (Object) ids.toArray(Long[]::new));
+            if (lines >= ids.size()) {
+                break;
+            }
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        for (DatedTransfer transfer : datedTransfers) {
+            jdbc.update("update audit_log set completed_at = ?, recorded_at = ? where transfer_id = ?",
+                    transfer.moment(), transfer.moment(), transfer.id());
+        }
     }
 
     private static MovementRequest movement(String amount, String description) {
