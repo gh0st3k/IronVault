@@ -1,17 +1,28 @@
 package ghostek.ironvault.card;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Example;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface CardRepository extends JpaRepository<Card, Long> {
+    // PESSIMISTIC_WRITE: on PostgreSQL Hibernate 7 sends SELECT ... FOR NO KEY UPDATE, which holds the row until
+    // the transaction ends. A payment reads its card with it (#425), so a second payment of the same card waits for
+    // the first to commit and then counts it against the daily limit
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Card c where c.id = :id")
+    Optional<Card> findByIdForUpdate(Long id);
+
     // Derived queries: Spring builds the SQL from the method name.
     // exists... runs a cheap "is there a row" query instead of loading the card
     boolean existsByNumber(String number);

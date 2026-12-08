@@ -36,13 +36,14 @@ public class CardPaymentService {
 
     // Paying moves money, so only the owner, as every movement: an admin gets 403. One transaction from the checks
     // to the payment row: if the movement fails (no money, frozen account) nothing is written.
-    // No lock of our own: two payments at the same moment both change the account's balance, and its @Version lets
-    // only one of them commit; the other gets the 409 of every concurrent update. So paying twice at once can never
-    // pass the daily limit
+    // The card is read FOR NO KEY UPDATE before any check (#425). @Version on the account is not enough: a second
+    // payment could add up today's payments before the first commits and read the account after it, see no
+    // conflict and pass the limit too. With the lock it waits for the first and then counts it
     @Transactional
     @PreAuthorize("@cardAccess.isOwner(#id, authentication)")
     public CardPaymentResponse pay(Long id, CardPaymentRequest request) {
-        Card card = findCard(id);
+        Card card = cardRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Card " + id + " not found"));
         BigDecimal amount = request.amount().setScale(2);
         if (card.getStatus() != CardStatus.ACTIVE) {
             throw new BusinessRuleException("Card " + id + " is " + card.getStatus() + " and cannot pay");
