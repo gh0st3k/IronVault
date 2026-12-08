@@ -25,6 +25,18 @@ mat-progress-bar {
 
 .actions {
   text-align: end;
+
+  button {
+    white-space: nowrap;
+  }
+}
+
+// On a phone the four columns do not fit a 360 px screen: the customer number goes, the name, the status
+// and the button stay. The same breakpoint as the account table
+@media (max-width: 37.49em) {
+  .mat-column-id {
+    display: none;
+  }
 }
 
 .accounts {
