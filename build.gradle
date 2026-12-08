@@ -33,7 +33,6 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.flywaydb:flyway-database-postgresql'
-    implementation 'org.springframework.security:spring-security-webauthn'
     compileOnly 'org.projectlombok:lombok'
     developmentOnly 'org.springframework.boot:spring-boot-devtools'
     developmentOnly 'org.springframework.boot:spring-boot-docker-compose'
@@ -57,11 +56,6 @@ dependencies {
     // Swagger UI / OpenAPI docs → http://localhost:8080/swagger-ui.html
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.0'
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-scalar:3.0.0'
-
-    // MapStruct (entity <-> DTO mapping)
-    implementation 'org.mapstruct:mapstruct:1.6.3'
-    annotationProcessor 'org.mapstruct:mapstruct-processor:1.6.3'
-    annotationProcessor 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
 
     // Bucket4j: token buckets for the rate limits (course page 30). bucket4j-core stopped at 8.10.1; the same
     // library is now published per Java version, and this is the one for Java 17 and later
