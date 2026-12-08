@@ -11,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -31,6 +32,7 @@ import static ghostek.ironvault.common.security.TestTokens.asCustomer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mockingDetails;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -46,6 +48,13 @@ class StatementConcurrencyTest {
 
     @MockitoSpyBean
     private StatementCalculator statementCalculator;
+
+    // The cleanup job calls the calculator, so in this context the spy, on the scheduler's thread, and its first
+    // run starts with the context. Mockito keeps the stubbing in progress on the mock, not per thread: a call from
+    // that thread while the test stubs fill broke the stubbing now and then (UnfinishedStubbingException, #393).
+    // A mock in its place runs on schedule and does nothing, so only this test's requests reach the spy
+    @MockitoBean
+    private StatementCleanupJob statementCleanupJob;
 
     @Autowired
     private StatementRepository statementRepository;
@@ -72,6 +81,7 @@ class StatementConcurrencyTest {
         // The calculator sits behind the proxies of @Transactional and @ConcurrencyLimit, and the spy is the object
         // behind them, so the limit is already applied when this answer runs
         StatementCalculator spy = AopTestUtils.getUltimateTargetObject(statementCalculator);
+        assertThat(mockingDetails(spy).getInvocations()).as("nothing else has called the calculator").isEmpty();
         doAnswer(invocation -> {
             mostAtOnce.accumulateAndGet(inProgress.incrementAndGet(), Math::max);
             try {
