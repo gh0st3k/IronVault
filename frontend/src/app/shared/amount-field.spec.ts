@@ -1,4 +1,7 @@
-import { Component, signal } from '@angular/core';
+import { registerLocaleData } from '@angular/common';
+import localeEs from '@angular/common/locales/es';
+import localeGl from '@angular/common/locales/gl';
+import { Component, LOCALE_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { form, FormField } from '@angular/forms/signals';
 import { amountRules } from '../features/transaction/amount';
@@ -54,6 +57,21 @@ describe('AmountField', () => {
     const { page } = await render(currency);
 
     expect(page.querySelector('.symbol')?.textContent?.trim()).toBe(symbol);
+  });
+
+  it.each([
+    ['en-US', false],
+    ['es', true],
+    ['gl', true],
+  ])('in %s puts the symbol after the figures: %s', async (locale, after) => {
+    registerLocaleData(localeEs);
+    registerLocaleData(localeGl);
+    TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: locale }] });
+    const { page, input } = await render();
+
+    const symbol = page.querySelector('.symbol');
+    expect(input.nextElementSibling === symbol).toBe(after);
+    expect(input.previousElementSibling === symbol).toBe(!after);
   });
 
   it('writes the amount into the form as it was typed', async () => {

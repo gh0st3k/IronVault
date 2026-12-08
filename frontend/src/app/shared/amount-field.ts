@@ -14,7 +14,8 @@ import { FormValueControl, ValidationError } from '@angular/forms/signals';
 
 let nextId = 0;
 
-// The amount of a payment, the main thing on the screen: large figures after the currency's symbol,
+// The amount of a payment, the main thing on the screen: large figures with the currency's symbol on the side
+// the language writes it,
 // the keyboard of numbers on a phone, and the balance of the account under it. The text stays as it
 // was typed, so the form's amount rules (amount.ts) judge it, and the API gets toAmount of it
 @Component({
@@ -24,7 +25,9 @@ let nextId = 0;
     <div class="well" [class.invalid]="showError()" [class.disabled]="disabled()" (click)="focus()">
       <label class="label" [for]="id">{{ label() }}</label>
       <div class="figure">
-        <span class="symbol" [class.empty]="value() === ''" aria-hidden="true">{{ symbol() }}</span>
+        @if (!symbolAfter()) {
+          <span class="symbol" [class.empty]="value() === ''" aria-hidden="true">{{ symbol() }}</span>
+        }
         <input
           #control
           class="input"
@@ -42,6 +45,9 @@ let nextId = 0;
           [attr.aria-invalid]="showError()"
           [attr.aria-describedby]="describedBy()"
         />
+        @if (symbolAfter()) {
+          <span class="symbol" [class.empty]="value() === ''" aria-hidden="true">{{ symbol() }}</span>
+        }
       </div>
     </div>
     @if (shownError(); as error) {
@@ -76,6 +82,16 @@ export class AmountField implements FormValueControl<string> {
   protected readonly symbol = computed(() =>
     getCurrencySymbol(this.currency(), 'narrow', this.locale),
   );
+  // English writes the symbol before the figures (€25.00), Spanish and Galician after them (25,00 €).
+  // Intl knows the pattern of each language, so no list of languages is kept here
+  protected readonly symbolAfter = computed(() => {
+    const parts = new Intl.NumberFormat(this.locale, {
+      style: 'currency',
+      currency: this.currency(),
+    }).formatToParts(0);
+    const at = (type: string) => parts.findIndex((part) => part.type === type);
+    return at('currency') > at('integer');
+  });
 
   protected readonly id = `iv-amount-${nextId++}`;
   protected readonly errorId = `${this.id}-error`;

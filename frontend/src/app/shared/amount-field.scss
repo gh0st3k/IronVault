@@ -44,7 +44,7 @@
   cursor: inherit;
 }
 
-// The symbol sits close to the figures, as an amount is printed: €12.50
+// The symbol sits close to the figures, on the side the language prints it: €12.50 or 12,50 €
 .figure {
   display: flex;
   align-items: baseline;
