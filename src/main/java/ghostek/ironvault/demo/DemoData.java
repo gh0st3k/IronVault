@@ -154,12 +154,12 @@ public class DemoData implements ApplicationRunner {
     }
 
     private void deposit(int daysAgo, long customerId, String iban, String amount, String description) {
-        long id = as(customerId, () -> transactionService.deposit(iban, movement(amount, description)).id());
+        long id = as(customerId, () -> transactionService.deposit(iban, null, movement(amount, description)).id());
         jdbc.update("update transactions set created_at = ? where id = ?", nextMoment(daysAgo), id);
     }
 
     private void withdraw(int daysAgo, long customerId, String iban, String amount, String description) {
-        long id = as(customerId, () -> transactionService.withdraw(iban, movement(amount, description)).id());
+        long id = as(customerId, () -> transactionService.withdraw(iban, null, movement(amount, description)).id());
         jdbc.update("update transactions set created_at = ? where id = ?", nextMoment(daysAgo), id);
     }
 

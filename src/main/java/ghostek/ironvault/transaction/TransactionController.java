@@ -20,11 +20,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -32,6 +34,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.util.UUID;
+import java.util.function.Supplier;
 
 // A deposit or a withdrawal is a new resource, a movement of the ledger: POST answers 201 with its Location
 @RestController
@@ -43,11 +47,13 @@ public class TransactionController {
 
     private static final String PROBLEM = "application/problem+json";
     private static final String JSON = "application/json";
+    // Optional here, unlike transfers, so clients written before it keep working (#374)
+    private static final String IDEMPOTENCY_KEY = "Optional UUID chosen by the client. The same key with the same movement is answered once";
 
     private final TransactionService transactionService;
 
     @Operation(summary = "Deposit money",
-            description = "Adds money to the account and writes a DEPOSIT movement. Only the owner of the account may do it, not even an admin.")
+            description = "Adds money to the account and writes a DEPOSIT movement. Only the owner of the account may do it, not even an admin. With an Idempotency-Key, sending the same deposit again answers the movement already made and adds nothing.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Movement recorded, Location points to it",
                     headers = @Header(name = "Location", description = "URL of the new movement, /api/transactions/{id}"),
@@ -59,17 +65,21 @@ public class TransactionController {
             @ApiResponse(responseCode = "403", description = "The caller does not own the account",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "409", description = "The account is frozen or closed",
+                    content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "422", description = "The Idempotency-Key was already used for another movement",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
     @PostMapping("/accounts/{iban}/deposits")
     public ResponseEntity<TransactionResponse> deposit(
             @Parameter(description = "IBAN of the account", example = "ES9121000418450200051332") @PathVariable String iban,
+            @Parameter(description = IDEMPOTENCY_KEY) @RequestHeader(value = "Idempotency-Key", required = false) UUID idempotencyKey,
             @Valid @RequestBody MovementRequest request) {
-        return created(transactionService.deposit(iban, request));
+        return created(once(iban, idempotencyKey, TransactionType.DEPOSIT, request,
+                () -> transactionService.deposit(iban, idempotencyKey, request)));
     }
 
     @Operation(summary = "Withdraw money",
-            description = "Takes money out of the account and writes a WITHDRAWAL movement. Only the owner of the account may do it. The balance never goes below zero.")
+            description = "Takes money out of the account and writes a WITHDRAWAL movement. Only the owner of the account may do it. The balance never goes below zero. With an Idempotency-Key, sending the same withdrawal again answers the movement already made and takes nothing.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Movement recorded, Location points to it",
                     headers = @Header(name = "Location", description = "URL of the new movement, /api/transactions/{id}"),
@@ -82,14 +92,31 @@ public class TransactionController {
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "409", description = "The account is frozen or closed",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "422", description = "Insufficient funds: the problem carries the current balance",
+            @ApiResponse(responseCode = "422", description = "Insufficient funds: the problem carries the current balance. Or the Idempotency-Key was already used for another movement",
                     content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     })
     @PostMapping("/accounts/{iban}/withdrawals")
     public ResponseEntity<TransactionResponse> withdraw(
             @Parameter(description = "IBAN of the account", example = "ES9121000418450200051332") @PathVariable String iban,
+            @Parameter(description = IDEMPOTENCY_KEY) @RequestHeader(value = "Idempotency-Key", required = false) UUID idempotencyKey,
             @Valid @RequestBody MovementRequest request) {
-        return created(transactionService.withdraw(iban, request));
+        return created(once(iban, idempotencyKey, TransactionType.WITHDRAWAL, request,
+                () -> transactionService.withdraw(iban, idempotencyKey, request)));
+    }
+
+    // Two requests with the same key at the same moment both miss the replay; the UNIQUE account and key then stop
+    // the second insert, and it is answered with the movement that won, as transfers are. Without a key there is
+    // no race to settle, so the error stays
+    private TransactionResponse once(String iban, UUID idempotencyKey, TransactionType type, MovementRequest request,
+                                     Supplier<TransactionResponse> movement) {
+        try {
+            return movement.get();
+        } catch (DataIntegrityViolationException e) {
+            if (idempotencyKey == null) {
+                throw e;
+            }
+            return transactionService.replayAfterRace(iban, idempotencyKey, type, request).orElseThrow(() -> e);
+        }
     }
 
     // GET /api/accounts/{iban}/transactions?page=0&size=20&type=DEPOSIT&description=rent, newest first by

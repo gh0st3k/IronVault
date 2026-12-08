@@ -1,5 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { afterNextRender, Component, inject, Injector, LOCALE_ID, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  inject,
+  Injector,
+  linkedSignal,
+  LOCALE_ID,
+  signal,
+} from '@angular/core';
 import { form, FormField, FormRoot, maxLength, TreeValidationResult } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import {
@@ -71,6 +79,12 @@ export class MovementDialog {
   protected readonly problem = signal('');
 
   private readonly movement = signal({ amount: '', description: '' });
+  // A new key for every new amount or description; the same one for every attempt to send them, so sending
+  // again after a lost answer never moves the money twice (#374)
+  private readonly idempotencyKey = linkedSignal({
+    source: this.movement,
+    computation: () => crypto.randomUUID(),
+  });
   protected readonly movementForm = form(
     this.movement,
     (path) => {
@@ -92,8 +106,8 @@ export class MovementDialog {
     };
     try {
       const done = this.deposit
-        ? await this.api.deposit(this.data.iban, request)
-        : await this.api.withdraw(this.data.iban, request);
+        ? await this.api.deposit(this.data.iban, request, this.idempotencyKey())
+        : await this.api.withdraw(this.data.iban, request, this.idempotencyKey());
       this.dialogRef.close(done);
     } catch (error) {
       const message = moneyProblem(error, this.data.currency, this.locale);

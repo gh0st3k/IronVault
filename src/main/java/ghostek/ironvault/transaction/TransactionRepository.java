@@ -8,9 +8,14 @@ import org.springframework.stereotype.Repository;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Repository
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
+
+    // Derived query: the movement a previous request with this Idempotency-Key made on this account, if any.
+    // AccountIban walks transaction.account.iban, one join
+    Optional<Transaction> findByAccountIbanAndIdempotencyKey(String iban, UUID idempotencyKey);
 
     // Spring follows account and then its customer: is this movement on one of the customer's accounts?
     boolean existsByIdAndAccountCustomerId(Long id, Long customerId);

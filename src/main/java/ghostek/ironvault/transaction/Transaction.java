@@ -10,6 +10,7 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.UUID;
 
 // One movement of money on one account. Rows are only inserted, never changed, so the ledger is the history
 @Getter @Setter
@@ -50,6 +51,9 @@ public class Transaction {
 
     // The same id on both movements of one transfer
     private Long transferId;
+
+    // The client's Idempotency-Key of a deposit or a withdrawal, unique per account; empty when it sent none
+    private UUID idempotencyKey;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
