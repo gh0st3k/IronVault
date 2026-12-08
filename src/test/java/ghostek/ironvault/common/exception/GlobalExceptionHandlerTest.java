@@ -19,6 +19,8 @@ import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -126,6 +128,39 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.title").value("Concurrent update"));
     }
 
+    // Any exception no other handler knows: a generic problem body, and the real message only in the log
+    @Test
+    void unexpectedException_returns500ProblemWithoutInternals(CapturedOutput output) throws Exception {
+        mockMvc.perform(get("/test/unexpected"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.title").value("Internal server error"))
+                .andExpect(jsonPath("$.detail").value("Unexpected error"))
+                .andExpect(content().string(not(containsString("secret table name"))))
+                .andExpect(content().string(not(containsString("IllegalStateException"))));
+        assertThat(output).contains("Unexpected error", "secret table name");
+    }
+
+    // Spring Security's own exceptions must go on to its filter: 403 and 401 stay what they were
+    @Test
+    void accessDenied_isNotSwallowed_staysForbidden() throws Exception {
+        mockMvc.perform(get("/test/access-denied")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void authenticationFailure_isNotSwallowed_staysUnauthorized() throws Exception {
+        mockMvc.perform(get("/test/authentication")).andExpect(status().isUnauthorized());
+    }
+
+    // Exceptions the base class already maps keep their status
+    @Test
+    void methodNotAllowed_keepsItsStatus() throws Exception {
+        mockMvc.perform(post("/test/business-rule").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
     @Test
     void twoBrokenRulesOnOneField_areJoinedInOneMessage() throws Exception {
         mockMvc.perform(post("/test/validation").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"\"}"))
@@ -150,6 +185,21 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/business-rule")
         void businessRule() {
             throw new BusinessRuleException("The card is cancelled");
+        }
+
+        @GetMapping("/test/unexpected")
+        void unexpected() {
+            throw new IllegalStateException("secret table name");
+        }
+
+        @GetMapping("/test/access-denied")
+        void accessDenied() {
+            throw new AccessDeniedException("Access Denied");
+        }
+
+        @GetMapping("/test/authentication")
+        void authentication() {
+            throw new BadCredentialsException("Bad credentials");
         }
 
         @GetMapping("/test/json-patch")
