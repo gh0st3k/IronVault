@@ -1,0 +1,128 @@
+:host {
+  display: block;
+}
+
+// The iron frame of the app: the status bar of the phone and the top bar of IronVault
+.top {
+  flex: none;
+  background: var(--iv-color-iron);
+  color: var(--iv-color-on-iron);
+}
+
+.status {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--iv-space-3) var(--iv-space-6) 0;
+  font-size: var(--iv-font-size-sm);
+  font-weight: var(--iv-font-weight-strong);
+}
+
+.island {
+  position: absolute;
+  inset-block-start: var(--iv-space-2);
+  inset-inline: 0;
+  width: 5.5rem;
+  height: 1.5rem;
+  margin-inline: auto;
+  border-radius: var(--iv-radius-pill);
+  background: var(--iv-color-bezel);
+}
+
+.glyphs {
+  display: flex;
+  align-items: center;
+  gap: var(--iv-space-2);
+}
+
+.signal {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.125rem;
+  height: 0.75rem;
+
+  i {
+    width: 0.1875rem;
+    border-radius: 0.0625rem;
+    background: var(--iv-color-on-iron);
+  }
+
+  i:nth-child(1) {
+    height: 0.25rem;
+  }
+
+  i:nth-child(2) {
+    height: 0.4375rem;
+  }
+
+  i:nth-child(3) {
+    height: 0.625rem;
+  }
+
+  i:nth-child(4) {
+    height: 0.75rem;
+  }
+}
+
+// A battery: an outline, a full level inside it and the small nub at the end
+.battery {
+  position: relative;
+  width: 1.375rem;
+  height: 0.6875rem;
+  box-sizing: border-box;
+  border: var(--iv-border-width) solid var(--iv-color-on-iron);
+  border-radius: 0.25rem;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0.0625rem;
+    border-radius: 0.125rem;
+    background: var(--iv-color-on-iron);
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block: 0.1875rem;
+    inset-inline-end: -0.25rem;
+    width: 0.125rem;
+    border-radius: 0 0.125rem 0.125rem 0;
+    background: var(--iv-color-on-iron);
+  }
+}
+
+.app-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--iv-space-4) var(--iv-space-5) var(--iv-space-4);
+}
+
+.bell {
+  position: relative;
+  display: flex;
+
+  svg {
+    width: var(--iv-icon-size);
+    height: var(--iv-icon-size);
+    fill: none;
+    stroke: var(--iv-color-on-iron);
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+// A brass dot when something new arrived
+.bell-dot {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0.125rem;
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 2px solid var(--iv-color-iron);
+  border-radius: 50%;
+  background: var(--iv-color-brass-bright);
+}

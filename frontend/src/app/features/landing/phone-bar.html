@@ -1,0 +1,21 @@
+<div class="top" aria-hidden="true">
+  <div class="status">
+    <span class="clock">9:41</span>
+    <span class="island"></span>
+    <span class="glyphs">
+      <span class="signal"><i></i><i></i><i></i><i></i></span>
+      <span class="battery"></span>
+    </span>
+  </div>
+  <div class="app-bar">
+    <iv-brand />
+    <span class="bell">
+      <svg viewBox="0 0 24 24" focusable="false">
+        <path d="M12 3a5 5 0 0 0-5 5v3.5L5 15h14l-2-3.5V8a5 5 0 0 0-5-5ZM10 18a2 2 0 0 0 4 0" />
+      </svg>
+      @if (alert()) {
+        <span class="bell-dot"></span>
+      }
+    </span>
+  </div>
+</div>
