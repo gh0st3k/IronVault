@@ -10,11 +10,14 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { fakeJwt } from '../../../testing/fake-jwt';
 import { logInAs } from '../../../testing/log-in';
-import { adminGuard, customerGuard, guestGuard, loggedInGuard } from './guards';
+import { adminGuard, customerGuard, guestGuard, loggedInGuard, visitorGuard } from './guards';
 import { Session } from './session';
 
 @Component({ template: '' })
 class Blank {}
+
+@Component({ template: '<h1>Landing</h1>' })
+class Landing {}
 
 describe('guards', () => {
   beforeEach(() => {
@@ -182,6 +185,45 @@ describe('guards', () => {
       letTheTokenExpire();
 
       expect(await landingAfterRefresh('/admin', sessionEnded)).toBe('/login');
+      expect(TestBed.inject(Session).loggedIn()).toBe(false);
+    });
+  });
+
+  describe('visitorGuard', () => {
+    // The routes of the app for "/": the landing for visitors, the shell with the redirect for the rest
+    beforeEach(() =>
+      TestBed.inject(Router).resetConfig([
+        { path: '', pathMatch: 'full', canMatch: [visitorGuard], component: Landing },
+        {
+          path: '',
+          canMatch: [loggedInGuard],
+          children: [
+            { path: '', pathMatch: 'full', redirectTo: 'accounts' },
+            { path: 'accounts', component: Blank },
+          ],
+        },
+        { path: 'login', component: Blank },
+      ]),
+    );
+
+    it('shows the landing page to someone who is not logged in', async () => {
+      const harness = await RouterTestingHarness.create('/');
+
+      expect(TestBed.inject(Router).url).toBe('/');
+      expect(harness.routeNativeElement?.textContent).toBe('Landing');
+    });
+
+    it('lets a logged-in user fall through to the accounts', async () => {
+      await logInAs(['CUSTOMER']);
+
+      expect(await landingOf('/')).toBe('/accounts');
+    });
+
+    it('shows the landing page to someone whose token has expired', async () => {
+      await logInAs(['CUSTOMER']);
+      letTheTokenExpire();
+
+      expect(await landingAfterRefresh('/', sessionEnded)).toBe('/');
       expect(TestBed.inject(Session).loggedIn()).toBe(false);
     });
   });

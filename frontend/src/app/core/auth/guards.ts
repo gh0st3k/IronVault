@@ -59,3 +59,8 @@ export const guestGuard: CanMatchFn = async () => {
   const router = inject(Router);
   return !(await stillLoggedIn(inject(Session))) || router.parseUrl('/');
 };
+
+// For the landing page at "/": it only answers yes or no, never a redirect. A "no" lets the router try
+// the next route for "/", the shell, which sends a logged-in user to their accounts. guestGuard cannot
+// be used here: it redirects to "/", which would loop
+export const visitorGuard: CanMatchFn = async () => !(await stillLoggedIn(inject(Session)));
