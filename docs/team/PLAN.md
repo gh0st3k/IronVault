@@ -201,6 +201,10 @@ Nico
   payments of a card with a cursor (#278), failed statements removed after a week (#279)
 - [x] Rehearsal of the API steps on a fresh clone with private passwords, and of the public run through the
   Funnel, on 8 Dec at 03:00 (#88; the talk itself with a stopwatch is still to do)
+- [x] Merged on the morning of 8 Dec, lead side: the MCP endpoint on the public address too (#313), the
+  customer table fits a 360 px phone (#315), the tunnel opens well before the talk (#317)
+- [x] Second rehearsal through the Funnel on a fresh stack with private passwords, 8 Dec at 10:15: the 31 API
+  steps pass, MCP included, and every page as Ana and as the administrator at 1440, 390 and 360 px
 
 ### Phase 4 — web app and wrap-up (Sun 13 - Tue 15 Dec)
 - [x] Web app: live notifications (#70), money movements (#74), history (#75), all Hugo's side since 5 Dec
@@ -208,7 +212,7 @@ Nico
 - [x] Web app: monthly statements on the account page (#142)
 - [x] Demo data (#76), one-command run with Docker Compose (#77), README with architecture and decisions (#78)
 - [x] Feature freeze of Tue 8 Dec, 18:00: dropped on 8 Dec; small PRs keep merging on green CI until the talk
-- [ ] Slides split 50/50, backup demo video
+- [ ] Slides in Spanish (done on 8 Dec), backup demo video
 - [ ] Tag `v1.0.0`, everything pushed by Tue 8 Dec at night
 
 ## How we work
