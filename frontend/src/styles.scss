@@ -26,8 +26,10 @@
   // Incoming money only; errors use the Material error color
   --iv-color-credit: #1e6b47;
 
-  --iv-font-family: 'IBM Plex Sans', system-ui, sans-serif;
-  // Only for code snippets on the landing page; the rest of the app is Plex Sans
+  // Inter, as Revolut sets its text. A variable font with an optical size axis: big headlines get its display
+  // cut by themselves (font-optical-sizing is auto), with tighter spacing and finer details
+  --iv-font-family: 'Inter Variable', system-ui, sans-serif;
+  // Only for code snippets on the landing page; the rest of the app is Inter
   --iv-font-family-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --iv-font-size-xs: 0.75rem;
   --iv-font-size-sm: 0.875rem;
@@ -111,12 +113,12 @@ html {
       ),
       typography: (
         plain-family: (
-          'IBM Plex Sans',
+          'Inter Variable',
           system-ui,
           sans-serif,
         ),
         brand-family: (
-          'IBM Plex Sans',
+          'Inter Variable',
           system-ui,
           sans-serif,
         ),
@@ -222,9 +224,10 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-weight: var(--iv-font-weight-strong);
+  // Bold and tight, as Revolut sets its headings
+  font-weight: var(--iv-font-weight-bold);
   line-height: var(--iv-line-height-heading);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 h1 {
@@ -346,9 +349,9 @@ h3 {
 .iv-lp-title {
   margin: 0;
   font-size: var(--iv-landing-title-size);
-  font-weight: var(--iv-font-weight-strong);
+  font-weight: var(--iv-font-weight-bold);
   line-height: 1.02;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.035em;
 }
 
 .iv-lp-features {
