@@ -1,4 +1,6 @@
 {
   "locale": "gl",
-  "translations": {}
+  "translations": {
+    "language.picker": "Idioma"
+  }
 }
