@@ -130,10 +130,16 @@ public class StatementService {
     }
 
     // A text field as RFC 4180 writes it: in double quotes when it holds a comma, a quote or a line break, with
-    // each quote inside doubled. A movement without a description is an empty field
+    // each quote inside doubled. A movement without a description is an empty field.
+    // CSV injection (OWASP): a spreadsheet runs a field that starts with =, +, -, @, a tab or a carriage return as a
+    // formula, and the sender of a transfer writes the description its receiver sees. A ' in front makes it plain
+    // text; it goes first, so the quoting below still applies to the whole field
     private static String csvField(String text) {
         if (text == null) {
             return "";
+        }
+        if (!text.isEmpty() && "=+-@\t\r".indexOf(text.charAt(0)) >= 0) {
+            text = "'" + text;
         }
         if (text.contains(",") || text.contains("\"") || text.contains("\n") || text.contains("\r")) {
             return "\"" + text.replace("\"", "\"\"") + "\"";
