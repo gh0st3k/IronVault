@@ -1,7 +1,7 @@
 <h2 mat-dialog-title>Open an account</h2>
 <form [formRoot]="openForm">
   <mat-dialog-content>
-    <p class="iv-lead">The account starts empty and active, with its own IBAN.</p>
+    <p class="iv-lead">It starts empty and active, with its own IBAN.</p>
 
     @if (problem()) {
       <p class="iv-message iv-message--problem" role="alert">
@@ -10,29 +10,49 @@
       </p>
     }
 
-    <mat-form-field appearance="outline">
-      <mat-label>Type</mat-label>
-      <mat-select aria-label="Type" [formField]="openForm.type">
+    <!-- Two or three values each: segments show them all at once, where a select hides them -->
+    <div class="choice">
+      <span id="account-type-label" class="choice-label">Type</span>
+      <mat-button-toggle-group
+        hideSingleSelectionIndicator
+        aria-labelledby="account-type-label"
+        [formField]="openForm.type"
+      >
         @for (type of types; track type) {
-          <mat-option [value]="type">{{ typeLabels[type] }}</mat-option>
+          <mat-button-toggle [value]="type">{{ typeLabels[type] }}</mat-button-toggle>
         }
-      </mat-select>
-    </mat-form-field>
+      </mat-button-toggle-group>
+    </div>
 
-    <mat-form-field appearance="outline">
-      <mat-label>Currency</mat-label>
-      <mat-select aria-label="Currency" [formField]="openForm.currency">
+    <div class="choice">
+      <span id="account-currency-label" class="choice-label">Currency</span>
+      <mat-button-toggle-group
+        hideSingleSelectionIndicator
+        aria-labelledby="account-currency-label"
+        aria-describedby="account-currency-hint"
+        [formField]="openForm.currency"
+      >
         @for (currency of currencies; track currency) {
-          <mat-option [value]="currency">{{ currencyLabels[currency] }}</mat-option>
+          <mat-button-toggle [value]="currency">{{ currency }}</mat-button-toggle>
         }
-      </mat-select>
-    </mat-form-field>
+      </mat-button-toggle-group>
+      <p id="account-currency-hint" class="choice-hint">
+        {{ currencyLabels[openForm.currency().value()] }}
+      </p>
+    </div>
   </mat-dialog-content>
 
-  <mat-dialog-actions align="end">
+  <mat-dialog-actions class="iv-actions">
     <button matButton type="button" mat-dialog-close>Cancel</button>
-    <button matButton="filled" type="submit" [disabled]="openForm().submitting()">
-      Open account
+    <!-- Not disabled while it waits: a disabled button drops the focus, and submit ignores a second
+         press by itself -->
+    <button matButton="filled" type="submit" [attr.aria-disabled]="openForm().submitting() || null">
+      @if (openForm().submitting()) {
+        <span class="iv-spinner" aria-hidden="true"></span>
+        Opening
+      } @else {
+        Open account
+      }
     </button>
   </mat-dialog-actions>
 </form>

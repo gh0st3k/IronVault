@@ -9,9 +9,8 @@ import {
   MatDialogRef,
   MatDialogTitle,
 } from '@angular/material/dialog';
-import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
 import { MatIcon } from '@angular/material/icon';
-import { MatOption, MatSelect } from '@angular/material/select';
 import { problemMessage } from '../../core/problem-detail';
 import { AccountApi } from './account-api';
 import {
@@ -35,20 +34,41 @@ export interface OpenAccountData {
     FormField,
     FormRoot,
     MatButton,
+    MatButtonToggle,
+    MatButtonToggleGroup,
     MatDialogActions,
     MatDialogClose,
     MatDialogContent,
     MatDialogTitle,
-    MatFormField,
     MatIcon,
-    MatLabel,
-    MatOption,
-    MatSelect,
   ],
   templateUrl: './open-account-dialog.html',
   styles: `
-    mat-form-field {
-      width: 100%;
+    .choice {
+      display: flex;
+      flex-direction: column;
+      gap: var(--iv-space-2);
+      margin-bottom: var(--iv-space-5);
+    }
+
+    mat-button-toggle-group {
+      display: flex;
+    }
+
+    mat-button-toggle {
+      flex: 1;
+    }
+
+    .choice-label {
+      color: var(--iv-color-slate);
+      font-size: var(--iv-font-size-sm);
+    }
+
+    .choice-hint {
+      margin: 0;
+      padding-inline: var(--iv-space-4);
+      color: var(--iv-color-slate);
+      font-size: var(--iv-font-size-sm);
     }
   `,
 })
