@@ -2,6 +2,8 @@
   "locale": "es",
   "translations": {
     "landing.pageTitle": "Cada euro, en su sitio",
+    "problem.unreachable": "Ahora mismo no se puede conectar con IronVault. Comprueba tu conexión y vuelve a intentarlo.",
+    "problem.unexpected": "Algo ha fallado por nuestra parte. Vuelve a intentarlo en un momento.",
     "landing.developers.title": "Hecho como un banco de verdad",
     "landing.developers.lead": "La web, el servicio de otro banco y un agente entran por las mismas puertas y con las mismas reglas: una cuenta que no es tuya no es tuya, pregunte quien pregunte.",
     "landing.developers.ways": "Vías de acceso al banco",
