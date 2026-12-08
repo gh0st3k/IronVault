@@ -14,7 +14,36 @@
         @if (card.docs) {
           <a class="docs" href="/scalar">Open the API docs</a>
         }
-        <pre><code>@for (line of card.lines; track $index) {<span [class.comment]="line.startsWith('#')">{{ line }}</span>}</code></pre>
+        @switch (card.kind) {
+          @case ('mcp') {
+            <div class="exchange">
+              <p class="message agent">
+                <span class="who">Agent</span>
+                <span>Balance of <span class="iv-figures">{{ foreignIban | iban }}</span>?</span>
+              </p>
+              <p class="message bank">
+                <span class="who">IronVault</span>
+                <strong>Access denied</strong>
+                <span class="quiet">No balance is returned.</span>
+              </p>
+            </div>
+          }
+          @case ('grpc') {
+            <pre class="contract"><code>@for (line of contract; track $index) {<span>{{ line }}</span>}</code></pre>
+          }
+          @case ('api') {
+            <ul class="endpoints">
+              @for (endpoint of endpoints; track endpoint.path + endpoint.method) {
+                <li>
+                  <span class="method">{{ endpoint.method }}</span>
+                  <code>{{ endpoint.path }}</code>
+                  <span class="status">{{ endpoint.status }}</span>
+                </li>
+              }
+            </ul>
+          }
+        }
+        <pre class="call"><code>@for (line of card.lines; track $index) {<span [class.comment]="line.startsWith('#')">{{ line }}</span>}</code></pre>
       </article>
     }
   </div>

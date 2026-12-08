@@ -21,7 +21,7 @@ describe('AccessCards', () => {
   it('has a card for agents, gRPC and the API, each with its snippet', async () => {
     const page = await open();
     const cards = Array.from(page.querySelectorAll('.card'));
-    const snippet = (i: number) => cards[i].querySelector('pre')?.textContent;
+    const snippet = (i: number) => cards[i].querySelector('pre.call')?.textContent;
 
     expect(cards.map((c) => c.querySelector('h3')?.textContent)).toEqual([
       'Agents use the same rules',
@@ -34,6 +34,27 @@ describe('AccessCards', () => {
     expect(snippet(1)).toContain('PermissionDenied');
     expect(snippet(2)).toContain('GET /api/accounts/{iban}');
     expect(snippet(2)).toContain('API-Version: 2.0');
+  });
+
+  it('tells the story of each card before its snippet', async () => {
+    const page = await open();
+    const cards = Array.from(page.querySelectorAll('.card'));
+
+    expect(cards[0].querySelector('.agent')?.textContent).toContain('ES96 9999 0001 4300 0000 0005');
+    expect(cards[0].querySelector('.bank')?.textContent).toContain('Access denied');
+    expect(cards[1].querySelector('.contract')?.textContent).toContain('rpc GetBalance(GetBalanceRequest)');
+    expect(cards[1].querySelector('.contract')?.textContent).toContain('service BankService');
+    const endpoints = Array.from(cards[2].querySelectorAll('.endpoints li')).map((li) => [
+      li.querySelector('.method')?.textContent,
+      li.querySelector('code')?.textContent,
+      li.querySelector('.status')?.textContent,
+    ]);
+    expect(endpoints).toEqual([
+      ['POST', '/api/customers', '201'],
+      ['POST', '/api/auth/login', '200'],
+      ['GET', '/api/accounts/{iban}', '200'],
+      ['POST', '/api/accounts/{iban}/cards', '201'],
+    ]);
   });
 
   it('links only the API card, to the docs the backend serves', async () => {

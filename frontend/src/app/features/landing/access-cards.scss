@@ -67,21 +67,105 @@ h3 {
 }
 
 pre {
-  margin: auto 0 0;
+  margin: 0;
   color: var(--iv-color-on-iron);
   font-family: var(--iv-font-family-mono);
   font-size: var(--iv-font-size-sm);
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+
+  span {
+    display: block;
+  }
+}
+
+// The call goes to the foot of the card; whatever tells the story sits between it and the title
+.call {
+  margin-top: auto;
 }
 
 .comment {
   color: var(--iv-color-on-iron-muted);
 }
 
-span {
-  display: block;
+// The small pictures sit on a darker ground than the card, so they read as a screen inside it
+.exchange,
+.contract,
+.endpoints {
+  margin: var(--iv-space-5) 0 var(--iv-space-4);
+  padding: var(--iv-space-4);
+  border-radius: var(--iv-radius-panel);
+  background: var(--iv-color-bezel);
+}
+
+.exchange {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-3);
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-1);
+  margin: 0;
+  padding: var(--iv-space-3);
+  border-radius: var(--iv-radius-panel);
+  font-size: var(--iv-font-size-sm);
+
+  .who {
+    color: var(--iv-color-on-iron-muted);
+    font-size: var(--iv-font-size-xs);
+  }
+
+  .quiet {
+    color: var(--iv-color-on-iron-muted);
+  }
+}
+
+.agent {
+  background: var(--iv-color-iron-raised);
+}
+
+.bank {
+  border: var(--iv-border-width) solid var(--iv-color-on-iron-muted);
+}
+
+.contract {
+  font-size: var(--iv-font-size-xs);
+}
+
+.endpoints {
+  display: flex;
+  flex-direction: column;
+  gap: var(--iv-space-2);
+  margin-bottom: var(--iv-space-4);
+  padding-inline: var(--iv-space-3);
+  list-style: none;
+  font-size: var(--iv-font-size-xs);
+
+  li {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--iv-space-2);
+  }
+
+  .method {
+    color: var(--iv-color-on-iron-muted);
+    font-weight: var(--iv-font-weight-strong);
+  }
+
+  code {
+    white-space: nowrap;
+    font-family: var(--iv-font-family-mono);
+  }
+
+  .status {
+    color: var(--iv-color-on-iron-muted);
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 @media (max-width: 56.24em) {
