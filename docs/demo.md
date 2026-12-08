@@ -239,6 +239,9 @@ client that reads a JSON configuration:
 }
 ```
 
+During the public run the same endpoint also answers at https://kyros.tail7bb590.ts.net/mcp, through the
+web app's nginx (#313), with the private password's token.
+
 The token is the `accessToken` in the answer of step 0a or 0c of `demo.http`. It lasts 15 minutes: take it
 right before this step. Ask "How much money is in my account ES80 9999 0001 4500 0000 0001, and what were
 its last three movements?": the client calls both tools and answers in words, in a few seconds. Then ask
