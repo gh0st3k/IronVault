@@ -458,7 +458,8 @@ h3 {
 }
 
 @media (max-width: 37.49em) {
-  .iv-actions {
+  .iv-actions,
+  .mat-mdc-dialog-actions.iv-actions {
     flex-direction: column;
     align-items: stretch;
   }
