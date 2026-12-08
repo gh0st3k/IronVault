@@ -154,6 +154,7 @@
     "landing.statement.out": "Saídas",
     "landing.statement.closing": "Saldo final",
     "landing.statement.count": "14 movementos",
+    "dialog.cancel": "Cancelar",
     "errorSummary.title": "Revisa isto antes de continuar",
     "form.atMost": "Usa como máximo {$max} caracteres.",
     "guest.home": "IronVault, volver á páxina de inicio",

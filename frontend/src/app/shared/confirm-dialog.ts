@@ -30,11 +30,12 @@ export interface ConfirmData {
       <p>{{ data.message }}</p>
     </mat-dialog-content>
     <mat-dialog-actions class="iv-actions">
-      <button matButton type="button" [mat-dialog-close]="false">{{ data.dismiss ?? 'Cancel' }}</button>
+      <button matButton type="button" [mat-dialog-close]="false">{{ dismiss }}</button>
       <button matButton="filled" type="button" [mat-dialog-close]="true">{{ data.confirm }}</button>
     </mat-dialog-actions>
   `,
 })
 export class ConfirmDialog {
   protected readonly data = inject<ConfirmData>(MAT_DIALOG_DATA);
+  protected readonly dismiss = this.data.dismiss ?? $localize`:@@dialog.cancel:Cancel`;
 }
