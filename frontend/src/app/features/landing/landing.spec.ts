@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Landing } from './landing';
+import { drawQrCode } from './qr-code';
 
 // jsdom has no matchMedia: each test says which screen the visitor has
 function stubScreen(screen: { wide: boolean; reducedMotion: boolean }): void {
@@ -65,7 +66,7 @@ describe('Landing', () => {
     const codes = Array.from(page.querySelectorAll<HTMLImageElement>('.qr-card img'));
 
     expect(codes).toHaveLength(2);
-    expect(codes[0].getAttribute('src')).toMatch(/^data:image\/png;base64,/);
+    expect(codes[0].getAttribute('src')).toBe(await drawQrCode(document.location.origin));
     expect(codes[1].getAttribute('src')).toBe(codes[0].getAttribute('src'));
     expect(codes[0].alt).toBe('QR code to open IronVault on your phone');
   });

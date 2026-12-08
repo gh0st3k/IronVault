@@ -7,6 +7,7 @@ import { LandingFooter } from './landing-footer';
 import { LandingHeader } from './landing-header';
 import { LandingHero } from './landing-hero';
 import { LandingSecurity } from './landing-security';
+import { drawQrCode } from './qr-code';
 import { SendScene } from './send-scene';
 import { StatementSheet } from './statement-sheet';
 
@@ -14,9 +15,6 @@ import { StatementSheet } from './statement-sheet';
 // shows the poster only: no video is downloaded or played
 const WIDE_SCREEN = '(min-width: 56.25em)';
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
-
-// Pixels of the QR image itself; the hero and the closing section draw it smaller
-const QR_PIXELS = 352;
 
 // A signal that follows a media query while the component lives
 function mediaQuery(query: string): Signal<boolean> {
@@ -62,12 +60,7 @@ export class Landing {
     const origin = inject(DOCUMENT).location.origin;
     // Loaded on demand: the code that draws it is not part of the first download, nor of a phone's
     if (this.wide()) {
-      // qrcode is CommonJS: the production build hands it over only as the default export, the development
-      // server also by name, so the functions are taken from default when there is one
-      void import('qrcode').then((module) => {
-        const qrcode = module.default ?? module;
-        return qrcode.toDataURL(origin, { width: QR_PIXELS, margin: 1 }).then((url) => this.qr.set(url));
-      });
+      void drawQrCode(origin).then((url) => this.qr.set(url));
     }
   }
 }
