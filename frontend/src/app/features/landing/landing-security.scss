@@ -1,0 +1,32 @@
+:host {
+  display: block;
+  background: var(--iv-color-iron);
+  --iv-feature-lead: var(--iv-color-on-iron);
+  --iv-feature-rest: var(--iv-color-on-iron-muted);
+}
+
+.security {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--iv-space-9);
+  align-items: start;
+  padding: var(--iv-landing-section-space) var(--iv-landing-margin);
+}
+
+.iv-lp-title {
+  color: var(--iv-color-on-media);
+  font-size: calc(var(--iv-landing-title-size) * 1.25);
+  font-weight: var(--iv-font-weight-bold);
+}
+
+// The sentences sit at the foot of their column, like the heading of the page above them sits at its top
+.iv-lp-features {
+  align-self: end;
+}
+
+@media (max-width: 56.24em) {
+  .security {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--iv-space-7);
+  }
+}
