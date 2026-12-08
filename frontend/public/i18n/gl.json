@@ -158,6 +158,7 @@
     "form.atMost": "Usa como máximo {$max} caracteres.",
     "guest.home": "IronVault, volver á páxina de inicio",
     "language.picker": "Idioma",
+    "action.retry": "Tentar de novo",
     "password.show": "Amosar contrasinal",
     "password.ruleMet": "(cumprido)",
     "steps.count": "Paso {$INTERPOLATION} de {$INTERPOLATION_1}"
