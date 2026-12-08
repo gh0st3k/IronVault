@@ -15,7 +15,7 @@ completed transfers.
 - PostgreSQL 18 with Flyway migrations
 - Argon2id password hashing (Bouncy Castle)
 - OpenAPI description with springdoc, shown in Swagger UI and Scalar
-- MCP server with Spring AI: two read-only tools for agents
+- MCP server with Spring AI: four read-only tools for agents
 - gRPC server with Spring gRPC: the balance of an account, with the same token and rules as REST
 - Web app: Angular 22 with Angular Material, tested with Vitest
 - Tests with JUnit 5, MockMvc and Testcontainers
@@ -109,11 +109,12 @@ are looser links:
   adds up a customer's accounts in one currency: it reads them through `AccountService` and converts with
   those cached rates.
 - `mcp` is one more way in, for a client that is an agent instead of a browser (page 28). Spring AI's MCP
-  server answers JSON-RPC at `/mcp` and offers two tools, `get_balance` and `list_recent_transactions`. Each
-  has a description in plain words, which in MCP is part of the contract: it is what the agent reads to
-  decide when to call the tool. The tools call `AccountService` and `TransactionService` as the controllers
-  do, and `/mcp` goes through the same security filter chain, so the caller's token and `@PreAuthorize`
-  decide what an agent may read. Both tools only read: nothing an agent can call moves money.
+  server answers JSON-RPC at `/mcp` and offers four tools: `list_accounts`, `get_balance`,
+  `list_recent_transactions` and `list_cards`. Each has a description in plain words, which in MCP is part of
+  the contract: it is what the agent reads to decide when to call the tool. The tools call `AccountService`,
+  `TransactionService` and `CardService` as the controllers do, and `/mcp` goes through the same security
+  filter chain, so the caller's token and `@PreAuthorize` decide what an agent may read. Every tool only
+  reads: nothing an agent can call moves money.
 - `grpc` is one more way in, for another service that wants binary calls instead of JSON (page 28). The contract
   is `src/main/proto/bank.proto`, written first: one call, `BankService/GetBalance`, which answers the IBAN,
   the balance as a string with two decimals (Protobuf has no decimal type, and a double would lose cents) and
