@@ -40,11 +40,24 @@ a {
   }
 }
 
+// The language and the way in, together at the far end of the bar
+.end,
 .way-in {
   display: flex;
   align-items: center;
   gap: var(--iv-space-5);
+}
+
+.end {
   margin-inline-start: auto;
+}
+
+// The section links need a large screen: beside the language, the way in and the longer Spanish and
+// Galician words they would push the bar off a smaller one
+@media (max-width: 74.99em) {
+  .sections {
+    display: none;
+  }
 }
 
 @media (max-width: 56.24em) {
@@ -53,12 +66,8 @@ a {
     padding-top: var(--iv-space-4);
   }
 
+  .end,
   .way-in {
     gap: var(--iv-space-3);
-  }
-
-  .iv-pill {
-    min-height: 2.5rem;
-    padding-inline: var(--iv-space-5);
   }
 }

@@ -33,6 +33,7 @@ You need Node.js 22.22 or later (or 24.15+, or 26), and for the API JDK 25 and D
 ```
 npx ng build                 # production build in dist/, must end without errors or warnings
 npx ng test --watch=false    # the unit and component tests, once, as CI runs them
+npm run check-translations   # every text marked for translation is in Spanish and Galician (see "Languages")
 npx ng test                  # the same tests, again on every change
 ```
 
@@ -57,8 +58,10 @@ Each feature adds its pages to its own `<name>.routes.ts`, never to `app.routes.
 
 Logging in (`features/auth`) posts the email and password to `POST /api/auth/login`. The session service
 (`core/auth/session.ts`) keeps the access token and its claims (`sub`, `roles`, `exp`) in signals, in memory
-only, never in `localStorage`, `sessionStorage` or a cookie, so a reload means logging in again. A token
-without valid `sub`, `exp` and `roles` claims is refused at login. The interceptor adds
+only, never in `localStorage`, `sessionStorage` or a cookie written by JavaScript. A reload starts without
+it: before the first page opens, `core/auth/restore-session.ts` asks for a new one with the HttpOnly refresh
+cookie, so the session survives. A token without valid `sub`, `exp` and `roles` claims is refused at login.
+The interceptor adds
 `Authorization: Bearer <token>` to `/api/` requests and to nothing else, never to the login itself; when the
 API answers 401 to a request that carried the current token, the session ends and the user goes back to the
 login page with a notice and a `returnUrl`, which the login page follows only to a path inside the app. The
@@ -68,6 +71,56 @@ token and the role again on every request.
 
 The fonts (Inter, Material Symbols) are installed from npm and bundled with the app, so nothing is loaded
 from a CDN. Both are under the SIL Open Font License 1.1.
+
+## Languages
+
+The web app speaks English, Spanish and Galician, through the official Angular i18n (`@angular/localize`).
+The templates keep their English text and mark it with `i18n`, or `i18n-<attribute>` for an `aria-label`, a
+placeholder or an `alt`, and a readable id: `<h1 i18n="@@landing.hero.title">`. Text written in TypeScript,
+such as a snack bar or a route title, uses `` $localize`:@@id:Text` ``. The translations are
+`public/i18n/es.json` and `public/i18n/gl.json`, in the JSON format `ng extract-i18n` writes.
+
+- Which language: the one the visitor chose with the globe, in the top bar, the landing header and the frame
+  of log in and register, kept in `localStorage` under `iv-language`; otherwise the first language of the
+  browser the app has (`gl-ES` is Galician); otherwise English. The globe names each language in its own
+  language: English, Español, Galego.
+- One build for the three: before the app starts, `main.ts` loads the file of that language and hands it to
+  `loadTranslations`, sets `<html lang>` and provides `LOCALE_ID`, so dates, numbers and amounts follow the
+  language: `€1,373.00` in English, `1.373,00 €` in Spanish and Galician. `$localize` translates each text
+  once, so choosing another language reloads the page, and the refresh cookie keeps the session. A file that
+  cannot be loaded leaves the app in English, and so do the tests, which load none.
+- What stays in English: the API's own words. The problem details it sends (`title`, `detail`, the field
+  errors) are shown as the server writes them. IronVault and IRON VAULT are never translated.
+- A new text gets a new id and its translation in both files. `npm run check-translations` extracts the
+  marked texts into `dist/i18n/messages.json` and fails when a file lacks one, when a translation lost a
+  placeholder of its source (`{$INTERPOLATION}` for an amount, `{$START_TAG_STRONG}` for a bold part), since
+  `$localize` would then show the English text, or when a file keeps a text the app no longer has.
+
+Spanish and Galician address the customer as tú and ti, and the Galician follows the RAG norm. The same words
+on every page:
+
+| English | Spanish | Galician |
+|---|---|---|
+| Accounts | Cuentas | Contas |
+| Cards | Tarjetas | Tarxetas |
+| Movements, transactions | Movimientos | Movementos |
+| Transfer | Transferencia | Transferencia |
+| Deposit | Ingresar, ingreso | Ingresar, ingreso |
+| Withdraw | Retirar, retirada | Retirar, retirada |
+| Balance | Saldo | Saldo |
+| Statement | Extracto | Extracto |
+| Standing order | Transferencia periódica | Transferencia periódica |
+| Exchange | Cambio de divisas | Cambio de divisas |
+| Log in, log out | Iniciar sesión, cerrar sesión | Iniciar sesión, pechar sesión |
+| Register | Registrarse | Rexistrarse |
+| Password | Contraseña | Contrasinal |
+| Notifications | Notificaciones | Notificacións |
+| Audit log | Registro de auditoría | Rexistro de auditoría |
+| Daily limit | Límite diario | Límite diario |
+| Block | Bloquear | Bloquear |
+| Try again | Reintentar | Tentar de novo |
+| Load more | Cargar más | Cargar máis |
+| Date of birth | Fecha de nacimiento | Data de nacemento |
 
 ## Look
 

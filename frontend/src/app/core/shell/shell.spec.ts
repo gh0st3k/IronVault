@@ -101,6 +101,18 @@ describe('Shell', () => {
     expect(topBar.querySelector('.top-bar__end iv-notification-bell + iv-user-menu')).not.toBeNull();
   });
 
+  it('puts the language picker in the top bar, before the bell and the user menu', async () => {
+    const harness = await RouterTestingHarness.create('/');
+
+    const topBar: HTMLElement = harness.fixture.nativeElement.querySelector('mat-toolbar');
+
+    expect(
+      topBar.querySelector(
+        '.top-bar__end iv-language-picker + iv-notification-bell + iv-user-menu',
+      ),
+    ).not.toBeNull();
+  });
+
   it('keeps the navigation open beside the page on a wide screen', async () => {
     viewportIsNarrow(false);
     const harness = await RouterTestingHarness.create('/');

@@ -8,6 +8,7 @@ import { MatToolbar } from '@angular/material/toolbar';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { Brand } from '../../shared/brand';
+import { LanguagePicker } from '../../shared/language-picker';
 import { Session } from '../auth/session';
 import { NotificationBell } from './notification-bell';
 import { UserMenu } from './user-menu';
@@ -42,6 +43,7 @@ const NARROW_VIEWPORT = '(max-width: 959.98px)';
   selector: 'iv-shell',
   imports: [
     Brand,
+    LanguagePicker,
     MatIcon,
     MatIconButton,
     MatSidenav,

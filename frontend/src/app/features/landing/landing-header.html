@@ -10,8 +10,13 @@
     </nav>
   }
 
-  <nav class="way-in" aria-label="Account">
-    <a class="log-in" routerLink="/login">Log in</a>
-    <a class="iv-pill iv-pill--white" routerLink="/register">Register</a>
-  </nav>
+  <div class="end">
+    <iv-language-picker />
+    <nav class="way-in" aria-label="Account">
+      <a class="log-in" routerLink="/login">Log in</a>
+      @if (wide()) {
+        <a class="iv-pill iv-pill--white" routerLink="/register">Register</a>
+      }
+    </nav>
+  </div>
 </header>

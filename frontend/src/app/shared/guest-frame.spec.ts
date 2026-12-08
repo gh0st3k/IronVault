@@ -33,6 +33,12 @@ describe('GuestFrame', () => {
     expect(page.querySelector('aside')).toBeNull();
   });
 
+  it('offers the language picker in the bar, across from the brand', async () => {
+    const page = await render();
+
+    expect(page.querySelector('header a.home + iv-language-picker')).not.toBeNull();
+  });
+
   it('links the brand back to the landing page', async () => {
     const page = await render();
     const home = page.querySelector('header a.home');

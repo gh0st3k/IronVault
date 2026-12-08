@@ -84,14 +84,12 @@ describe('Landing', () => {
     expect(page.querySelector('img.backdrop')?.getAttribute('src')).toBe('landing/hero.jpg');
   });
 
-  it('shows only the poster, no QR code and a Register pill on a narrow screen', async () => {
+  it('shows only the poster, no QR code and the hero pill to register on a narrow screen', async () => {
     const page = await open({ wide: false, reducedMotion: false });
 
     expect(page.querySelector('video')).toBeNull();
     expect(page.querySelector('img.backdrop')?.getAttribute('src')).toBe('landing/hero.jpg');
     expect(page.querySelector('.qr-card')).toBeNull();
-    expect(
-      Array.from(page.querySelectorAll('header a')).some((a) => a.textContent?.trim() === 'Register'),
-    ).toBe(true);
+    expect(page.querySelector('iv-landing-hero a.iv-pill')?.getAttribute('href')).toBe('/register');
   });
 });
